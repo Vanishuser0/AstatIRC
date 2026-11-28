@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "app.relay.irc.core.database"
+    namespace = "app.astat.irc.core.database"
     compileSdk = 36
 
     defaultConfig {

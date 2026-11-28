@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_title">Relay</string>
+    <string name="home_title">AstatIRC</string>
     <string name="home_search_hint">Search channels or DMs</string>
     <string name="home_add_server">Add server</string>
     <string name="home_filter_all">All</string>

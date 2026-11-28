@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "app.relay.irc.feature.home"
+    namespace = "app.astat.irc.feature.home"
     compileSdk = 36
 
     defaultConfig {

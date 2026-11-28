@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "app.relay.irc.feature.chat"
+    namespace = "app.astat.irc.feature.chat"
     compileSdk = 36
 
     defaultConfig {

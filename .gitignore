@@ -1,6 +1,8 @@
 *.iml
 .gradle/
 local.properties
+keystore.properties
+signing/
 .idea/
 */build/
 build/
@@ -11,3 +13,4 @@ captures/
 *.aab
 *.jks
 *.keystore
+*.p12

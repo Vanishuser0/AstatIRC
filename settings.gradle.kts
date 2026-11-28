@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RelayIRC"
+rootProject.name = "AstatIRC"
 include(":app")
 include(":core:model")
 include(":core:irc")
