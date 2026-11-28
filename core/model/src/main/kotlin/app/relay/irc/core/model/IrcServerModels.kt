@@ -1,0 +1,69 @@
+package app.relay.irc.core.model
+
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+
+enum class SaslMechanism {
+    NONE,
+    PLAIN,
+    EXTERNAL,
+    NICKSERV,
+}
+
+enum class ServerTemplateId {
+    SANDBOX_DEMO,
+    LIBERA_CHAT,
+    OFTC,
+    ERGO_SOJU,
+    CUSTOM,
+}
+
+data class IrcServerConfig(
+    val id: String,
+    val name: String,
+    val host: String,
+    val port: Int,
+    val useTls: Boolean,
+    val nickname: String,
+    val username: String,
+    val realname: String,
+    val saslMechanism: SaslMechanism = SaslMechanism.NONE,
+    val saslUsername: String = "",
+    val saslPassword: String = "",
+    val autoJoinChannels: ImmutableList<String> = persistentListOf(),
+    val isSandboxDemo: Boolean = false,
+    val keepAliveForeground: Boolean = false,
+    val createdAtEpochMs: Long = 0L,
+)
+
+sealed interface ConnectionState {
+    data object Disconnected : ConnectionState
+
+    data object Connecting : ConnectionState
+
+    data object Authenticating : ConnectionState
+
+    data object SyncingHistory : ConnectionState
+
+    data class Connected(
+        val serverName: String,
+        val activeCapabilities: ImmutableSet<String> = persistentSetOf(),
+        val latencyMs: Int? = null,
+    ) : ConnectionState
+
+    data class Reconnecting(
+        val attempt: Int,
+        val nextDelayMs: Long,
+    ) : ConnectionState
+
+    data class Error(
+        val reason: String,
+    ) : ConnectionState
+}
+
+data class ServerStateSummary(
+    val config: IrcServerConfig,
+    val connectionState: ConnectionState,
+)

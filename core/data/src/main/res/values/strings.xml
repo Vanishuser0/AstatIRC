@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fg_channel_name">IRC Connections</string>
+    <string name="fg_channel_desc">Maintains persistent TLS connections to IRC servers</string>
+    <string name="fg_notification_title">Relay IRC active</string>
+    <string name="fg_notification_text">Connected to %1$d server(s)</string>
+    <string name="fg_action_disconnect_all">Disconnect all</string>
+</resources>

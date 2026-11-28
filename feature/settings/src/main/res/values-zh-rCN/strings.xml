@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_appearance">外观与动效</string>
+    <string name="settings_theme_mode">主题模式</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_dynamic_color">Material You 动态取色</string>
+    <string name="settings_dynamic_color_desc">根据系统壁纸自动生成配色（Android 12+）</string>
+    <string name="settings_accent_preset">主题色板</string>
+    <string name="settings_chat_layout">聊天排版模式</string>
+    <string name="settings_layout_bubble">现代分组气泡</string>
+    <string name="settings_layout_stream">全宽社区流</string>
+    <string name="settings_preview_sender">Elena</string>
+    <string name="settings_preview_msg1">连续消息会自动融合圆角，过渡自然。</string>
+    <string name="settings_preview_msg2">随时切换为高密度全宽社区流模式！</string>
+    <string name="settings_reduce_motion">减弱动态效果</string>
+    <string name="settings_reduce_motion_desc">使用瞬间切换替代弹簧物理动效</string>
+    <string name="settings_section_privacy">富媒体与隐私</string>
+    <string name="settings_media_trusted">仅可信 HTTPS 自动加载</string>
+    <string name="settings_media_trusted_desc">知名图床自动预览，未知外链点击后再加载防 IP 探针</string>
+    <string name="settings_media_auto">始终自动加载</string>
+    <string name="settings_media_auto_desc">自动预览消息中的全部图片链接</string>
+    <string name="settings_media_manual">严格手动加载</string>
+    <string name="settings_media_manual_desc">默认不请求任何外部媒体，点击后才加载</string>
+    <string name="settings_section_network">连接与后台保活</string>
+    <string name="settings_keepalive_smart">智能双模</string>
+    <string name="settings_keepalive_smart_desc">默认 IRCv3 历史回溯省电，可按服务器开启常驻服务</string>
+    <string name="settings_keepalive_fg">始终常驻前台服务</string>
+    <string name="settings_keepalive_fg_desc">通过通知栏保活维持传统 IRC 不断线</string>
+    <string name="settings_keepalive_bouncer">按需连接（Bouncer 友好）</string>
+    <string name="settings_keepalive_bouncer_desc">极致省电，回到前台瞬间同步 chathistory 离线消息</string>
+    <string name="settings_servers_title">已配置的 IRC 网络</string>
+    <string name="settings_server_connect">连接</string>
+    <string name="settings_server_disconnect">断开</string>
+    <string name="settings_server_delete">移除</string>
+    <string name="settings_server_sandbox">沙盒演示</string>
+</resources>

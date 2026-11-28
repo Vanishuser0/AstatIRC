@@ -1,0 +1,842 @@
+package app.relay.irc.feature.home
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.relay.irc.core.designsystem.component.DockDestination
+import app.relay.irc.core.designsystem.component.FloatingGlassDock
+import app.relay.irc.core.designsystem.component.GlassSurface
+import app.relay.irc.core.designsystem.component.RelayAvatarBadge
+import app.relay.irc.core.designsystem.effect.statusAuroraBackground
+import app.relay.irc.core.designsystem.motion.LocalReduceMotion
+import app.relay.irc.core.designsystem.motion.RelayMotion
+import app.relay.irc.core.designsystem.theme.LocalRelayColors
+import app.relay.irc.core.irc.format.IrcTextFormatter
+import app.relay.irc.core.model.ChannelDirectoryEntry
+import app.relay.irc.core.model.ChannelSummary
+import app.relay.irc.core.model.ChannelType
+import app.relay.irc.core.model.ConnectionState
+import app.relay.irc.core.model.MentionItem
+import app.relay.irc.core.model.ServerStateSummary
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun HomeRoute(
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onOpenChannel: (String) -> Unit,
+    settingsTabContent: @Composable (PaddingValues) -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reduceMotion = LocalReduceMotion.current
+    val hazeState = rememberHazeState()
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var showAddServerSheet by rememberSaveable { mutableStateOf(false) }
+
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    val topContentPadding = statusBarTop + if (selectedTab == 3) 80.dp else 128.dp
+    val bottomContentPadding = navBarBottom + 96.dp
+
+    val destinations = listOf(
+        DockDestination("chats", stringResource(R.string.dock_chats), Icons.Rounded.ChatBubbleOutline),
+        DockDestination(
+            "mentions",
+            stringResource(R.string.dock_mentions),
+            Icons.Rounded.AlternateEmail,
+            badgeCount = uiState.unreadMentionCount,
+        ),
+        DockDestination("explore", stringResource(R.string.dock_explore), Icons.Rounded.Explore),
+        DockDestination("settings", stringResource(R.string.dock_settings), Icons.Rounded.Settings),
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        // Content layer captured by Haze
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState),
+        ) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    fadeIn(RelayMotion.effectsSpring(reduceMotion)) togetherWith
+                        fadeOut(RelayMotion.effectsSpring(reduceMotion))
+                },
+                label = "home_tab_transition",
+            ) { tab ->
+                when (tab) {
+                    0 -> ChatsTabList(
+                        channels = uiState.channels,
+                        contentPadding = PaddingValues(
+                            top = topContentPadding,
+                            bottom = bottomContentPadding,
+                            start = 16.dp,
+                            end = 16.dp,
+                        ),
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        onOpenChannel = onOpenChannel,
+                    )
+                    1 -> MentionsTabList(
+                        mentions = uiState.mentions,
+                        contentPadding = PaddingValues(
+                            top = topContentPadding,
+                            bottom = bottomContentPadding,
+                            start = 16.dp,
+                            end = 16.dp,
+                        ),
+                        onOpenMention = { item ->
+                            onOpenChannel(ChannelSummary.channelId(item.serverId, item.target))
+                        },
+                    )
+                    2 -> ExploreTabContent(
+                        servers = uiState.servers,
+                        selectedServerId = uiState.selectedServerId,
+                        directory = uiState.directory,
+                        contentPadding = PaddingValues(
+                            top = topContentPadding,
+                            bottom = bottomContentPadding,
+                            start = 16.dp,
+                            end = 16.dp,
+                        ),
+                        onJoinChannel = { serverId, channelName ->
+                            viewModel.joinChannel(serverId, channelName)
+                            onOpenChannel(ChannelSummary.channelId(serverId, channelName))
+                        },
+                        onOpenChannel = onOpenChannel,
+                        onRefresh = viewModel::refreshDirectory,
+                    )
+                    else -> settingsTabContent(
+                        PaddingValues(
+                            top = statusBarTop + 82.dp,
+                            bottom = bottomContentPadding,
+                            start = 16.dp,
+                            end = 16.dp,
+                        ),
+                    )
+                }
+            }
+        }
+
+        // Floating glass top chrome
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(top = statusBarTop + 8.dp, start = 14.dp, end = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GlassSurface(
+                hazeState = hazeState,
+                shape = RoundedCornerShape(24.dp),
+                elevation = 8.dp,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (selectedTab == 3) {
+                                stringResource(R.string.dock_settings)
+                            } else {
+                                stringResource(R.string.home_title)
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selectedTab != 3) {
+                            IconButton(onClick = {
+                                searchExpanded = !searchExpanded
+                                if (!searchExpanded) viewModel.updateSearchQuery("")
+                            }) {
+                                Icon(
+                                    imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                    contentDescription = stringResource(R.string.home_search_hint),
+                                )
+                            }
+                            IconButton(onClick = { showAddServerSheet = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.home_add_server),
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = searchExpanded && selectedTab != 3,
+                        enter = expandVertically(RelayMotion.spatialSpring(reduceMotion)) + fadeIn(),
+                        exit = shrinkVertically(RelayMotion.spatialSpring(reduceMotion)) + fadeOut(),
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = viewModel::updateSearchQuery,
+                            placeholder = { Text(stringResource(R.string.home_search_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            if (selectedTab != 3 && uiState.servers.isNotEmpty()) {
+                ServerFilterRow(
+                    servers = uiState.servers,
+                    selectedServerId = uiState.selectedServerId,
+                    onSelectServer = viewModel::selectServer,
+                )
+            }
+        }
+
+        // Floating glass bottom capsule dock
+        FloatingGlassDock(
+            destinations = destinations,
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+            hazeState = hazeState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = navBarBottom + 14.dp, start = 18.dp, end = 18.dp)
+                .fillMaxWidth(),
+        )
+    }
+
+    if (showAddServerSheet) {
+        AddServerSheet(
+            defaultNickname = uiState.defaultNickname,
+            onDismiss = { showAddServerSheet = false },
+            onConfirm = { name, host, port, useTls, nick, channels, saslMech, saslUser, saslPass, isDemo, keepAlive ->
+                viewModel.addServer(
+                    name = name,
+                    host = host,
+                    port = port,
+                    useTls = useTls,
+                    nickname = nick,
+                    channelsCsv = channels,
+                    saslMechanism = saslMech,
+                    saslUsername = saslUser,
+                    saslPassword = saslPass,
+                    isSandboxDemo = isDemo,
+                    keepAliveForeground = keepAlive,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun ServerFilterRow(
+    servers: List<ServerStateSummary>,
+    selectedServerId: String?,
+    onSelectServer: (String?) -> Unit,
+) {
+    val relayColors = LocalRelayColors.current
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp),
+    ) {
+        item(key = "all") {
+            ServerPill(
+                label = stringResource(R.string.home_filter_all),
+                selected = selectedServerId == null,
+                statusDotColor = null,
+                isHandshakeActive = false,
+                onClick = { onSelectServer(null) },
+            )
+        }
+        items(servers, key = { it.config.id }) { srv ->
+            val dotColor = when (srv.connectionState) {
+                is ConnectionState.Connected -> relayColors.onlineGreen
+                is ConnectionState.Connecting,
+                is ConnectionState.Authenticating,
+                is ConnectionState.SyncingHistory,
+                is ConnectionState.Reconnecting,
+                -> relayColors.connectingAmber
+                is ConnectionState.Error -> relayColors.errorRose
+                is ConnectionState.Disconnected -> MaterialTheme.colorScheme.outline
+            }
+            val handshaking = srv.connectionState is ConnectionState.Connecting ||
+                srv.connectionState is ConnectionState.Authenticating ||
+                srv.connectionState is ConnectionState.SyncingHistory
+            ServerPill(
+                label = srv.config.name,
+                selected = selectedServerId == srv.config.id,
+                statusDotColor = dotColor,
+                isHandshakeActive = handshaking,
+                onClick = { onSelectServer(srv.config.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ServerPill(
+    label: String,
+    selected: Boolean,
+    statusDotColor: androidx.compose.ui.graphics.Color?,
+    isHandshakeActive: Boolean,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+        },
+        animationSpec = RelayMotion.effectsSpring(reduceMotion),
+        label = "server_pill_bg",
+    )
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = bgColor,
+        tonalElevation = if (selected) 3.dp else 1.dp,
+        modifier = Modifier.statusAuroraBackground(
+            enabled = isHandshakeActive,
+            cornerRadius = 18.dp,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (statusDotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(statusDotColor),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ChatsTabList(
+    channels: List<ChannelSummary>,
+    contentPadding: PaddingValues,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onOpenChannel: (String) -> Unit,
+) {
+    if (channels.isEmpty()) {
+        EmptyStateCard(
+            title = stringResource(R.string.home_empty_chats_title),
+            subtitle = stringResource(R.string.home_empty_chats_desc),
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(channels, key = { it.id }) { channel ->
+            ChannelSummaryRow(
+                channel = channel,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                onClick = { onOpenChannel(channel.id) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ChannelSummaryRow(
+    channel: ChannelSummary,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = RelayMotion.snappySpring(reduceMotion),
+        label = "row_scale",
+    )
+
+    val seed = remember(channel.id) { IrcTextFormatter.nickColorSeed(channel.target) }
+    val relayColors = LocalRelayColors.current
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            with(sharedTransitionScope) {
+                RelayAvatarBadge(
+                    label = channel.target,
+                    colorSeed = seed,
+                    isChannel = channel.type == ChannelType.CHANNEL,
+                    showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
+                    size = 48.dp,
+                    modifier = Modifier.sharedElement(
+                        sharedContentState = rememberSharedContentState(key = "channel-avatar-${channel.id}"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    with(sharedTransitionScope) {
+                        Text(
+                            text = channel.target,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "channel-title-${channel.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                ),
+                        )
+                    }
+                    if (channel.lastTimestampEpochMs > 0L) {
+                        Text(
+                            text = formatClockTime(channel.lastTimestampEpochMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(3.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val previewText = when {
+                        channel.lastMessagePreview.isBlank() -> channel.serverName
+                        channel.lastSenderNick.isNotBlank() -> "${channel.lastSenderNick}: ${channel.lastMessagePreview}"
+                        else -> channel.lastMessagePreview
+                    }
+                    Text(
+                        text = previewText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    if (channel.mentionCount > 0) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(relayColors.mentionAccent)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "@${channel.mentionCount}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    } else if (channel.unreadCount > 0) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = channel.unreadCount.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MentionsTabList(
+    mentions: List<MentionItem>,
+    contentPadding: PaddingValues,
+    onOpenMention: (MentionItem) -> Unit,
+) {
+    val relayColors = LocalRelayColors.current
+    if (mentions.isEmpty()) {
+        EmptyStateCard(
+            title = stringResource(R.string.home_empty_mentions_title),
+            subtitle = stringResource(R.string.home_empty_mentions_desc),
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(mentions, key = { it.messageId }) { item ->
+            Surface(
+                onClick = { onOpenMention(item) },
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusAuroraBackground(
+                        enabled = true,
+                        cornerRadius = 20.dp,
+                        primaryColor = relayColors.mentionAccent.copy(alpha = 0.14f),
+                        secondaryColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    ),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${item.senderNick} · ${item.target}",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (item.isDirectMessage) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.mentions_dm_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                        Text(
+                            text = formatClockTime(item.timestampEpochMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = item.excerpt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = item.serverName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExploreTabContent(
+    servers: List<ServerStateSummary>,
+    selectedServerId: String?,
+    directory: List<ChannelDirectoryEntry>,
+    contentPadding: PaddingValues,
+    onJoinChannel: (String, String) -> Unit,
+    onOpenChannel: (String) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    var quickJoinText by rememberSaveable { mutableStateOf("") }
+    val targetServer = servers.firstOrNull { it.config.id == selectedServerId } ?: servers.firstOrNull()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "quick_join") {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.explore_quick_join_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = quickJoinText,
+                            onValueChange = { quickJoinText = it },
+                            placeholder = { Text(stringResource(R.string.explore_channel_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = {
+                                val srv = targetServer ?: return@Button
+                                onJoinChannel(srv.config.id, quickJoinText)
+                                quickJoinText = ""
+                            },
+                            enabled = targetServer != null && quickJoinText.isNotBlank(),
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
+                            Text(stringResource(R.string.explore_join_action))
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "directory_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.explore_directory_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.explore_refresh),
+                    )
+                }
+            }
+        }
+
+        items(directory, key = { "${it.serverId}::${it.channelName}" }) { entry ->
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.channelName,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (entry.topic.isNotBlank()) {
+                            Text(
+                                text = entry.topic,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${entry.serverName} · ${stringResource(R.string.explore_members_count, entry.memberCount)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            if (entry.isJoined) {
+                                onOpenChannel(ChannelSummary.channelId(entry.serverId, entry.channelName))
+                            } else {
+                                onJoinChannel(entry.serverId, entry.channelName)
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (entry.isJoined) R.string.explore_open_action else R.string.explore_join_action,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateCard(
+    title: String,
+    subtitle: String,
+    contentPadding: PaddingValues,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private val CLOCK_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+private fun formatClockTime(epochMs: Long): String =
+    Instant.ofEpochMilli(epochMs)
+        .atZone(ZoneId.systemDefault())
+        .format(CLOCK_FORMATTER)

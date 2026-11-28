@@ -1,0 +1,646 @@
+package app.relay.irc.core.irc.session
+
+import app.relay.irc.core.irc.format.IrcTextFormatter
+import app.relay.irc.core.irc.protocol.IrcMessageParser
+import app.relay.irc.core.irc.protocol.RawIrcFrame
+import app.relay.irc.core.model.ChannelDirectoryEntry
+import app.relay.irc.core.model.ChannelMember
+import app.relay.irc.core.model.ChatMessage
+import app.relay.irc.core.model.ConnectionState
+import app.relay.irc.core.model.IrcServerConfig
+import app.relay.irc.core.model.MessageKind
+import app.relay.irc.core.model.ReplyPreview
+import app.relay.irc.core.model.SaslMechanism
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.nio.charset.StandardCharsets
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+import kotlin.math.min
+import kotlin.random.Random
+
+class TlsIrcSession(
+    override val config: IrcServerConfig,
+    private val parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) : IrcSession {
+
+    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    override val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+
+    private val _events = MutableSharedFlow<IrcEvent>(extraBufferCapacity = 256)
+    override val events: SharedFlow<IrcEvent> = _events.asSharedFlow()
+
+    private val writeMutex = Mutex()
+    private val requestedCaps = setOf(
+        "cap-notify",
+        "sasl",
+        "message-tags",
+        "server-time",
+        "batch",
+        "echo-message",
+        "labeled-response",
+        "draft/chathistory",
+        "away-notify",
+        "account-notify",
+        "multi-prefix",
+    )
+
+    private var connectionJob: Job? = null
+    private var socket: Socket? = null
+    private var writer: BufferedWriter? = null
+    private var manualDisconnect = false
+
+    private var currentNick: String = config.nickname
+    private val availableCaps = linkedSetOf<String>()
+    private val enabledCaps = linkedSetOf<String>()
+    private var capNegotiating = false
+    private var saslInProgress = false
+    private var registered = false
+
+    private val namesBuffer = ConcurrentHashMap<String, MutableList<ChannelMember>>()
+    private val channelListBuffer = mutableListOf<ChannelDirectoryEntry>()
+    private val activeBatches = ConcurrentHashMap<String, BatchAccumulator>()
+    private var lastTypingSentMs = 0L
+
+    override suspend fun connect() {
+        if (connectionJob?.isActive == true) return
+        manualDisconnect = false
+        connectionJob = parentScope.launch(Dispatchers.IO) {
+            var attempt = 0
+            while (isActive && !manualDisconnect) {
+                try {
+                    runSessionLoop()
+                    if (manualDisconnect) break
+                    attempt++
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    if (manualDisconnect) break
+                    attempt++
+                    val baseDelay = min(30_000L, 1_500L shl min(attempt - 1, 4))
+                    val delayMs = baseDelay + Random.nextLong(200L, 900L)
+                    updateState(ConnectionState.Reconnecting(attempt = attempt, nextDelayMs = delayMs))
+                    delay(delayMs)
+                } finally {
+                    closeSocketQuietly()
+                }
+            }
+            if (manualDisconnect) {
+                updateState(ConnectionState.Disconnected)
+            }
+        }
+    }
+
+    override suspend fun disconnect() {
+        manualDisconnect = true
+        runCatching { sendRaw("QUIT :Relay IRC signing off") }
+        connectionJob?.cancel()
+        connectionJob = null
+        closeSocketQuietly()
+        updateState(ConnectionState.Disconnected)
+    }
+
+    override suspend fun joinChannel(channel: String) {
+        val normalized = if (channel.startsWith("#") || channel.startsWith("&")) channel else "#$channel"
+        sendRaw("JOIN $normalized")
+    }
+
+    override suspend fun partChannel(channel: String, reason: String?) {
+        if (reason.isNullOrBlank()) {
+            sendRaw("PART $channel")
+        } else {
+            sendRaw("PART $channel :$reason")
+        }
+    }
+
+    override suspend fun sendMessage(target: String, text: String, replyToMsgId: String?) {
+        val clean = text.trimEnd('\r', '\n')
+        if (clean.isEmpty()) return
+        val tags = buildMap {
+            if (!replyToMsgId.isNullOrBlank() && "message-tags" in enabledCaps) {
+                put("+draft/reply", replyToMsgId)
+            }
+        }
+        val tagPrefix = if (tags.isNotEmpty()) "${IrcMessageParser.formatTags(tags)} " else ""
+        for (line in clean.lines()) {
+            if (line.isBlank()) continue
+            sendRaw("${tagPrefix}PRIVMSG $target :$line")
+            if ("echo-message" !in enabledCaps) {
+                val now = System.currentTimeMillis()
+                val parsed = IrcTextFormatter.format(line)
+                val localMsg = ChatMessage(
+                    id = UUID.randomUUID().toString(),
+                    serverId = config.id,
+                    target = target,
+                    msgId = "local-${UUID.randomUUID()}",
+                    senderNick = currentNick,
+                    senderColorSeed = IrcTextFormatter.nickColorSeed(currentNick),
+                    timestampEpochMs = now,
+                    rawContent = line,
+                    formattedSpans = parsed.spans,
+                    mediaAttachments = parsed.mediaAttachments,
+                    replyTo = replyToMsgId?.let { ReplyPreview(it, "", "") },
+                    kind = MessageKind.CHAT,
+                    isMine = true,
+                    isMention = false,
+                )
+                _events.emit(IrcEvent.MessageReceived(config.id, localMsg))
+            }
+        }
+    }
+
+    override suspend fun sendReaction(
+        target: String,
+        targetMsgId: String,
+        emoji: String,
+        remove: Boolean,
+    ) {
+        if ("message-tags" in enabledCaps) {
+            val tagKey = if (remove) "+draft/unreact" else "+draft/react"
+            val tags = IrcMessageParser.formatTags(
+                mapOf(
+                    tagKey to emoji,
+                    "+draft/reply" to targetMsgId,
+                ),
+            )
+            sendRaw("$tags TAGMSG $target")
+        }
+        if ("echo-message" !in enabledCaps || "message-tags" !in enabledCaps) {
+            _events.emit(
+                IrcEvent.ReactionUpdated(
+                    serverId = config.id,
+                    target = target,
+                    targetMsgId = targetMsgId,
+                    emoji = emoji,
+                    senderNick = currentNick,
+                    removed = remove,
+                ),
+            )
+        }
+    }
+
+    override suspend fun sendTyping(target: String, active: Boolean) {
+        if ("message-tags" !in enabledCaps) return
+        val now = System.currentTimeMillis()
+        if (active && now - lastTypingSentMs < 3_000L) return
+        lastTypingSentMs = now
+        val state = if (active) "active" else "done"
+        val tags = IrcMessageParser.formatTags(mapOf("+typing" to state))
+        sendRaw("$tags TAGMSG $target")
+    }
+
+    override suspend fun requestChatHistory(target: String, afterIsoTimestamp: String?, limit: Int) {
+        if ("draft/chathistory" !in enabledCaps && "chathistory" !in enabledCaps) return
+        if (afterIsoTimestamp.isNullOrBlank()) {
+            sendRaw("CHATHISTORY LATEST $target * $limit")
+        } else {
+            sendRaw("CHATHISTORY AFTER $target timestamp=$afterIsoTimestamp $limit")
+        }
+    }
+
+    override suspend fun requestChannelList() {
+        channelListBuffer.clear()
+        sendRaw("LIST")
+    }
+
+    private suspend fun runSessionLoop() {
+        resetSessionState()
+        updateState(ConnectionState.Connecting)
+
+        val sock = createSocket()
+        socket = sock
+        writer = BufferedWriter(OutputStreamWriter(sock.getOutputStream(), StandardCharsets.UTF_8))
+        val reader = BufferedReader(InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8))
+
+        capNegotiating = true
+        sendRaw("CAP LS 302")
+        sendRaw("NICK $currentNick")
+        sendRaw("USER ${config.username.ifBlank { currentNick }} 0 * :${config.realname.ifBlank { currentNick }}")
+
+        var awaitingPong = false
+        while (!manualDisconnect) {
+            val line = try {
+                reader.readLine()
+            } catch (_: SocketTimeoutException) {
+                if (awaitingPong) {
+                    throw IllegalStateException("PING timeout")
+                }
+                awaitingPong = true
+                sendRaw("PING :relay-keepalive")
+                continue
+            } ?: break
+
+            awaitingPong = false
+            val frame = IrcMessageParser.parse(line) ?: continue
+            handleFrame(frame)
+        }
+    }
+
+    private fun createSocket(): Socket {
+        val rawSocket = if (config.useTls) {
+            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+            val ssl = factory.createSocket() as SSLSocket
+            val params = ssl.sslParameters
+            params.serverNames = listOf(SNIHostName(config.host))
+            ssl.sslParameters = params
+            ssl.connect(InetSocketAddress(config.host, config.port), 12_000)
+            ssl.startHandshake()
+            ssl
+        } else {
+            Socket().apply {
+                connect(InetSocketAddress(config.host, config.port), 12_000)
+            }
+        }
+        rawSocket.soTimeout = 90_000
+        return rawSocket
+    }
+
+    private suspend fun handleFrame(frame: RawIrcFrame) {
+        when (frame.command) {
+            "PING" -> {
+                val token = frame.trailingOrNull() ?: ""
+                sendRaw("PONG :$token")
+            }
+            "CAP" -> handleCap(frame)
+            "AUTHENTICATE" -> handleAuthenticate(frame)
+            "903", "907" -> {
+                saslInProgress = false
+                if (capNegotiating) {
+                    sendRaw("CAP END")
+                    capNegotiating = false
+                }
+            }
+            "904", "905", "906" -> {
+                saslInProgress = false
+                if (capNegotiating) {
+                    sendRaw("CAP END")
+                    capNegotiating = false
+                }
+            }
+            "001" -> {
+                registered = true
+                currentNick = frame.params.firstOrNull() ?: currentNick
+                val serverName = frame.prefix?.raw ?: config.host
+                updateState(
+                    ConnectionState.Connected(
+                        serverName = serverName,
+                        activeCapabilities = enabledCaps.toImmutableSet(),
+                    ),
+                )
+                if (config.saslMechanism == SaslMechanism.NICKSERV && config.saslPassword.isNotBlank()) {
+                    sendRaw("PRIVMSG NickServ :IDENTIFY ${config.saslPassword}")
+                }
+                for (ch in config.autoJoinChannels) {
+                    joinChannel(ch)
+                }
+            }
+            "433" -> {
+                if (!registered) {
+                    currentNick = "${currentNick}_"
+                    sendRaw("NICK $currentNick")
+                }
+            }
+            "BATCH" -> handleBatch(frame)
+            "PRIVMSG", "NOTICE" -> handleChatOrNotice(frame)
+            "TAGMSG" -> handleTagMsg(frame)
+            "332" -> {
+                val channel = frame.params.getOrNull(1) ?: return
+                val topic = frame.params.getOrNull(2).orEmpty()
+                _events.emit(IrcEvent.TopicChanged(config.id, channel, topic))
+            }
+            "TOPIC" -> {
+                val channel = frame.params.getOrNull(0) ?: return
+                val topic = frame.params.getOrNull(1).orEmpty()
+                _events.emit(IrcEvent.TopicChanged(config.id, channel, topic))
+            }
+            "353" -> {
+                val channel = frame.params.getOrNull(2) ?: return
+                val namesRaw = frame.params.getOrNull(3).orEmpty()
+                val list = namesBuffer.getOrPut(channel) { mutableListOf() }
+                for (token in namesRaw.split(' ')) {
+                    if (token.isNotBlank()) {
+                        list += parseMemberToken(token)
+                    }
+                }
+            }
+            "366" -> {
+                val channel = frame.params.getOrNull(1) ?: return
+                val members = namesBuffer.remove(channel)?.sortedWith(
+                    compareBy<ChannelMember> { it.rolePriority }.thenBy { it.nick.lowercase() },
+                ).orEmpty()
+                _events.emit(IrcEvent.MembersSnapshot(config.id, channel, members))
+            }
+            "322" -> {
+                val channel = frame.params.getOrNull(1) ?: return
+                val count = frame.params.getOrNull(2)?.toIntOrNull() ?: 0
+                val topic = frame.params.getOrNull(3).orEmpty()
+                channelListBuffer += ChannelDirectoryEntry(
+                    serverId = config.id,
+                    serverName = config.name,
+                    channelName = channel,
+                    memberCount = count,
+                    topic = topic,
+                    isJoined = false,
+                )
+            }
+            "323" -> {
+                _events.emit(IrcEvent.ChannelDirectoryUpdated(config.id, channelListBuffer.toList()))
+                channelListBuffer.clear()
+            }
+            "JOIN" -> {
+                val nick = frame.prefix?.nick ?: return
+                val channel = frame.params.firstOrNull() ?: return
+                _events.emit(
+                    IrcEvent.MemberJoined(
+                        serverId = config.id,
+                        target = channel,
+                        member = ChannelMember(nick = nick, accountName = frame.accountTag),
+                    ),
+                )
+                if (nick.equals(currentNick, ignoreCase = true) &&
+                    ("draft/chathistory" in enabledCaps || "chathistory" in enabledCaps)
+                ) {
+                    requestChatHistory(channel, limit = 60)
+                }
+            }
+            "PART" -> {
+                val nick = frame.prefix?.nick ?: return
+                val channel = frame.params.firstOrNull() ?: return
+                _events.emit(IrcEvent.MemberParted(config.id, channel, nick))
+            }
+            "ERROR" -> {
+                val reason = frame.trailingOrNull() ?: "Connection error"
+                updateState(ConnectionState.Error(reason))
+            }
+        }
+    }
+
+    private suspend fun handleCap(frame: RawIrcFrame) {
+        val subCommand = frame.params.getOrNull(1)?.uppercase() ?: return
+        when (subCommand) {
+            "LS" -> {
+                val isMultiLine = frame.params.getOrNull(2) == "*"
+                val capsRaw = frame.params.lastOrNull().orEmpty()
+                capsRaw.split(' ').filter { it.isNotBlank() }.forEach { token ->
+                    val name = token.substringBefore('=')
+                    availableCaps += name
+                }
+                if (!isMultiLine) {
+                    val toRequest = availableCaps.filter { it in requestedCaps }
+                    if (toRequest.isNotEmpty()) {
+                        sendRaw("CAP REQ :${toRequest.joinToString(" ")}")
+                    } else {
+                        sendRaw("CAP END")
+                        capNegotiating = false
+                    }
+                }
+            }
+            "ACK" -> {
+                val acked = frame.params.lastOrNull().orEmpty()
+                    .split(' ')
+                    .filter { it.isNotBlank() }
+                enabledCaps.addAll(acked)
+                val shouldSasl = "sasl" in enabledCaps &&
+                    (config.saslMechanism == SaslMechanism.PLAIN || config.saslMechanism == SaslMechanism.EXTERNAL)
+                if (shouldSasl) {
+                    saslInProgress = true
+                    updateState(ConnectionState.Authenticating)
+                    val mech = if (config.saslMechanism == SaslMechanism.EXTERNAL) "EXTERNAL" else "PLAIN"
+                    sendRaw("AUTHENTICATE $mech")
+                } else {
+                    sendRaw("CAP END")
+                    capNegotiating = false
+                }
+            }
+            "NAK" -> {
+                sendRaw("CAP END")
+                capNegotiating = false
+            }
+            "NEW" -> {
+                val caps = frame.params.lastOrNull().orEmpty()
+                    .split(' ')
+                    .map { it.substringBefore('=') }
+                    .filter { it in requestedCaps }
+                if (caps.isNotEmpty()) {
+                    sendRaw("CAP REQ :${caps.joinToString(" ")}")
+                }
+            }
+        }
+    }
+
+    private suspend fun handleAuthenticate(frame: RawIrcFrame) {
+        if (!saslInProgress) return
+        if (frame.params.firstOrNull() != "+") return
+        if (config.saslMechanism == SaslMechanism.EXTERNAL) {
+            sendRaw("AUTHENTICATE +")
+            return
+        }
+        val authUser = config.saslUsername.ifBlank { currentNick }
+        val payload = "\u0000$authUser\u0000${config.saslPassword}"
+        val encoded = Base64.getEncoder().encodeToString(payload.toByteArray(StandardCharsets.UTF_8))
+        if (encoded.isEmpty()) {
+            sendRaw("AUTHENTICATE +")
+            return
+        }
+        var offset = 0
+        while (offset < encoded.length) {
+            val end = min(offset + 400, encoded.length)
+            sendRaw("AUTHENTICATE ${encoded.substring(offset, end)}")
+            offset = end
+        }
+        if (encoded.length % 400 == 0) {
+            sendRaw("AUTHENTICATE +")
+        }
+    }
+
+    private suspend fun handleBatch(frame: RawIrcFrame) {
+        val ref = frame.params.firstOrNull() ?: return
+        if (ref.startsWith("+")) {
+            val batchId = ref.substring(1)
+            val type = frame.params.getOrNull(1).orEmpty()
+            val target = frame.params.getOrNull(2).orEmpty()
+            activeBatches[batchId] = BatchAccumulator(type = type, target = target)
+            if (type.equals("chathistory", ignoreCase = true)) {
+                updateState(ConnectionState.SyncingHistory)
+            }
+        } else if (ref.startsWith("-")) {
+            val batchId = ref.substring(1)
+            val batch = activeBatches.remove(batchId) ?: return
+            if (batch.target.isNotBlank() && batch.messages.isNotEmpty()) {
+                _events.emit(
+                    IrcEvent.HistoryBatchReceived(
+                        serverId = config.id,
+                        target = batch.target,
+                        messages = batch.messages.sortedBy { it.timestampEpochMs },
+                    ),
+                )
+            }
+            if (activeBatches.isEmpty() && registered) {
+                updateState(
+                    ConnectionState.Connected(
+                        serverName = config.name,
+                        activeCapabilities = enabledCaps.toImmutableSet(),
+                    ),
+                )
+            }
+        }
+    }
+
+    private suspend fun handleChatOrNotice(frame: RawIrcFrame) {
+        val rawTarget = frame.params.getOrNull(0) ?: return
+        val rawText = frame.params.getOrNull(1) ?: return
+        val senderNick = frame.prefix?.nick ?: config.host
+        val isMine = senderNick.equals(currentNick, ignoreCase = true)
+        val target = if (rawTarget.equals(currentNick, ignoreCase = true)) senderNick else rawTarget
+
+        val isAction = rawText.startsWith("\u0001ACTION ") && rawText.endsWith("\u0001")
+        val cleanText = if (isAction) {
+            rawText.removePrefix("\u0001ACTION ").removeSuffix("\u0001")
+        } else {
+            rawText
+        }
+        val kind = when {
+            isAction -> MessageKind.ACTION
+            frame.command == "NOTICE" -> MessageKind.NOTICE
+            else -> MessageKind.CHAT
+        }
+
+        val parsed = IrcTextFormatter.format(cleanText)
+        val timestamp = IrcMessageParser.parseServerTimeMillis(frame.serverTimeIso)
+            ?: System.currentTimeMillis()
+        val msgId = frame.msgId ?: "irc-${UUID.randomUUID()}"
+
+        val message = ChatMessage(
+            id = "${config.id}::$msgId",
+            serverId = config.id,
+            target = target,
+            msgId = msgId,
+            senderNick = senderNick,
+            senderColorSeed = IrcTextFormatter.nickColorSeed(senderNick),
+            timestampEpochMs = timestamp,
+            rawContent = cleanText,
+            formattedSpans = parsed.spans,
+            mediaAttachments = parsed.mediaAttachments,
+            replyTo = frame.replyToMsgId?.let { ReplyPreview(it, "", "") },
+            kind = kind,
+            isMine = isMine,
+            isMention = !isMine && (
+                !rawTarget.startsWith("#") && !rawTarget.startsWith("&") ||
+                    IrcTextFormatter.containsMention(cleanText, currentNick)
+                ),
+            rawIrcLine = frame.rawLine,
+        )
+
+        val batchId = frame.batchId
+        if (batchId != null && activeBatches.containsKey(batchId)) {
+            activeBatches[batchId]?.messages?.add(message)
+        } else {
+            _events.emit(IrcEvent.MessageReceived(config.id, message))
+        }
+    }
+
+    private suspend fun handleTagMsg(frame: RawIrcFrame) {
+        val rawTarget = frame.params.firstOrNull() ?: return
+        val senderNick = frame.prefix?.nick ?: return
+        val target = if (rawTarget.equals(currentNick, ignoreCase = true)) senderNick else rawTarget
+
+        frame.typingState?.let { typing ->
+            if (!senderNick.equals(currentNick, ignoreCase = true)) {
+                val active = typing == "active" || typing == "paused"
+                _events.emit(IrcEvent.TypingChanged(config.id, target, senderNick, active))
+            }
+        }
+
+        val replyId = frame.replyToMsgId
+        val react = frame.reactEmoji
+        val unreact = frame.unreactEmoji
+        if (!replyId.isNullOrBlank()) {
+            if (!react.isNullOrBlank()) {
+                _events.emit(IrcEvent.ReactionUpdated(config.id, target, replyId, react, senderNick, removed = false))
+            } else if (!unreact.isNullOrBlank()) {
+                _events.emit(IrcEvent.ReactionUpdated(config.id, target, replyId, unreact, senderNick, removed = true))
+            }
+        }
+    }
+
+    private fun parseMemberToken(token: String): ChannelMember {
+        val symbol = when (token.firstOrNull()) {
+            '~', '&', '@', '%', '+' -> token.first().toString()
+            else -> ""
+        }
+        val nick = if (symbol.isNotEmpty()) token.substring(1) else token
+        val priority = when (symbol) {
+            "~" -> 0
+            "&" -> 1
+            "@" -> 2
+            "%" -> 3
+            "+" -> 4
+            else -> 5
+        }
+        return ChannelMember(nick = nick, prefixSymbol = symbol, rolePriority = priority)
+    }
+
+    private suspend fun sendRaw(line: String) {
+        writeMutex.withLock {
+            val out = writer ?: return
+            out.write(line)
+            out.write("\r\n")
+            out.flush()
+        }
+    }
+
+    private fun resetSessionState() {
+        currentNick = config.nickname
+        availableCaps.clear()
+        enabledCaps.clear()
+        capNegotiating = false
+        saslInProgress = false
+        registered = false
+        namesBuffer.clear()
+        activeBatches.clear()
+    }
+
+    private suspend fun updateState(state: ConnectionState) {
+        _connectionState.value = state
+        _events.emit(IrcEvent.ConnectionStateChanged(config.id, state))
+    }
+
+    private fun closeSocketQuietly() {
+        runCatching { writer?.close() }
+        runCatching { socket?.close() }
+        writer = null
+        socket = null
+    }
+
+    private data class BatchAccumulator(
+        val type: String,
+        val target: String,
+        val messages: MutableList<ChatMessage> = mutableListOf(),
+    )
+}

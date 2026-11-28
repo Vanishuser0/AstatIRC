@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_appearance">Appearance &amp; Motion</string>
+    <string name="settings_theme_mode">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Material You dynamic color</string>
+    <string name="settings_dynamic_color_desc">Adapt colors from your wallpaper (Android 12+)</string>
+    <string name="settings_accent_preset">Accent palette</string>
+    <string name="settings_chat_layout">Message layout</string>
+    <string name="settings_layout_bubble">Modern Bubbles</string>
+    <string name="settings_layout_stream">Community Stream</string>
+    <string name="settings_preview_sender">Elena</string>
+    <string name="settings_preview_msg1">Grouped bubbles tighten corners smoothly.</string>
+    <string name="settings_preview_msg2">Switch anytime to compact stream!</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_desc">Replace spring physics with instant transitions</string>
+    <string name="settings_section_privacy">Media &amp; Privacy</string>
+    <string name="settings_media_trusted">Trusted HTTPS only</string>
+    <string name="settings_media_trusted_desc">Auto-load well-known hosts; tap-to-load unknown URLs</string>
+    <string name="settings_media_auto">Always auto-load</string>
+    <string name="settings_media_auto_desc">Preview all HTTPS/HTTP image URLs automatically</string>
+    <string name="settings_media_manual">Manual tap only</string>
+    <string name="settings_media_manual_desc">Never fetch external images without tapping</string>
+    <string name="settings_section_network">Connections &amp; Keep-Alive</string>
+    <string name="settings_keepalive_smart">Smart Dual Mode</string>
+    <string name="settings_keepalive_smart_desc">IRCv3 chathistory backfill + per-server foreground option</string>
+    <string name="settings_keepalive_fg">Always Foreground Service</string>
+    <string name="settings_keepalive_fg_desc">Keep persistent notification for live traditional IRC</string>
+    <string name="settings_keepalive_bouncer">On-Demand / Bouncer</string>
+    <string name="settings_keepalive_bouncer_desc">Battery-first; sync offline messages when opening app</string>
+    <string name="settings_servers_title">Configured Networks</string>
+    <string name="settings_server_connect">Connect</string>
+    <string name="settings_server_disconnect">Disconnect</string>
+    <string name="settings_server_delete">Remove</string>
+    <string name="settings_server_sandbox">Demo Sandbox</string>
+</resources>

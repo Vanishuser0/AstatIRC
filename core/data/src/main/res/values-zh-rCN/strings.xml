@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fg_channel_name">IRC 长连接保活</string>
+    <string name="fg_channel_desc">在后台维持与 IRC 服务器的加密连接</string>
+    <string name="fg_notification_title">Relay IRC 运行中</string>
+    <string name="fg_notification_text">已连接 %1$d 台服务器</string>
+    <string name="fg_action_disconnect_all">全部断开</string>
+</resources>

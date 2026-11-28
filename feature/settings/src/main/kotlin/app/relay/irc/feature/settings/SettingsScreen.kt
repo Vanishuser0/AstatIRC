@@ -1,0 +1,511 @@
+package app.relay.irc.feature.settings
+
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.relay.irc.core.designsystem.component.RelayAvatarBadge
+import app.relay.irc.core.designsystem.motion.LocalReduceMotion
+import app.relay.irc.core.designsystem.motion.RelayMotion
+import app.relay.irc.core.designsystem.theme.LocalRelayColors
+import app.relay.irc.core.model.AccentPreset
+import app.relay.irc.core.model.ConnectionState
+import app.relay.irc.core.model.KeepAlivePolicy
+import app.relay.irc.core.model.MediaPrivacyPolicy
+import app.relay.irc.core.model.MessageLayoutMode
+import app.relay.irc.core.model.ThemeMode
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsContent(
+    contentPadding: PaddingValues,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val prefs = uiState.preferences
+    val reduceMotion = LocalReduceMotion.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item(key = "section_appearance") {
+            SectionTitle(stringResource(R.string.settings_section_appearance))
+        }
+
+        item(key = "theme_card") {
+            SettingsCard {
+                Text(
+                    text = stringResource(R.string.settings_theme_mode),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        ThemeMode.SYSTEM to R.string.settings_theme_system,
+                        ThemeMode.LIGHT to R.string.settings_theme_light,
+                        ThemeMode.DARK to R.string.settings_theme_dark,
+                    ).forEach { (mode, labelRes) ->
+                        FilterChip(
+                            selected = prefs.themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            label = { Text(stringResource(labelRes)) },
+                        )
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_dynamic_color),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_dynamic_color_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.dynamicColorEnabled,
+                            onCheckedChange = viewModel::setDynamicColor,
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_accent_preset),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AccentPreset.entries.forEach { preset ->
+                        val color = presetSwatchColor(preset)
+                        val selected = prefs.accentPreset == preset &&
+                            (!prefs.dynamicColorEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.dynamicColorEnabled) {
+                                        viewModel.setDynamicColor(false)
+                                    }
+                                    viewModel.setAccentPreset(preset)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_reduce_motion),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_reduce_motion_desc),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = prefs.reduceMotionOverride,
+                        onCheckedChange = viewModel::setReduceMotion,
+                    )
+                }
+            }
+        }
+
+        item(key = "layout_preview_card") {
+            SettingsCard {
+                Text(
+                    text = stringResource(R.string.settings_chat_layout),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = prefs.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE,
+                        onClick = { viewModel.setMessageLayoutMode(MessageLayoutMode.MODERN_BUBBLE) },
+                        label = { Text(stringResource(R.string.settings_layout_bubble)) },
+                    )
+                    FilterChip(
+                        selected = prefs.messageLayoutMode == MessageLayoutMode.COMMUNITY_STREAM,
+                        onClick = { viewModel.setMessageLayoutMode(MessageLayoutMode.COMMUNITY_STREAM) },
+                        label = { Text(stringResource(R.string.settings_layout_stream)) },
+                    )
+                }
+
+                // Live layout mini-preview
+                AnimatedContent(
+                    targetState = prefs.messageLayoutMode,
+                    transitionSpec = {
+                        fadeIn(RelayMotion.effectsSpring(reduceMotion)) togetherWith
+                            fadeOut(RelayMotion.effectsSpring(reduceMotion))
+                    },
+                    label = "layout_preview",
+                ) { mode ->
+                    LayoutPreviewMiniCard(mode)
+                }
+            }
+        }
+
+        item(key = "section_privacy") {
+            SectionTitle(stringResource(R.string.settings_section_privacy))
+        }
+
+        item(key = "privacy_card") {
+            SettingsCard {
+                listOf(
+                    Triple(
+                        MediaPrivacyPolicy.TRUSTED_HTTPS_ONLY,
+                        R.string.settings_media_trusted,
+                        R.string.settings_media_trusted_desc,
+                    ),
+                    Triple(
+                        MediaPrivacyPolicy.ALWAYS_AUTO,
+                        R.string.settings_media_auto,
+                        R.string.settings_media_auto_desc,
+                    ),
+                    Triple(
+                        MediaPrivacyPolicy.MANUAL_CLICK_ONLY,
+                        R.string.settings_media_manual,
+                        R.string.settings_media_manual_desc,
+                    ),
+                ).forEach { (policy, titleRes, descRes) ->
+                    RadioOptionRow(
+                        selected = prefs.mediaPrivacyPolicy == policy,
+                        title = stringResource(titleRes),
+                        subtitle = stringResource(descRes),
+                        onClick = { viewModel.setMediaPrivacyPolicy(policy) },
+                    )
+                }
+            }
+        }
+
+        item(key = "section_network") {
+            SectionTitle(stringResource(R.string.settings_section_network))
+        }
+
+        item(key = "keepalive_card") {
+            SettingsCard {
+                listOf(
+                    Triple(
+                        KeepAlivePolicy.SMART_DUAL,
+                        R.string.settings_keepalive_smart,
+                        R.string.settings_keepalive_smart_desc,
+                    ),
+                    Triple(
+                        KeepAlivePolicy.ALWAYS_FOREGROUND,
+                        R.string.settings_keepalive_fg,
+                        R.string.settings_keepalive_fg_desc,
+                    ),
+                    Triple(
+                        KeepAlivePolicy.ON_DEMAND_BOUNCER,
+                        R.string.settings_keepalive_bouncer,
+                        R.string.settings_keepalive_bouncer_desc,
+                    ),
+                ).forEach { (policy, titleRes, descRes) ->
+                    RadioOptionRow(
+                        selected = prefs.keepAlivePolicy == policy,
+                        title = stringResource(titleRes),
+                        subtitle = stringResource(descRes),
+                        onClick = { viewModel.setKeepAlivePolicy(policy) },
+                    )
+                }
+            }
+        }
+
+        item(key = "servers_header") {
+            SectionTitle(stringResource(R.string.settings_servers_title))
+        }
+
+        items(uiState.servers, key = { it.config.id }) { srv ->
+            val connected = srv.connectionState is ConnectionState.Connected
+            val relayColors = LocalRelayColors.current
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = srv.config.name,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = if (srv.config.isSandboxDemo) {
+                                    stringResource(R.string.settings_server_sandbox)
+                                } else {
+                                    "${srv.config.host}:${srv.config.port}"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                if (connected) {
+                                    viewModel.disconnectServer(srv.config.id)
+                                } else {
+                                    viewModel.connectServer(srv.config.id)
+                                }
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (connected) R.string.settings_server_disconnect else R.string.settings_server_connect,
+                                ),
+                            )
+                        }
+                        if (!srv.config.isSandboxDemo) {
+                            IconButton(onClick = { viewModel.deleteServer(srv.config.id) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.settings_server_delete),
+                                    tint = relayColors.errorRose,
+                                )
+                            }
+                        }
+                    }
+
+                    val caps = (srv.connectionState as? ConnectionState.Connected)?.activeCapabilities
+                    if (!caps.isNullOrEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            caps.forEach { cap ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Text(
+                                        text = cap,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LayoutPreviewMiniCard(mode: MessageLayoutMode) {
+    val relayColors = LocalRelayColors.current
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (mode == MessageLayoutMode.MODERN_BUBBLE) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
+                    color = relayColors.incomingBubble,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_preview_msg1),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp),
+                    color = relayColors.outgoingBubble,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_preview_msg2),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = relayColors.outgoingOnBubble,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                RelayAvatarBadge(
+                    label = "E",
+                    colorSeed = 7,
+                    size = 30.dp,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_preview_sender),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_preview_msg1),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_preview_msg2),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun RadioOptionRow(
+    selected: Boolean,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(modifier = Modifier.width(6.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun presetSwatchColor(preset: AccentPreset): Color = when (preset) {
+    AccentPreset.OCEAN_INDIGO -> Color(0xFF425DF8)
+    AccentPreset.EMERALD_TEAL -> Color(0xFF0E9F7F)
+    AccentPreset.CORAL_BLUSH -> Color(0xFFE05263)
+    AccentPreset.AMBER_SUN -> Color(0xFFD97706)
+    AccentPreset.MONO_SLATE -> Color(0xFF475569)
+}

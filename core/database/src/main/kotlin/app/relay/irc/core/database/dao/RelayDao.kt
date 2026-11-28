@@ -1,0 +1,105 @@
+package app.relay.irc.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import app.relay.irc.core.database.entity.ChannelEntity
+import app.relay.irc.core.database.entity.MessageEntity
+import app.relay.irc.core.database.entity.ReactionEntity
+import app.relay.irc.core.database.entity.ServerEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RelayDao {
+
+    @Query("SELECT * FROM servers ORDER BY createdAtEpochMs ASC")
+    fun observeServers(): Flow<List<ServerEntity>>
+
+    @Query("SELECT * FROM servers ORDER BY createdAtEpochMs ASC")
+    suspend fun getServersOnce(): List<ServerEntity>
+
+    @Query("SELECT COUNT(*) FROM servers")
+    suspend fun serverCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertServer(server: ServerEntity)
+
+    @Query("DELETE FROM servers WHERE id = :serverId")
+    suspend fun deleteServer(serverId: String)
+
+    @Query("DELETE FROM channels WHERE serverId = :serverId")
+    suspend fun deleteChannelsForServer(serverId: String)
+
+    @Query("DELETE FROM messages WHERE serverId = :serverId")
+    suspend fun deleteMessagesForServer(serverId: String)
+
+    @Query("DELETE FROM reactions WHERE serverId = :serverId")
+    suspend fun deleteReactionsForServer(serverId: String)
+
+    @Query("SELECT * FROM channels WHERE isJoined = 1 ORDER BY lastTimestampEpochMs DESC")
+    fun observeJoinedChannels(): Flow<List<ChannelEntity>>
+
+    @Query("SELECT * FROM channels WHERE id = :channelId LIMIT 1")
+    fun observeChannel(channelId: String): Flow<ChannelEntity?>
+
+    @Query("SELECT * FROM channels WHERE id = :channelId LIMIT 1")
+    suspend fun getChannelOnce(channelId: String): ChannelEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChannel(channel: ChannelEntity)
+
+    @Query("UPDATE channels SET unreadCount = 0, mentionCount = 0 WHERE id = :channelId")
+    suspend fun clearChannelUnread(channelId: String)
+
+    @Query("UPDATE channels SET topic = :topic WHERE id = :channelId")
+    suspend fun updateChannelTopic(channelId: String, topic: String)
+
+    @Query("UPDATE channels SET memberCount = :count WHERE id = :channelId")
+    suspend fun updateChannelMemberCount(channelId: String, count: Int)
+
+    @Query("UPDATE channels SET isJoined = :joined WHERE id = :channelId")
+    suspend fun updateChannelJoined(channelId: String, joined: Boolean)
+
+    @Query(
+        "SELECT * FROM messages WHERE serverId = :serverId AND targetNormalized = :targetNormalized " +
+            "ORDER BY timestampEpochMs ASC LIMIT :limit",
+    )
+    fun observeMessages(
+        serverId: String,
+        targetNormalized: String,
+        limit: Int = 500,
+    ): Flow<List<MessageEntity>>
+
+    @Query("SELECT * FROM messages WHERE serverId = :serverId AND msgId = :msgId LIMIT 1")
+    suspend fun getMessageByMsgId(serverId: String, msgId: String): MessageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMessagesIgnore(messages: List<MessageEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMessage(message: MessageEntity)
+
+    @Query("SELECT * FROM messages WHERE isMention = 1 ORDER BY timestampEpochMs DESC LIMIT 200")
+    fun observeMentions(): Flow<List<MessageEntity>>
+
+    @Query("SELECT * FROM reactions WHERE serverId = :serverId AND targetNormalized = :targetNormalized")
+    fun observeReactions(
+        serverId: String,
+        targetNormalized: String,
+    ): Flow<List<ReactionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReaction(reaction: ReactionEntity)
+
+    @Query(
+        "DELETE FROM reactions WHERE serverId = :serverId AND targetMsgId = :targetMsgId " +
+            "AND emoji = :emoji AND senderNick = :senderNick",
+    )
+    suspend fun deleteReaction(
+        serverId: String,
+        targetMsgId: String,
+        emoji: String,
+        senderNick: String,
+    )
+}
