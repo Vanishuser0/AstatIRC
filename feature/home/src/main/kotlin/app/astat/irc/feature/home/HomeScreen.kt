@@ -2,9 +2,6 @@ package app.astat.irc.feature.home
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -56,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,19 +72,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.astat.irc.core.designsystem.component.AstatAvatarBadge
 import app.astat.irc.core.designsystem.component.DockDestination
 import app.astat.irc.core.designsystem.component.FloatingGlassDock
 import app.astat.irc.core.designsystem.component.GlassSurface
-import app.astat.irc.core.designsystem.component.AstatAvatarBadge
+import app.astat.irc.core.designsystem.component.ServerConfigSheet
 import app.astat.irc.core.designsystem.effect.statusAuroraBackground
-import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.motion.AstatMotion
+import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChannelType
 import app.astat.irc.core.model.ConnectionState
+import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.MentionItem
 import app.astat.irc.core.model.ServerStateSummary
 import dev.chrisbanes.haze.hazeSource
@@ -94,11 +95,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeRoute(
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onOpenChannel: (String) -> Unit,
     settingsTabContent: @Composable (PaddingValues) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -110,11 +108,29 @@ fun HomeRoute(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var showAddServerSheet by rememberSaveable { mutableStateOf(false) }
+    var editingServer by remember { mutableStateOf<IrcServerConfig?>(null) }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val topContentPadding = statusBarTop + if (selectedTab == 3) 80.dp else 128.dp
+    val focusedErrorServer = remember(uiState.servers, uiState.selectedServerId) {
+        val candidates = if (uiState.selectedServerId != null) {
+            uiState.servers.filter { it.config.id == uiState.selectedServerId }
+        } else {
+            uiState.servers
+        }
+        candidates.firstOrNull { srv ->
+            srv.connectionState is ConnectionState.Error ||
+                (srv.connectionState is ConnectionState.Reconnecting &&
+                    (srv.connectionState as ConnectionState.Reconnecting).lastError != null)
+        }
+    }
+
+    val topContentPadding = statusBarTop + when {
+        selectedTab == 3 -> 80.dp
+        focusedErrorServer != null -> 182.dp
+        else -> 128.dp
+    }
     val bottomContentPadding = navBarBottom + 96.dp
 
     val destinations = listOf(
@@ -157,8 +173,6 @@ fun HomeRoute(
                             start = 16.dp,
                             end = 16.dp,
                         ),
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope,
                         onOpenChannel = onOpenChannel,
                     )
                     1 -> MentionsTabList(
@@ -227,6 +241,7 @@ fun HomeRoute(
                                 stringResource(R.string.home_title)
                             },
                             style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         if (selectedTab != 3) {
@@ -237,12 +252,14 @@ fun HomeRoute(
                                 Icon(
                                     imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
                                     contentDescription = stringResource(R.string.home_search_hint),
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             IconButton(onClick = { showAddServerSheet = true }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = stringResource(R.string.home_add_server),
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -273,6 +290,14 @@ fun HomeRoute(
                     selectedServerId = uiState.selectedServerId,
                     onSelectServer = viewModel::selectServer,
                 )
+
+                focusedErrorServer?.let { errServer ->
+                    ConnectionIssueBanner(
+                        server = errServer,
+                        onRetry = { viewModel.reconnectServer(errServer.config.id) },
+                        onEdit = { editingServer = errServer.config },
+                    )
+                }
             }
         }
 
@@ -289,26 +314,58 @@ fun HomeRoute(
         )
     }
 
-    if (showAddServerSheet) {
-        AddServerSheet(
+    if (showAddServerSheet || editingServer != null) {
+        ServerConfigSheet(
             defaultNickname = uiState.defaultNickname,
-            onDismiss = { showAddServerSheet = false },
-            onConfirm = { name, host, port, useTls, nick, channels, saslMech, saslUser, saslPass, isDemo, keepAlive ->
-                viewModel.addServer(
-                    name = name,
-                    host = host,
-                    port = port,
-                    useTls = useTls,
-                    nickname = nick,
-                    channelsCsv = channels,
-                    saslMechanism = saslMech,
-                    saslUsername = saslUser,
-                    saslPassword = saslPass,
-                    isSandboxDemo = isDemo,
-                    keepAliveForeground = keepAlive,
-                )
+            initialConfig = editingServer,
+            onDismiss = {
+                showAddServerSheet = false
+                editingServer = null
             },
+            onConfirm = viewModel::saveAndConnectServer,
         )
+    }
+}
+
+@Composable
+private fun ConnectionIssueBanner(
+    server: ServerStateSummary,
+    onRetry: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val msg = when (val st = server.connectionState) {
+        is ConnectionState.Error -> stringResource(R.string.status_error, st.reason)
+        is ConnectionState.Reconnecting -> stringResource(
+            R.string.status_reconnecting_error,
+            st.attempt,
+            st.lastError.orEmpty(),
+        )
+        else -> ""
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${server.config.name}: $msg",
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onEdit) {
+                Text(stringResource(R.string.action_edit))
+            }
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.action_retry))
+            }
+        }
     }
 }
 
@@ -318,7 +375,7 @@ private fun ServerFilterRow(
     selectedServerId: String?,
     onSelectServer: (String?) -> Unit,
 ) {
-    val relayColors = LocalAstatColors.current
+    val astatColors = LocalAstatColors.current
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 2.dp),
@@ -334,13 +391,13 @@ private fun ServerFilterRow(
         }
         items(servers, key = { it.config.id }) { srv ->
             val dotColor = when (srv.connectionState) {
-                is ConnectionState.Connected -> relayColors.onlineGreen
+                is ConnectionState.Connected -> astatColors.onlineGreen
                 is ConnectionState.Connecting,
                 is ConnectionState.Authenticating,
                 is ConnectionState.SyncingHistory,
                 is ConnectionState.Reconnecting,
-                -> relayColors.connectingAmber
-                is ConnectionState.Error -> relayColors.errorRose
+                -> astatColors.connectingAmber
+                is ConnectionState.Error -> astatColors.errorRose
                 is ConnectionState.Disconnected -> MaterialTheme.colorScheme.outline
             }
             val handshaking = srv.connectionState is ConnectionState.Connecting ||
@@ -361,7 +418,7 @@ private fun ServerFilterRow(
 private fun ServerPill(
     label: String,
     selected: Boolean,
-    statusDotColor: androidx.compose.ui.graphics.Color?,
+    statusDotColor: Color?,
     isHandshakeActive: Boolean,
     onClick: () -> Unit,
 ) {
@@ -412,13 +469,10 @@ private fun ServerPill(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ChatsTabList(
     channels: List<ChannelSummary>,
     contentPadding: PaddingValues,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onOpenChannel: (String) -> Unit,
 ) {
     if (channels.isEmpty()) {
@@ -438,20 +492,15 @@ private fun ChatsTabList(
         items(channels, key = { it.id }) { channel ->
             ChannelSummaryRow(
                 channel = channel,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
                 onClick = { onOpenChannel(channel.id) },
             )
         }
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ChannelSummaryRow(
     channel: ChannelSummary,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onClick: () -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
@@ -464,7 +513,7 @@ private fun ChannelSummaryRow(
     )
 
     val seed = remember(channel.id) { IrcTextFormatter.nickColorSeed(channel.target) }
-    val relayColors = LocalAstatColors.current
+    val astatColors = LocalAstatColors.current
 
     Surface(
         modifier = Modifier
@@ -485,19 +534,13 @@ private fun ChannelSummaryRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            with(sharedTransitionScope) {
-                AstatAvatarBadge(
-                    label = channel.target,
-                    colorSeed = seed,
-                    isChannel = channel.type == ChannelType.CHANNEL,
-                    showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
-                    size = 48.dp,
-                    modifier = Modifier.sharedElement(
-                        sharedContentState = rememberSharedContentState(key = "channel-avatar-${channel.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                    ),
-                )
-            }
+            AstatAvatarBadge(
+                label = channel.target,
+                colorSeed = seed,
+                isChannel = channel.type == ChannelType.CHANNEL,
+                showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
+                size = 48.dp,
+            )
 
             Spacer(modifier = Modifier.width(12.dp))
 
@@ -506,20 +549,13 @@ private fun ChannelSummaryRow(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    with(sharedTransitionScope) {
-                        Text(
-                            text = channel.target,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .sharedBounds(
-                                    sharedContentState = rememberSharedContentState(key = "channel-title-${channel.id}"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                ),
-                        )
-                    }
+                    Text(
+                        text = channel.target,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (channel.lastTimestampEpochMs > 0L) {
                         Text(
                             text = formatClockTime(channel.lastTimestampEpochMs),
@@ -554,7 +590,7 @@ private fun ChannelSummaryRow(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(relayColors.mentionAccent)
+                                .background(astatColors.mentionAccent)
                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                         ) {
                             Text(
@@ -590,7 +626,7 @@ private fun MentionsTabList(
     contentPadding: PaddingValues,
     onOpenMention: (MentionItem) -> Unit,
 ) {
-    val relayColors = LocalAstatColors.current
+    val astatColors = LocalAstatColors.current
     if (mentions.isEmpty()) {
         EmptyStateCard(
             title = stringResource(R.string.home_empty_mentions_title),
@@ -615,7 +651,7 @@ private fun MentionsTabList(
                     .statusAuroraBackground(
                         enabled = true,
                         cornerRadius = 20.dp,
-                        primaryColor = relayColors.mentionAccent.copy(alpha = 0.14f),
+                        primaryColor = astatColors.mentionAccent.copy(alpha = 0.14f),
                         secondaryColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
                     ),
             ) {
@@ -654,7 +690,7 @@ private fun MentionsTabList(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = item.excerpt,
+                        text = IrcTextFormatter.plainPreview(item.excerpt),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,

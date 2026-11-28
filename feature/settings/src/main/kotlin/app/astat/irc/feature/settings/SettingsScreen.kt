@@ -19,17 +19,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,25 +46,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.astat.irc.core.designsystem.component.AstatAvatarBadge
-import app.astat.irc.core.designsystem.motion.LocalReduceMotion
+import app.astat.irc.core.designsystem.component.ServerConfigSheet
 import app.astat.irc.core.designsystem.motion.AstatMotion
+import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.model.AccentPreset
 import app.astat.irc.core.model.ConnectionState
+import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.KeepAlivePolicy
 import app.astat.irc.core.model.MediaPrivacyPolicy
 import app.astat.irc.core.model.MessageLayoutMode
 import app.astat.irc.core.model.ThemeMode
+import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,6 +83,9 @@ fun SettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val prefs = uiState.preferences
     val reduceMotion = LocalReduceMotion.current
+
+    var editingServer by remember { mutableStateOf<IrcServerConfig?>(null) }
+    var logsServerId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -212,7 +228,6 @@ fun SettingsContent(
                     )
                 }
 
-                // Live layout mini-preview
                 AnimatedContent(
                     targetState = prefs.messageLayoutMode,
                     transitionSpec = {
@@ -298,7 +313,34 @@ fun SettingsContent(
 
         items(uiState.servers, key = { it.config.id }) { srv ->
             val connected = srv.connectionState is ConnectionState.Connected
-            val relayColors = LocalAstatColors.current
+            val astatColors = LocalAstatColors.current
+            val stateText = when (val st = srv.connectionState) {
+                is ConnectionState.Connected -> {
+                    val lat = st.latencyMs?.let { " · ${it}ms" }.orEmpty()
+                    "${stringResource(R.string.settings_status_connected)}$lat"
+                }
+                is ConnectionState.Connecting -> stringResource(R.string.settings_status_connecting)
+                is ConnectionState.Authenticating -> stringResource(R.string.settings_status_auth)
+                is ConnectionState.SyncingHistory -> stringResource(R.string.settings_status_sync)
+                is ConnectionState.Reconnecting -> stringResource(
+                    R.string.settings_status_reconnecting,
+                    st.attempt,
+                    st.lastError.orEmpty(),
+                )
+                is ConnectionState.Error -> stringResource(R.string.settings_status_error, st.reason)
+                is ConnectionState.Disconnected -> stringResource(R.string.settings_status_disconnected)
+            }
+            val stateColor = when (srv.connectionState) {
+                is ConnectionState.Connected -> astatColors.onlineGreen
+                is ConnectionState.Error -> astatColors.errorRose
+                is ConnectionState.Reconnecting,
+                is ConnectionState.Connecting,
+                is ConnectionState.Authenticating,
+                is ConnectionState.SyncingHistory,
+                -> astatColors.connectingAmber
+                is ConnectionState.Disconnected -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -326,6 +368,11 @@ fun SettingsContent(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Text(
+                                text = stateText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = stateColor,
+                            )
                         }
                         TextButton(
                             onClick = {
@@ -343,11 +390,23 @@ fun SettingsContent(
                             )
                         }
                         if (!srv.config.isSandboxDemo) {
+                            IconButton(onClick = { logsServerId = srv.config.id }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Terminal,
+                                    contentDescription = stringResource(R.string.settings_server_logs),
+                                )
+                            }
+                            IconButton(onClick = { editingServer = srv.config }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.settings_server_edit),
+                                )
+                            }
                             IconButton(onClick = { viewModel.deleteServer(srv.config.id) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = stringResource(R.string.settings_server_delete),
-                                    tint = relayColors.errorRose,
+                                    tint = astatColors.errorRose,
                                 )
                             }
                         }
@@ -378,11 +437,50 @@ fun SettingsContent(
             }
         }
     }
+
+    editingServer?.let { serverToEdit ->
+        ServerConfigSheet(
+            defaultNickname = prefs.defaultNickname,
+            initialConfig = serverToEdit,
+            onDismiss = { editingServer = null },
+            onConfirm = viewModel::saveAndConnectServer,
+        )
+    }
+
+    logsServerId?.let { targetId ->
+        val logs by viewModel.observeServerLogs(targetId)
+            .collectAsStateWithLifecycle(initialValue = persistentListOf())
+        AlertDialog(
+            onDismissRequest = { logsServerId = null },
+            title = { Text(stringResource(R.string.settings_server_logs)) },
+            text = {
+                if (logs.isEmpty()) {
+                    Text(stringResource(R.string.settings_server_logs_empty))
+                } else {
+                    Text(
+                        text = logs.joinToString("\n"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 16.sp,
+                        ),
+                        modifier = Modifier
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { logsServerId = null }) {
+                    Text(stringResource(R.string.settings_server_close))
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun LayoutPreviewMiniCard(mode: MessageLayoutMode) {
-    val relayColors = LocalAstatColors.current
+    val astatColors = LocalAstatColors.current
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -396,23 +494,24 @@ private fun LayoutPreviewMiniCard(mode: MessageLayoutMode) {
             ) {
                 Surface(
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-                    color = relayColors.incomingBubble,
+                    color = astatColors.incomingBubble,
                 ) {
                     Text(
                         text = stringResource(R.string.settings_preview_msg1),
                         style = MaterialTheme.typography.bodyMedium,
+                        color = astatColors.incomingOnBubble,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp),
-                    color = relayColors.outgoingBubble,
+                    color = astatColors.outgoingBubble,
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     Text(
                         text = stringResource(R.string.settings_preview_msg2),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = relayColors.outgoingOnBubble,
+                        color = astatColors.outgoingOnBubble,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     )
                 }

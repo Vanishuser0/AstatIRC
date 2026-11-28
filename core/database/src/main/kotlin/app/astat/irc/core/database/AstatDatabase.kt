@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.astat.irc.core.database.dao.AstatDao
 import app.astat.irc.core.database.entity.ChannelEntity
 import app.astat.irc.core.database.entity.MessageEntity
@@ -23,11 +25,19 @@ import javax.inject.Singleton
         MessageEntity::class,
         ReactionEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AstatDatabase : RoomDatabase() {
     abstract fun astatDao(): AstatDao
+}
+
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE servers ADD COLUMN altNickname TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE servers ADD COLUMN serverPassword TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE servers ADD COLUMN acceptInvalidCerts INTEGER NOT NULL DEFAULT 0")
+    }
 }
 
 @Module
@@ -41,7 +51,9 @@ object DatabaseModule {
             context,
             AstatDatabase::class.java,
             "astat_irc.db",
-        ).build()
+        )
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideAstatDao(database: AstatDatabase): AstatDao = database.astatDao()

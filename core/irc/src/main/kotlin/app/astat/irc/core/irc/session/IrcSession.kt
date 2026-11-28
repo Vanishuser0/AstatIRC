@@ -5,6 +5,7 @@ import app.astat.irc.core.model.ChannelMember
 import app.astat.irc.core.model.ChatMessage
 import app.astat.irc.core.model.ConnectionState
 import app.astat.irc.core.model.IrcServerConfig
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -14,6 +15,16 @@ sealed interface IrcEvent {
     data class ConnectionStateChanged(
         override val serverId: String,
         val state: ConnectionState,
+    ) : IrcEvent
+
+    data class LogLine(
+        override val serverId: String,
+        val line: String,
+    ) : IrcEvent
+
+    data class SelfJoinedChannel(
+        override val serverId: String,
+        val target: String,
     ) : IrcEvent
 
     data class MessageReceived(

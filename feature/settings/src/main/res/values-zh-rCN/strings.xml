@@ -33,6 +33,17 @@
     <string name="settings_servers_title">已配置的 IRC 网络</string>
     <string name="settings_server_connect">连接</string>
     <string name="settings_server_disconnect">断开</string>
+    <string name="settings_server_edit">编辑</string>
+    <string name="settings_server_logs">握手日志</string>
+    <string name="settings_server_logs_empty">暂无连接握手日志。</string>
+    <string name="settings_server_close">关闭</string>
     <string name="settings_server_delete">移除</string>
     <string name="settings_server_sandbox">沙盒演示</string>
+    <string name="settings_status_connected">已连接</string>
+    <string name="settings_status_connecting">连接中…</string>
+    <string name="settings_status_auth">SASL 认证中…</string>
+    <string name="settings_status_sync">同步历史消息…</string>
+    <string name="settings_status_reconnecting">重连中（#%1$d）：%2$s</string>
+    <string name="settings_status_disconnected">已断开</string>
+    <string name="settings_status_error">错误：%1$s</string>
 </resources>

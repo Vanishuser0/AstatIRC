@@ -7,27 +7,30 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /**
  * Progressive glassmorphism container:
- * - API 31+/32+ uses GPU Haze real-time frosted blur + surface tint
+ * - API 31+/32+ uses GPU Haze real-time frosted blur + tonal tint
  * - API 28-30 gracefully degrades to high-contrast translucent tonal surface + specular rim border
+ * Always provides MaterialTheme.colorScheme.onSurface as LocalContentColor so child Text/Icon never fall back to black.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
@@ -35,24 +38,33 @@ fun GlassSurface(
     shape: Shape = RoundedCornerShape(24.dp),
     elevation: Dp = 8.dp,
     useThickMaterial: Boolean = false,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val relayColors = LocalAstatColors.current
+    val astatColors = LocalAstatColors.current
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val canUseRealtimeBlur = hazeState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val rimBrush = Brush.verticalGradient(
         colors = listOf(
-            relayColors.glassRimTop,
-            relayColors.glassRimBottom,
+            astatColors.glassRimTop,
+            astatColors.glassRimBottom,
         ),
     )
 
-    val hazeStyle = if (useThickMaterial) {
-        HazeMaterials.regular(containerColor = surfaceColor)
-    } else {
-        HazeMaterials.thin(containerColor = surfaceColor)
+    val tintAlpha = when {
+        useThickMaterial && astatColors.isDark -> 0.86f
+        useThickMaterial && !astatColors.isDark -> 0.90f
+        astatColors.isDark -> 0.76f
+        else -> 0.82f
     }
+
+    val hazeStyle = HazeDefaults.style(
+        backgroundColor = surfaceColor,
+        tint = HazeTint(surfaceColor.copy(alpha = tintAlpha)),
+        blurRadius = 22.dp,
+        noiseFactor = 0.08f,
+    )
 
     val surfaceModifier = modifier
         .shadow(
@@ -69,13 +81,14 @@ fun GlassSurface(
                     style = hazeStyle,
                 )
             } else {
-                Modifier.background(relayColors.fallbackGlassTint)
+                Modifier.background(astatColors.fallbackGlassTint)
             },
         )
         .border(BorderStroke(1.dp, rimBrush), shape)
 
-    Box(
-        modifier = surfaceModifier,
-        content = content,
-    )
+    Box(modifier = surfaceModifier) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            content()
+        }
+    }
 }

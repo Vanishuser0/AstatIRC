@@ -1,17 +1,22 @@
 package app.astat.irc.navigation
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
-import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.feature.chat.ChatRoute
 import app.astat.irc.feature.home.HomeRoute
 import app.astat.irc.feature.settings.SettingsContent
@@ -23,37 +28,64 @@ data object HomeRouteDestination
 @Serializable
 data class ChatRouteDestination(val channelId: String)
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+private val PushEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
 @Composable
 fun AstatNavHost() {
     val navController = rememberNavController()
     val reduceMotion = LocalReduceMotion.current
 
-    SharedTransitionLayout {
+    val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(
+        durationMillis = if (reduceMotion) 0 else 280,
+        easing = PushEasing,
+    )
+    val fadeSpec = tween<Float>(
+        durationMillis = if (reduceMotion) 0 else 220,
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
         NavHost(
             navController = navController,
             startDestination = HomeRouteDestination,
             enterTransition = {
-                fadeIn(AstatMotion.effectsSpring(reduceMotion)) +
-                    slideInHorizontally(AstatMotion.spatialSpring(reduceMotion)) { it / 6 }
+                if (reduceMotion) {
+                    EnterTransition.None
+                } else {
+                    slideInHorizontally(slideSpec) { fullWidth -> fullWidth } +
+                        fadeIn(tween(180))
+                }
             },
             exitTransition = {
-                fadeOut(AstatMotion.effectsSpring(reduceMotion)) +
-                    slideOutHorizontally(AstatMotion.spatialSpring(reduceMotion)) { -it / 10 }
+                if (reduceMotion) {
+                    ExitTransition.None
+                } else {
+                    slideOutHorizontally(slideSpec) { fullWidth -> -(fullWidth * 0.22f).toInt() } +
+                        fadeOut(fadeSpec, targetAlpha = 0.55f)
+                }
             },
             popEnterTransition = {
-                fadeIn(AstatMotion.effectsSpring(reduceMotion)) +
-                    slideInHorizontally(AstatMotion.spatialSpring(reduceMotion)) { -it / 10 }
+                if (reduceMotion) {
+                    EnterTransition.None
+                } else {
+                    slideInHorizontally(slideSpec) { fullWidth -> -(fullWidth * 0.22f).toInt() } +
+                        fadeIn(fadeSpec, initialAlpha = 0.55f)
+                }
             },
             popExitTransition = {
-                fadeOut(AstatMotion.effectsSpring(reduceMotion)) +
-                    slideOutHorizontally(AstatMotion.spatialSpring(reduceMotion)) { it / 6 }
+                if (reduceMotion) {
+                    ExitTransition.None
+                } else {
+                    slideOutHorizontally(slideSpec) { fullWidth -> fullWidth } +
+                        fadeOut(tween(200))
+                }
             },
         ) {
             composable<HomeRouteDestination> {
                 HomeRoute(
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedVisibilityScope = this@composable,
                     onOpenChannel = { channelId ->
                         navController.navigate(ChatRouteDestination(channelId)) {
                             launchSingleTop = true
@@ -67,8 +99,6 @@ fun AstatNavHost() {
 
             composable<ChatRouteDestination> {
                 ChatRoute(
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedVisibilityScope = this@composable,
                     onBack = { navController.popBackStack() },
                     onNavigateToChannel = { nextChannelId ->
                         navController.navigate(ChatRouteDestination(nextChannelId)) {

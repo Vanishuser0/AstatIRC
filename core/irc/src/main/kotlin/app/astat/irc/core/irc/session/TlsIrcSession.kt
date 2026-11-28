@@ -36,12 +36,17 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -65,10 +70,13 @@ class TlsIrcSession(
         "batch",
         "echo-message",
         "labeled-response",
+        "chathistory",
         "draft/chathistory",
         "away-notify",
         "account-notify",
         "multi-prefix",
+        "znc.in/playback",
+        "soju.im/bouncer-networks",
     )
 
     private var connectionJob: Job? = null
@@ -77,11 +85,14 @@ class TlsIrcSession(
     private var manualDisconnect = false
 
     private var currentNick: String = config.nickname
+    private var triedAltNick = false
     private val availableCaps = linkedSetOf<String>()
     private val enabledCaps = linkedSetOf<String>()
     private var capNegotiating = false
     private var saslInProgress = false
     private var registered = false
+    private var pingSentAtMs = 0L
+    private var lastLatencyMs: Int? = null
 
     private val namesBuffer = ConcurrentHashMap<String, MutableList<ChannelMember>>()
     private val channelListBuffer = mutableListOf<ChannelDirectoryEntry>()
@@ -98,14 +109,27 @@ class TlsIrcSession(
                     runSessionLoop()
                     if (manualDisconnect) break
                     attempt++
+                    val baseDelay = min(30_000L, 1_500L shl min(attempt - 1, 4))
+                    val delayMs = baseDelay + Random.nextLong(200L, 800L)
+                    emitLog("!! Connection closed by remote host")
+                    updateState(ConnectionState.Reconnecting(attempt, delayMs, "Connection closed"))
+                    delay(delayMs)
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
                     if (manualDisconnect) break
+                    val errDetail = t.message?.takeIf { it.isNotBlank() } ?: t::class.java.simpleName
+                    emitLog("!! Error: $errDetail")
                     attempt++
                     val baseDelay = min(30_000L, 1_500L shl min(attempt - 1, 4))
                     val delayMs = baseDelay + Random.nextLong(200L, 900L)
-                    updateState(ConnectionState.Reconnecting(attempt = attempt, nextDelayMs = delayMs))
+                    updateState(
+                        ConnectionState.Reconnecting(
+                            attempt = attempt,
+                            nextDelayMs = delayMs,
+                            lastError = errDetail,
+                        ),
+                    )
                     delay(delayMs)
                 } finally {
                     closeSocketQuietly()
@@ -232,6 +256,7 @@ class TlsIrcSession(
     private suspend fun runSessionLoop() {
         resetSessionState()
         updateState(ConnectionState.Connecting)
+        emitLog("-> Connecting to ${config.host}:${config.port} (TLS=${config.useTls})")
 
         val sock = createSocket()
         socket = sock
@@ -240,6 +265,9 @@ class TlsIrcSession(
 
         capNegotiating = true
         sendRaw("CAP LS 302")
+        if (config.serverPassword.isNotBlank()) {
+            sendRaw("PASS :${config.serverPassword}", redactInLog = true)
+        }
         sendRaw("NICK $currentNick")
         sendRaw("USER ${config.username.ifBlank { currentNick }} 0 * :${config.realname.ifBlank { currentNick }}")
 
@@ -249,9 +277,10 @@ class TlsIrcSession(
                 reader.readLine()
             } catch (_: SocketTimeoutException) {
                 if (awaitingPong) {
-                    throw IllegalStateException("PING timeout")
+                    throw IllegalStateException("PING timeout (no response from server)")
                 }
                 awaitingPong = true
+                pingSentAtMs = System.currentTimeMillis()
                 sendRaw("PING :astat-keepalive")
                 continue
             } ?: break
@@ -264,21 +293,47 @@ class TlsIrcSession(
 
     private fun createSocket(): Socket {
         val rawSocket = if (config.useTls) {
-            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+            val factory = if (config.acceptInvalidCerts) {
+                createPermissiveSslFactory()
+            } else {
+                SSLSocketFactory.getDefault() as SSLSocketFactory
+            }
             val ssl = factory.createSocket() as SSLSocket
-            val params = ssl.sslParameters
-            params.serverNames = listOf(SNIHostName(config.host))
-            ssl.sslParameters = params
-            ssl.connect(InetSocketAddress(config.host, config.port), 12_000)
+            if (!isIpLiteral(config.host)) {
+                val params = ssl.sslParameters
+                params.serverNames = listOf(SNIHostName(config.host))
+                ssl.sslParameters = params
+            }
+            ssl.connect(InetSocketAddress(config.host, config.port), 15_000)
             ssl.startHandshake()
             ssl
         } else {
             Socket().apply {
-                connect(InetSocketAddress(config.host, config.port), 12_000)
+                connect(InetSocketAddress(config.host, config.port), 15_000)
             }
         }
         rawSocket.soTimeout = 90_000
         return rawSocket
+    }
+
+    private fun createPermissiveSslFactory(): SSLSocketFactory {
+        val trustAll = arrayOf<TrustManager>(
+            object : X509TrustManager {
+                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+            },
+        )
+        val sslContext = SSLContext.getInstance("TLS")
+        sslContext.init(null, trustAll, SecureRandom())
+        return sslContext.socketFactory
+    }
+
+    private fun isIpLiteral(host: String): Boolean {
+        val h = host.trim()
+        if (':' in h) return true // IPv6 literal
+        val parts = h.split('.')
+        return parts.size == 4 && parts.all { p -> p.toIntOrNull()?.let { it in 0..255 } == true }
     }
 
     private suspend fun handleFrame(frame: RawIrcFrame) {
@@ -287,10 +342,39 @@ class TlsIrcSession(
                 val token = frame.trailingOrNull() ?: ""
                 sendRaw("PONG :$token")
             }
+            "PONG" -> {
+                if (pingSentAtMs > 0L) {
+                    lastLatencyMs = (System.currentTimeMillis() - pingSentAtMs).toInt().coerceAtLeast(1)
+                    pingSentAtMs = 0L
+                    if (registered) {
+                        updateState(
+                            ConnectionState.Connected(
+                                serverName = config.name,
+                                activeCapabilities = enabledCaps.toImmutableSet(),
+                                latencyMs = lastLatencyMs,
+                            ),
+                        )
+                    }
+                }
+            }
             "CAP" -> handleCap(frame)
             "AUTHENTICATE" -> handleAuthenticate(frame)
+            "421", "451" -> {
+                // Legacy server doesn't support CAP or requests registration directly
+                val failedCmd = frame.params.getOrNull(1)
+                if (capNegotiating && (failedCmd.equals("CAP", ignoreCase = true) || frame.command == "451")) {
+                    capNegotiating = false
+                    emitLog("<- Server does not support CAP (${frame.command}), continuing registration")
+                }
+            }
+            "464" -> {
+                val reason = frame.trailingOrNull() ?: "Password incorrect"
+                emitLog("!! 464 $reason")
+                updateState(ConnectionState.Error(reason))
+            }
             "903", "907" -> {
                 saslInProgress = false
+                emitLog("<- SASL authentication succeeded (${frame.command})")
                 if (capNegotiating) {
                     sendRaw("CAP END")
                     capNegotiating = false
@@ -298,23 +382,29 @@ class TlsIrcSession(
             }
             "904", "905", "906" -> {
                 saslInProgress = false
+                val errMsg = frame.trailingOrNull() ?: "SASL authentication failed (${frame.command})"
+                emitLog("!! $errMsg")
                 if (capNegotiating) {
                     sendRaw("CAP END")
                     capNegotiating = false
                 }
+                updateState(ConnectionState.Error(errMsg))
             }
             "001" -> {
                 registered = true
+                capNegotiating = false
                 currentNick = frame.params.firstOrNull() ?: currentNick
                 val serverName = frame.prefix?.raw ?: config.host
+                emitLog("<- 001 Registered as $currentNick on $serverName")
                 updateState(
                     ConnectionState.Connected(
                         serverName = serverName,
                         activeCapabilities = enabledCaps.toImmutableSet(),
+                        latencyMs = lastLatencyMs,
                     ),
                 )
                 if (config.saslMechanism == SaslMechanism.NICKSERV && config.saslPassword.isNotBlank()) {
-                    sendRaw("PRIVMSG NickServ :IDENTIFY ${config.saslPassword}")
+                    sendRaw("PRIVMSG NickServ :IDENTIFY ${config.saslPassword}", redactInLog = true)
                 }
                 for (ch in config.autoJoinChannels) {
                     joinChannel(ch)
@@ -322,7 +412,13 @@ class TlsIrcSession(
             }
             "433" -> {
                 if (!registered) {
-                    currentNick = "${currentNick}_"
+                    currentNick = if (!triedAltNick && config.altNickname.isNotBlank()) {
+                        triedAltNick = true
+                        config.altNickname
+                    } else {
+                        "${currentNick}_"
+                    }
+                    emitLog("!! Nick in use, trying $currentNick")
                     sendRaw("NICK $currentNick")
                 }
             }
@@ -376,6 +472,10 @@ class TlsIrcSession(
             "JOIN" -> {
                 val nick = frame.prefix?.nick ?: return
                 val channel = frame.params.firstOrNull() ?: return
+                if (nick.equals(currentNick, ignoreCase = true)) {
+                    emitLog("<- Joined $channel")
+                    _events.emit(IrcEvent.SelfJoinedChannel(config.id, channel))
+                }
                 _events.emit(
                     IrcEvent.MemberJoined(
                         serverId = config.id,
@@ -396,6 +496,7 @@ class TlsIrcSession(
             }
             "ERROR" -> {
                 val reason = frame.trailingOrNull() ?: "Connection error"
+                emitLog("!! ERROR: $reason")
                 updateState(ConnectionState.Error(reason))
             }
         }
@@ -413,6 +514,7 @@ class TlsIrcSession(
                 }
                 if (!isMultiLine) {
                     val toRequest = availableCaps.filter { it in requestedCaps }
+                    emitLog("<- CAP LS: ${availableCaps.size} available, requesting ${toRequest.size}")
                     if (toRequest.isNotEmpty()) {
                         sendRaw("CAP REQ :${toRequest.joinToString(" ")}")
                     } else {
@@ -426,6 +528,7 @@ class TlsIrcSession(
                     .split(' ')
                     .filter { it.isNotBlank() }
                 enabledCaps.addAll(acked)
+                emitLog("<- CAP ACK: ${enabledCaps.joinToString(" ")}")
                 val shouldSasl = "sasl" in enabledCaps &&
                     (config.saslMechanism == SaslMechanism.PLAIN || config.saslMechanism == SaslMechanism.EXTERNAL)
                 if (shouldSasl) {
@@ -439,6 +542,7 @@ class TlsIrcSession(
                 }
             }
             "NAK" -> {
+                emitLog("<- CAP NAK, closing CAP negotiation")
                 sendRaw("CAP END")
                 capNegotiating = false
             }
@@ -471,7 +575,7 @@ class TlsIrcSession(
         var offset = 0
         while (offset < encoded.length) {
             val end = min(offset + 400, encoded.length)
-            sendRaw("AUTHENTICATE ${encoded.substring(offset, end)}")
+            sendRaw("AUTHENTICATE ${encoded.substring(offset, end)}", redactInLog = true)
             offset = end
         }
         if (encoded.length % 400 == 0) {
@@ -506,6 +610,7 @@ class TlsIrcSession(
                     ConnectionState.Connected(
                         serverName = config.name,
                         activeCapabilities = enabledCaps.toImmutableSet(),
+                        latencyMs = lastLatencyMs,
                     ),
                 )
             }
@@ -529,6 +634,11 @@ class TlsIrcSession(
             isAction -> MessageKind.ACTION
             frame.command == "NOTICE" -> MessageKind.NOTICE
             else -> MessageKind.CHAT
+        }
+
+        if (frame.command == "NOTICE" && rawTarget == "*") {
+            emitLog("<- NOTICE *: $cleanText")
+            return
         }
 
         val parsed = IrcTextFormatter.format(cleanText)
@@ -606,22 +716,32 @@ class TlsIrcSession(
         return ChannelMember(nick = nick, prefixSymbol = symbol, rolePriority = priority)
     }
 
-    private suspend fun sendRaw(line: String) {
+    private suspend fun sendRaw(line: String, redactInLog: Boolean = false) {
         writeMutex.withLock {
             val out = writer ?: return
             out.write(line)
             out.write("\r\n")
             out.flush()
         }
+        if (!redactInLog && (line.startsWith("CAP ") || line.startsWith("NICK ") || line.startsWith("JOIN "))) {
+            emitLog("-> $line")
+        }
+    }
+
+    private suspend fun emitLog(message: String) {
+        _events.emit(IrcEvent.LogLine(config.id, message))
     }
 
     private fun resetSessionState() {
         currentNick = config.nickname
+        triedAltNick = false
         availableCaps.clear()
         enabledCaps.clear()
         capNegotiating = false
         saslInProgress = false
         registered = false
+        pingSentAtMs = 0L
+        lastLatencyMs = null
         namesBuffer.clear()
         activeBatches.clear()
     }

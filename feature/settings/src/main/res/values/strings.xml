@@ -33,6 +33,17 @@
     <string name="settings_servers_title">Configured Networks</string>
     <string name="settings_server_connect">Connect</string>
     <string name="settings_server_disconnect">Disconnect</string>
+    <string name="settings_server_edit">Edit</string>
+    <string name="settings_server_logs">Handshake logs</string>
+    <string name="settings_server_logs_empty">No connection log entries recorded yet.</string>
+    <string name="settings_server_close">Close</string>
     <string name="settings_server_delete">Remove</string>
     <string name="settings_server_sandbox">Demo Sandbox</string>
+    <string name="settings_status_connected">Connected</string>
+    <string name="settings_status_connecting">Connecting…</string>
+    <string name="settings_status_auth">SASL authenticating…</string>
+    <string name="settings_status_sync">Syncing chathistory…</string>
+    <string name="settings_status_reconnecting">Reconnecting (#%1$d): %2$s</string>
+    <string name="settings_status_disconnected">Disconnected</string>
+    <string name="settings_status_error">Error: %1$s</string>
 </resources>

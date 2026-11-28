@@ -13,8 +13,11 @@
     <string name="status_authenticating">正在 SASL 认证…</string>
     <string name="status_syncing">同步历史消息…</string>
     <string name="status_reconnecting">重连中（第 %1$d 次）</string>
+    <string name="status_reconnecting_error">重连中（第 %1$d 次）：%2$s</string>
     <string name="status_disconnected">未连接</string>
-    <string name="status_error">连接异常</string>
+    <string name="status_error">连接失败：%1$s</string>
+    <string name="action_retry">重试</string>
+    <string name="action_edit">编辑配置</string>
     <string name="home_empty_chats_title">暂无活跃会话</string>
     <string name="home_empty_chats_desc">前往「探索」加入频道，或添加新的 IRC 服务器。</string>
     <string name="home_empty_mentions_title">暂无未读提及</string>
@@ -27,23 +30,4 @@
     <string name="explore_members_count">%1$d 人在线</string>
     <string name="explore_directory_title">频道目录</string>
     <string name="mentions_dm_badge">私聊</string>
-    <string name="add_server_title">连接 IRC 网络</string>
-    <string name="add_server_template">快速预设模板</string>
-    <string name="template_sandbox">沙盒演示</string>
-    <string name="template_libera">Libera.Chat</string>
-    <string name="template_oftc">OFTC</string>
-    <string name="template_ergo">Ergo / Soju</string>
-    <string name="template_custom">自定义</string>
-    <string name="field_server_name">显示名称</string>
-    <string name="field_host">服务器地址</string>
-    <string name="field_port">端口</string>
-    <string name="field_nickname">昵称</string>
-    <string name="field_channels">自动加入频道（逗号分隔）</string>
-    <string name="field_use_tls">启用 TLS 加密连接</string>
-    <string name="field_keep_alive">开启后台常驻服务保活</string>
-    <string name="field_sasl_mech">认证方式</string>
-    <string name="field_sasl_user">SASL 账号</string>
-    <string name="field_sasl_pass">SASL / NickServ 密码</string>
-    <string name="action_connect">保存并连接</string>
-    <string name="action_cancel">取消</string>
 </resources>

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface AstatRepository {
     fun observeServers(): Flow<ImmutableList<ServerStateSummary>>
+    fun observeServerLogs(serverId: String): Flow<ImmutableList<String>>
     fun observeChannels(): Flow<ImmutableList<ChannelSummary>>
     fun observeChannel(channelId: String): Flow<ChannelSummary?>
     fun observeMessages(channelId: String): Flow<ImmutableList<ChatMessage>>

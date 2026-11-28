@@ -7,7 +7,6 @@ import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.MentionItem
-import app.astat.irc.core.model.SaslMechanism
 import app.astat.irc.core.model.ServerStateSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -19,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 data class HomeUiState(
@@ -122,43 +120,15 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun addServer(
-        name: String,
-        host: String,
-        port: Int,
-        useTls: Boolean,
-        nickname: String,
-        channelsCsv: String,
-        saslMechanism: SaslMechanism,
-        saslUsername: String,
-        saslPassword: String,
-        isSandboxDemo: Boolean,
-        keepAliveForeground: Boolean,
-    ) {
+    fun saveAndConnectServer(config: IrcServerConfig) {
         viewModelScope.launch {
-            val channels = channelsCsv.split(',')
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .map { if (it.startsWith("#") || it.startsWith("&")) it else "#$it" }
-                .toImmutableList()
-            val config = IrcServerConfig(
-                id = UUID.randomUUID().toString(),
-                name = name.ifBlank { host },
-                host = host.trim(),
-                port = port,
-                useTls = useTls,
-                nickname = nickname.ifBlank { "AstatUser" },
-                username = nickname.ifBlank { "astat" }.lowercase(),
-                realname = "AstatIRC Client",
-                saslMechanism = saslMechanism,
-                saslUsername = saslUsername.trim(),
-                saslPassword = saslPassword,
-                autoJoinChannels = channels,
-                isSandboxDemo = isSandboxDemo,
-                keepAliveForeground = keepAliveForeground,
-                createdAtEpochMs = System.currentTimeMillis(),
-            )
             repository.addAndConnectServer(config)
+        }
+    }
+
+    fun reconnectServer(serverId: String) {
+        viewModelScope.launch {
+            repository.connectServer(serverId)
         }
     }
 }

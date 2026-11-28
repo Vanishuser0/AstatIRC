@@ -1,9 +1,6 @@
 package app.astat.irc.feature.chat
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -136,11 +133,8 @@ import kotlin.math.roundToInt
 
 private val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "🎉", "👀", "🚀")
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ChatRoute(
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onBack: () -> Unit,
     onNavigateToChannel: (String) -> Unit,
     viewModel: ChatViewModel = hiltViewModel(),
@@ -168,14 +162,20 @@ fun ChatRoute(
 
     // Scroll to latest message when new message arrives if near bottom
     val reversedMessages = remember(uiState.messages) { uiState.messages.asReversed() }
+    var hasSettledInitialList by remember(uiState.channelId) { mutableStateOf(false) }
     val showScrollToBottom by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 2 }
     }
 
     LaunchedEffect(uiState.messages.size) {
         viewModel.markRead()
-        if (listState.firstVisibleItemIndex <= 2 && reversedMessages.isNotEmpty()) {
-            listState.animateScrollToItem(0)
+        if (reversedMessages.isNotEmpty()) {
+            if (!hasSettledInitialList) {
+                listState.scrollToItem(0)
+                hasSettledInitialList = true
+            } else if (listState.firstVisibleItemIndex <= 2) {
+                listState.animateScrollToItem(0)
+            }
         }
     }
 
@@ -190,11 +190,11 @@ fun ChatRoute(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // Main chat scaffold (blurred when context menu is open)
+        // Main chat scaffold (blurred only while context menu is open)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .blur(backdropBlur),
+                .then(if (backdropBlur > 0.dp) Modifier.blur(backdropBlur) else Modifier),
         ) {
             Column(
                 modifier = Modifier
@@ -233,10 +233,14 @@ fun ChatRoute(
                         ) { message ->
                             SwipeToReplyWrapper(
                                 onTriggerReply = { viewModel.setReplyTarget(message) },
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = AstatMotion.effectsSpring(reduceMotion),
-                                    placementSpec = AstatMotion.spatialSpring(reduceMotion),
-                                ),
+                                modifier = if (hasSettledInitialList) {
+                                    Modifier.animateItem(
+                                        fadeInSpec = AstatMotion.effectsSpring(reduceMotion),
+                                        placementSpec = AstatMotion.spatialSpring(reduceMotion),
+                                    )
+                                } else {
+                                    Modifier
+                                },
                             ) {
                                 if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
                                     ModernBubbleRow(
@@ -327,39 +331,23 @@ fun ChatRoute(
                                 )
                             }
 
-                            with(sharedTransitionScope) {
-                                AstatAvatarBadge(
-                                    label = channelTarget,
-                                    colorSeed = avatarSeed,
-                                    isChannel = isChannel,
-                                    showOnlineDot = !isChannel,
-                                    size = 38.dp,
-                                    modifier = Modifier.sharedElement(
-                                        sharedContentState = rememberSharedContentState(
-                                            key = "channel-avatar-${uiState.channelId}",
-                                        ),
-                                        animatedVisibilityScope = animatedVisibilityScope,
-                                    ),
-                                )
-                            }
+                            AstatAvatarBadge(
+                                label = channelTarget,
+                                colorSeed = avatarSeed,
+                                isChannel = isChannel,
+                                showOnlineDot = !isChannel,
+                                size = 38.dp,
+                            )
 
                             Spacer(modifier = Modifier.width(10.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                with(sharedTransitionScope) {
-                                    Text(
-                                        text = channelTarget,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.sharedBounds(
-                                            sharedContentState = rememberSharedContentState(
-                                                key = "channel-title-${uiState.channelId}",
-                                            ),
-                                            animatedVisibilityScope = animatedVisibilityScope,
-                                        ),
-                                    )
-                                }
+                                Text(
+                                    text = channelTarget,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 val subtitle = channel?.topic?.takeIf { it.isNotBlank() }
                                     ?: channel?.serverName.orEmpty()
                                 if (subtitle.isNotBlank()) {
@@ -762,21 +750,36 @@ private fun ModernBubbleRow(
                         )
                     }
 
-                    Text(
-                        text = formatMsgTime(message.timestampEpochMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = textColor.copy(alpha = 0.65f),
-                        modifier = Modifier.align(Alignment.End),
-                    )
+                    if (message.reactions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            ReactionChipRow(
+                                reactions = message.reactions,
+                                isOutgoingBubble = message.isMine,
+                                onToggle = onToggleReaction,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = formatMsgTime(message.timestampEpochMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = textColor.copy(alpha = 0.65f),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = formatMsgTime(message.timestampEpochMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textColor.copy(alpha = 0.65f),
+                            modifier = Modifier.align(Alignment.End),
+                        )
+                    }
                 }
-            }
-
-            if (message.reactions.isNotEmpty()) {
-                ReactionChipRow(
-                    reactions = message.reactions,
-                    onToggle = onToggleReaction,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
         }
     }
@@ -1047,36 +1050,42 @@ private fun ReactionChipRow(
     reactions: List<ReactionCount>,
     onToggle: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isOutgoingBubble: Boolean = false,
 ) {
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         reactions.forEach { reaction ->
+            val bgColor = when {
+                isOutgoingBubble && reaction.reactedByMe -> Color.White.copy(alpha = 0.34f)
+                isOutgoingBubble -> Color.White.copy(alpha = 0.18f)
+                reaction.reactedByMe -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.90f)
+            }
+            val border = when {
+                isOutgoingBubble && reaction.reactedByMe -> BorderStroke(1.dp, Color.White.copy(alpha = 0.72f))
+                !isOutgoingBubble && reaction.reactedByMe -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+                else -> null
+            }
+            val contentColor = when {
+                isOutgoingBubble -> Color.White
+                reaction.reactedByMe -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+
             Surface(
                 onClick = { onToggle(reaction.emoji) },
-                shape = RoundedCornerShape(12.dp),
-                color = if (reaction.reactedByMe) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                border = if (reaction.reactedByMe) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-                } else {
-                    null
-                },
+                shape = RoundedCornerShape(14.dp),
+                color = bgColor,
+                border = border,
             ) {
                 Text(
                     text = "${reaction.emoji} ${reaction.count}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (reaction.reactedByMe) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = contentColor,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
         }

@@ -13,10 +13,10 @@ enum class SaslMechanism {
 }
 
 enum class ServerTemplateId {
-    SANDBOX_DEMO,
     LIBERA_CHAT,
     OFTC,
-    ERGO_SOJU,
+    BOUNCER_ZNC_SOJU,
+    SANDBOX_DEMO,
     CUSTOM,
 }
 
@@ -29,6 +29,9 @@ data class IrcServerConfig(
     val nickname: String,
     val username: String,
     val realname: String,
+    val altNickname: String = "",
+    val serverPassword: String = "",
+    val acceptInvalidCerts: Boolean = false,
     val saslMechanism: SaslMechanism = SaslMechanism.NONE,
     val saslUsername: String = "",
     val saslPassword: String = "",
@@ -56,6 +59,7 @@ sealed interface ConnectionState {
     data class Reconnecting(
         val attempt: Int,
         val nextDelayMs: Long,
+        val lastError: String? = null,
     ) : ConnectionState
 
     data class Error(

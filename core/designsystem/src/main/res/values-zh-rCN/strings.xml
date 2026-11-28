@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_sheet_add_title">连接 IRC 网络</string>
+    <string name="server_sheet_edit_title">编辑 IRC 网络</string>
+    <string name="server_sheet_template">快速预设模板</string>
+    <string name="template_libera">Libera.Chat</string>
+    <string name="template_oftc">OFTC</string>
+    <string name="template_bouncer">Soju / ZNC</string>
+    <string name="template_sandbox">沙盒演示</string>
+    <string name="template_custom">自定义</string>
+    <string name="field_server_name">显示名称（可选）</string>
+    <string name="field_host">服务器地址</string>
+    <string name="field_host_hint">如 irc.libera.chat 或自建 IP</string>
+    <string name="field_port">端口</string>
+    <string name="field_nickname">昵称</string>
+    <string name="field_alt_nickname">备选昵称</string>
+    <string name="field_username">用户名 (Ident)</string>
+    <string name="field_realname">真实姓名 (Realname)</string>
+    <string name="field_channels">自动加入频道（逗号分隔）</string>
+    <string name="field_use_tls">启用 TLS / SSL 加密连接</string>
+    <string name="field_accept_self_signed">信任自签名 TLS 证书</string>
+    <string name="field_accept_self_signed_desc">连接自建 ZNC / Soju / Ergo 时请开启</string>
+    <string name="field_keep_alive">开启后台常驻服务保活</string>
+    <string name="field_server_password">服务器密码 (PASS / ZNC)</string>
+    <string name="field_server_password_hint">ZNC 可填 用户名/网络名:密码</string>
+    <string name="field_advanced_toggle">高级认证、Bouncer 与 TLS 设置</string>
+    <string name="field_sasl_mech">SASL / 登录认证方式</string>
+    <string name="sasl_hint_none">不使用 SASL（ZNC 用户请直接填上方服务器密码 PASS）。</string>
+    <string name="sasl_hint_plain">标准 IRCv3 SASL PLAIN（适用 Libera.Chat、Ergo、Soju）。</string>
+    <string name="sasl_hint_external">基于客户端 TLS 证书的外部认证 (CertFP)。</string>
+    <string name="sasl_hint_nickserv">连接后自动私聊 NickServ IDENTIFY 登录。</string>
+    <string name="field_sasl_user">SASL 账号</string>
+    <string name="field_sasl_pass">SASL / NickServ 密码</string>
+    <string name="action_save_connect">保存并连接</string>
+    <string name="action_cancel">取消</string>
+</resources>

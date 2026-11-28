@@ -13,8 +13,11 @@
     <string name="status_authenticating">Authenticating SASL…</string>
     <string name="status_syncing">Syncing chathistory…</string>
     <string name="status_reconnecting">Reconnecting (#%1$d)</string>
+    <string name="status_reconnecting_error">Reconnecting (#%1$d): %2$s</string>
     <string name="status_disconnected">Disconnected</string>
-    <string name="status_error">Error</string>
+    <string name="status_error">Error: %1$s</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_edit">Edit</string>
     <string name="home_empty_chats_title">No active conversations</string>
     <string name="home_empty_chats_desc">Join a channel in Explore or connect to an IRC server.</string>
     <string name="home_empty_mentions_title">All caught up</string>
@@ -27,23 +30,4 @@
     <string name="explore_members_count">%1$d online</string>
     <string name="explore_directory_title">Channel Directory</string>
     <string name="mentions_dm_badge">DM</string>
-    <string name="add_server_title">Connect IRC Network</string>
-    <string name="add_server_template">Preset Template</string>
-    <string name="template_sandbox">Sandbox Demo</string>
-    <string name="template_libera">Libera.Chat</string>
-    <string name="template_oftc">OFTC</string>
-    <string name="template_ergo">Ergo / Soju</string>
-    <string name="template_custom">Custom</string>
-    <string name="field_server_name">Display Name</string>
-    <string name="field_host">Host</string>
-    <string name="field_port">Port</string>
-    <string name="field_nickname">Nickname</string>
-    <string name="field_channels">Auto-join Channels (comma separated)</string>
-    <string name="field_use_tls">Use TLS encryption</string>
-    <string name="field_keep_alive">Background Foreground Service</string>
-    <string name="field_sasl_mech">Auth Mechanism</string>
-    <string name="field_sasl_user">SASL Account</string>
-    <string name="field_sasl_pass">SASL / NickServ Password</string>
-    <string name="action_connect">Save &amp; Connect</string>
-    <string name="action_cancel">Cancel</string>
 </resources>

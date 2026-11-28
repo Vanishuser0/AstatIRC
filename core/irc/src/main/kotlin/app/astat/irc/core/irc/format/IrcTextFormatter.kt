@@ -234,6 +234,14 @@ object IrcTextFormatter {
         return result
     }
 
+    fun plainPreview(raw: String): String =
+        stripFormatting(raw)
+            .replace("```", " ")
+            .replace("`", "")
+            .replace('\n', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
     fun stripFormatting(raw: String): String {
         val sb = StringBuilder(raw.length)
         var i = 0

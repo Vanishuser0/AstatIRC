@@ -65,6 +65,7 @@ class AstatRepositoryImpl @Inject constructor(
     private val sessionJobs = ConcurrentHashMap<String, Job>()
 
     private val connectionStates = MutableStateFlow<Map<String, ConnectionState>>(emptyMap())
+    private val serverLogsMap = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     private val membersMap = MutableStateFlow<Map<String, List<ChannelMember>>>(emptyMap())
     private val typingMap = MutableStateFlow<Map<String, List<TypingUser>>>(emptyMap())
     private val directoryMap = MutableStateFlow<Map<String, List<ChannelDirectoryEntry>>>(emptyMap())
@@ -130,6 +131,9 @@ class AstatRepositoryImpl @Inject constructor(
                 )
             }.toImmutableList()
         }
+
+    override fun observeServerLogs(serverId: String): Flow<ImmutableList<String>> =
+        serverLogsMap.map { it[serverId].orEmpty().toImmutableList() }
 
     override fun observeChannels(): Flow<ImmutableList<ChannelSummary>> =
         dao.observeJoinedChannels().map { list ->
@@ -360,6 +364,16 @@ class AstatRepositoryImpl @Inject constructor(
                 connectionStates.update { it + (event.serverId to event.state) }
                 syncForegroundServiceState()
             }
+            is IrcEvent.LogLine -> {
+                serverLogsMap.update { current ->
+                    val list = (current[event.serverId].orEmpty() + event.line).takeLast(120)
+                    current + (event.serverId to list)
+                }
+            }
+            is IrcEvent.SelfJoinedChannel -> {
+                val channel = ensureChannelExists(server, event.target)
+                dao.updateChannelJoined(channel.id, true)
+            }
             is IrcEvent.MessageReceived -> {
                 persistMessages(server, event.message.target, listOf(event.message), isHistoryBatch = false)
             }
@@ -487,10 +501,7 @@ class AstatRepositoryImpl @Inject constructor(
         }
         val mentionDelta = if (isCurrentlyViewing) 0 else messages.count { it.isMention }
 
-        val latestExcerpt = IrcTextFormatter.stripFormatting(latest.rawContent)
-            .replace('\n', ' ')
-            .trim()
-            .take(100)
+        val latestExcerpt = IrcTextFormatter.plainPreview(latest.rawContent).take(100)
 
         dao.upsertChannel(
             existingChannel.copy(

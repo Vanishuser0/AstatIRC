@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_sheet_add_title">Connect IRC Network</string>
+    <string name="server_sheet_edit_title">Edit IRC Network</string>
+    <string name="server_sheet_template">Preset Template</string>
+    <string name="template_libera">Libera.Chat</string>
+    <string name="template_oftc">OFTC</string>
+    <string name="template_bouncer">Soju / ZNC</string>
+    <string name="template_sandbox">Sandbox Demo</string>
+    <string name="template_custom">Custom</string>
+    <string name="field_server_name">Display Name (optional)</string>
+    <string name="field_host">Server Host</string>
+    <string name="field_host_hint">irc.libera.chat or bouncer IP</string>
+    <string name="field_port">Port</string>
+    <string name="field_nickname">Nickname</string>
+    <string name="field_alt_nickname">Fallback Nickname</string>
+    <string name="field_username">Username / Ident</string>
+    <string name="field_realname">Realname</string>
+    <string name="field_channels">Auto-join Channels (comma separated)</string>
+    <string name="field_use_tls">Use TLS / SSL encryption</string>
+    <string name="field_accept_self_signed">Trust self-signed TLS certificates</string>
+    <string name="field_accept_self_signed_desc">Enable for private ZNC / Soju / Ergo servers</string>
+    <string name="field_keep_alive">Background Foreground Service</string>
+    <string name="field_server_password">Server Password (PASS / ZNC)</string>
+    <string name="field_server_password_hint">user/network:password for ZNC bouncers</string>
+    <string name="field_advanced_toggle">Advanced Auth, Bouncer &amp; TLS</string>
+    <string name="field_sasl_mech">SASL / Auth Mechanism</string>
+    <string name="sasl_hint_none">No SASL authentication (use Server Password above for ZNC).</string>
+    <string name="sasl_hint_plain">Standard IRCv3 SASL PLAIN (Libera.Chat, OFTC, Ergo, Soju).</string>
+    <string name="sasl_hint_external">TLS client certificate authentication (CertFP).</string>
+    <string name="sasl_hint_nickserv">Legacy PRIVMSG NickServ IDENTIFY after connect.</string>
+    <string name="field_sasl_user">SASL Account</string>
+    <string name="field_sasl_pass">SASL / NickServ Password</string>
+    <string name="action_save_connect">Save &amp; Connect</string>
+    <string name="action_cancel">Cancel</string>
+</resources>

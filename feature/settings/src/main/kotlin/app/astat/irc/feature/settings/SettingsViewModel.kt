@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.astat.irc.core.data.repository.AstatRepository
 import app.astat.irc.core.model.AccentPreset
 import app.astat.irc.core.model.AppPreferences
+import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.KeepAlivePolicy
 import app.astat.irc.core.model.MediaPrivacyPolicy
 import app.astat.irc.core.model.MessageLayoutMode
@@ -13,6 +14,7 @@ import app.astat.irc.core.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -41,6 +43,9 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState(),
     )
 
+    fun observeServerLogs(serverId: String): Flow<ImmutableList<String>> =
+        repository.observeServerLogs(serverId)
+
     fun setThemeMode(mode: ThemeMode) {
         update { it.copy(themeMode = mode) }
     }
@@ -67,6 +72,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setReduceMotion(enabled: Boolean) {
         update { it.copy(reduceMotionOverride = enabled) }
+    }
+
+    fun saveAndConnectServer(config: IrcServerConfig) {
+        viewModelScope.launch { repository.addAndConnectServer(config) }
     }
 
     fun connectServer(serverId: String) {
