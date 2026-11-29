@@ -488,25 +488,32 @@ class AstatRepositoryImpl @Inject constructor(
                 rawIrcLine = msg.rawIrcLine,
             )
         }
-        dao.insertMessagesIgnore(entities)
+        val insertResults = dao.insertMessagesIgnore(entities)
+        val newlyInserted = messages.filterIndexed { index, _ ->
+            insertResults.getOrElse(index) { -1L } != -1L
+        }
+        if (newlyInserted.isEmpty()) return
 
-        val latest = messages.maxByOrNull { it.timestampEpochMs } ?: return
+        val latest = newlyInserted.maxByOrNull { it.timestampEpochMs } ?: return
         val isCurrentlyViewing = activeChannelId.value == channelId
         val unreadDelta = if (isCurrentlyViewing) {
             0
         } else if (isHistoryBatch) {
-            messages.count { !it.isMine }.coerceAtMost(9)
+            newlyInserted.count { !it.isMine }.coerceAtMost(9)
         } else {
-            messages.count { !it.isMine }
+            newlyInserted.count { !it.isMine }
         }
-        val mentionDelta = if (isCurrentlyViewing) 0 else messages.count { it.isMention }
+        val mentionDelta = if (isCurrentlyViewing) 0 else newlyInserted.count { it.isMention }
 
         val latestExcerpt = IrcTextFormatter.plainPreview(latest.rawContent).take(100)
 
+        val shouldUpdatePreview = latest.timestampEpochMs >= existingChannel.lastTimestampEpochMs ||
+            existingChannel.lastMessagePreview.isBlank()
+
         dao.upsertChannel(
             existingChannel.copy(
-                lastMessagePreview = latestExcerpt,
-                lastSenderNick = latest.senderNick,
+                lastMessagePreview = if (shouldUpdatePreview) latestExcerpt else existingChannel.lastMessagePreview,
+                lastSenderNick = if (shouldUpdatePreview) latest.senderNick else existingChannel.lastSenderNick,
                 lastTimestampEpochMs = maxOf(existingChannel.lastTimestampEpochMs, latest.timestampEpochMs),
                 unreadCount = existingChannel.unreadCount + unreadDelta,
                 mentionCount = existingChannel.mentionCount + mentionDelta,

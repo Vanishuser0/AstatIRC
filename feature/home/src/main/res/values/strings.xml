@@ -23,6 +23,7 @@
     <string name="home_empty_mentions_title">All caught up</string>
     <string name="home_empty_mentions_desc">@mentions and direct messages across your networks appear here.</string>
     <string name="explore_quick_join_title">Join or create channel</string>
+    <string name="explore_target_network">Network: %1$s</string>
     <string name="explore_channel_hint">#channel</string>
     <string name="explore_join_action">Join</string>
     <string name="explore_open_action">Open</string>

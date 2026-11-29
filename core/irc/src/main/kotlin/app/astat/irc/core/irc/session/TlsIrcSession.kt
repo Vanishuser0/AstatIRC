@@ -32,6 +32,8 @@ import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -291,29 +293,60 @@ class TlsIrcSession(
         }
     }
 
-    private fun createSocket(): Socket {
-        val rawSocket = if (config.useTls) {
-            val factory = if (config.acceptInvalidCerts) {
+    private suspend fun createSocket(): Socket {
+        val rawAddresses = InetAddress.getAllByName(config.host)
+        val orderedAddresses = rawAddresses.sortedBy { addr ->
+            when (addr) {
+                is Inet4Address -> 0
+                else -> 1
+            }
+        }
+        if (orderedAddresses.isEmpty()) {
+            throw IllegalStateException("DNS returned no addresses for ${config.host}")
+        }
+
+        val sslFactory = if (config.useTls) {
+            if (config.acceptInvalidCerts) {
                 createPermissiveSslFactory()
             } else {
                 SSLSocketFactory.getDefault() as SSLSocketFactory
             }
-            val ssl = factory.createSocket() as SSLSocket
-            if (!isIpLiteral(config.host)) {
-                val params = ssl.sslParameters
-                params.serverNames = listOf(SNIHostName(config.host))
-                ssl.sslParameters = params
-            }
-            ssl.connect(InetSocketAddress(config.host, config.port), 15_000)
-            ssl.startHandshake()
-            ssl
         } else {
-            Socket().apply {
-                connect(InetSocketAddress(config.host, config.port), 15_000)
+            null
+        }
+
+        var lastError: Throwable? = null
+        for (addr in orderedAddresses) {
+            val hostIp = addr.hostAddress ?: config.host
+            emitLog("-> Trying $hostIp:${config.port}...")
+            var candidate: Socket? = null
+            try {
+                candidate = if (sslFactory != null) {
+                    val ssl = sslFactory.createSocket() as SSLSocket
+                    if (!isIpLiteral(config.host)) {
+                        val params = ssl.sslParameters
+                        params.serverNames = listOf(SNIHostName(config.host))
+                        ssl.sslParameters = params
+                    }
+                    ssl.connect(InetSocketAddress(addr, config.port), 5_500)
+                    ssl.startHandshake()
+                    ssl
+                } else {
+                    Socket().apply {
+                        connect(InetSocketAddress(addr, config.port), 5_500)
+                    }
+                }
+                candidate.soTimeout = 90_000
+                emitLog("<- TCP/TLS connected via $hostIp")
+                return candidate
+            } catch (t: Throwable) {
+                runCatching { candidate?.close() }
+                if (t is CancellationException) throw t
+                lastError = t
+                emitLog("!! $hostIp failed: ${t.message ?: t::class.java.simpleName}")
             }
         }
-        rawSocket.soTimeout = 90_000
-        return rawSocket
+        throw lastError ?: IllegalStateException("Unable to connect to ${config.host}:${config.port}")
     }
 
     private fun createPermissiveSslFactory(): SSLSocketFactory {

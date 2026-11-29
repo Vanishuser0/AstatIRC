@@ -23,6 +23,7 @@
     <string name="home_empty_mentions_title">暂无未读提及</string>
     <string name="home_empty_mentions_desc">跨服务器的 @提及 与私聊消息会集中聚合在这里。</string>
     <string name="explore_quick_join_title">加入或创建频道</string>
+    <string name="explore_target_network">目标服务器：%1$s</string>
     <string name="explore_channel_hint">#频道名</string>
     <string name="explore_join_action">加入</string>
     <string name="explore_open_action">进入</string>

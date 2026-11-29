@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,11 +25,13 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -66,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,11 +131,19 @@ fun HomeRoute(
         }
     }
 
-    val topContentPadding = statusBarTop + when {
-        selectedTab == 3 -> 80.dp
-        focusedErrorServer != null -> 182.dp
-        else -> 128.dp
+    val density = LocalDensity.current
+    var topChromeHeightPx by remember { mutableIntStateOf(0) }
+    val fallbackChromeHeight = when {
+        selectedTab == 3 -> 72.dp
+        focusedErrorServer != null -> 174.dp
+        else -> 120.dp
     }
+    val measuredChromeHeight = if (topChromeHeightPx > 0) {
+        with(density) { topChromeHeightPx.toDp() }
+    } else {
+        fallbackChromeHeight
+    }
+    val topContentPadding = statusBarTop + 8.dp + measuredChromeHeight + 8.dp
     val bottomContentPadding = navBarBottom + 96.dp
 
     val destinations = listOf(
@@ -221,65 +234,76 @@ fun HomeRoute(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(top = statusBarTop + 8.dp, start = 14.dp, end = 14.dp),
+                .padding(top = statusBarTop + 8.dp)
+                .onSizeChanged { topChromeHeightPx = it.height },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GlassSurface(
-                hazeState = hazeState,
-                shape = RoundedCornerShape(24.dp),
-                elevation = 8.dp,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (selectedTab == 3) {
-                                stringResource(R.string.dock_settings)
-                            } else {
-                                stringResource(R.string.home_title)
-                            },
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selectedTab != 3) {
-                            IconButton(onClick = {
-                                searchExpanded = !searchExpanded
-                                if (!searchExpanded) viewModel.updateSearchQuery("")
-                            }) {
-                                Icon(
-                                    imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                                    contentDescription = stringResource(R.string.home_search_hint),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                            IconButton(onClick = { showAddServerSheet = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = stringResource(R.string.home_add_server),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = searchExpanded && selectedTab != 3,
-                        enter = expandVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeIn(),
-                        exit = shrinkVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeOut(),
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.searchQuery,
-                            onValueChange = viewModel::updateSearchQuery,
-                            placeholder = { Text(stringResource(R.string.home_search_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                GlassSurface(
+                    hazeState = hazeState,
+                    shape = RoundedCornerShape(24.dp),
+                    elevation = 8.dp,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 4.dp),
-                        )
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (selectedTab == 3) {
+                                    stringResource(R.string.dock_settings)
+                                } else {
+                                    stringResource(R.string.home_title)
+                                },
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (selectedTab != 3) {
+                                IconButton(onClick = {
+                                    searchExpanded = !searchExpanded
+                                    if (!searchExpanded) viewModel.updateSearchQuery("")
+                                }) {
+                                    Icon(
+                                        imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                        contentDescription = stringResource(R.string.home_search_hint),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                IconButton(onClick = { showAddServerSheet = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = stringResource(R.string.home_add_server),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = searchExpanded && selectedTab != 3,
+                            enter = expandVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeIn(),
+                            exit = shrinkVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeOut(),
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.searchQuery,
+                                onValueChange = viewModel::updateSearchQuery,
+                                placeholder = { Text(stringResource(R.string.home_search_hint)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 4.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -292,11 +316,17 @@ fun HomeRoute(
                 )
 
                 focusedErrorServer?.let { errServer ->
-                    ConnectionIssueBanner(
-                        server = errServer,
-                        onRetry = { viewModel.reconnectServer(errServer.config.id) },
-                        onEdit = { editingServer = errServer.config },
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        ConnectionIssueBanner(
+                            server = errServer,
+                            onRetry = { viewModel.reconnectServer(errServer.config.id) },
+                            onEdit = { editingServer = errServer.config },
+                        )
+                    }
                 }
             }
         }
@@ -377,8 +407,9 @@ private fun ServerFilterRow(
 ) {
     val astatColors = LocalAstatColors.current
     LazyRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 2.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp),
     ) {
         item(key = "all") {
             ServerPill(
@@ -432,19 +463,33 @@ private fun ServerPill(
         animationSpec = AstatMotion.effectsSpring(reduceMotion),
         label = "server_pill_bg",
     )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        },
+        animationSpec = AstatMotion.effectsSpring(reduceMotion),
+        label = "server_pill_border",
+    )
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
         tonalElevation = if (selected) 3.dp else 1.dp,
-        modifier = Modifier.statusAuroraBackground(
-            enabled = isHandshakeActive,
-            cornerRadius = 18.dp,
-        ),
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .widthIn(max = 200.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .statusAuroraBackground(
+                enabled = isHandshakeActive,
+                cornerRadius = 18.dp,
+            ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -464,6 +509,9 @@ private fun ServerPill(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -727,6 +775,7 @@ private fun ExploreTabContent(
     ) {
         item(key = "quick_join") {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
@@ -738,6 +787,15 @@ private fun ExploreTabContent(
                         text = stringResource(R.string.explore_quick_join_title),
                         style = MaterialTheme.typography.titleMedium,
                     )
+                    targetServer?.let { srv ->
+                        Text(
+                            text = stringResource(R.string.explore_target_network, srv.config.name),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

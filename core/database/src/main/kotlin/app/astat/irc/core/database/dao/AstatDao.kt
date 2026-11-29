@@ -75,7 +75,7 @@ interface AstatDao {
     suspend fun getMessageByMsgId(serverId: String, msgId: String): MessageEntity?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertMessagesIgnore(messages: List<MessageEntity>)
+    suspend fun insertMessagesIgnore(messages: List<MessageEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMessage(message: MessageEntity)

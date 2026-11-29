@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.Icon
@@ -184,19 +185,21 @@ fun MessageFormattedContent(
                                     )
                                 }
                             }
-                            Text(
-                                text = block.text,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(10.dp),
-                            )
+                            SelectionContainer {
+                                Text(
+                                    text = block.text,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(10.dp),
+                                )
+                            }
                         }
                     }
                 }

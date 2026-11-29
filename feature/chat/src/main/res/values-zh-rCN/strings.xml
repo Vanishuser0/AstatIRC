@@ -20,6 +20,7 @@
     <string name="chat_media_blocked_action">加载来自 %1$s 的图片</string>
     <string name="chat_action_reply">引用回复</string>
     <string name="chat_action_copy">复制全文</string>
+    <string name="chat_select_hint">长按并拖动上方文本即可自由选择复制其中一部分</string>
     <string name="chat_action_raw">查看原始 IRCv3 帧</string>
     <string name="chat_raw_frame_title">原始 IRCv3 协议帧</string>
     <string name="chat_close">关闭</string>

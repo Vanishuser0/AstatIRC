@@ -216,12 +216,14 @@ class DemoSandboxIrcSession(
             sender = "Elena",
             text = "Morning everyone! Just landed the new `GlassSurface` progressive blur with API 28 fallback.",
             timestamp = now - 14 * 60_000L,
+            fixedMsgId = "demo-seed-m1",
         )
         val m2 = buildMessage(
             target = "#design-motion",
             sender = "Elena",
             text = "Swipe any bubble horizontally to trigger the rubber-band reply gesture, or long-press to blur the backdrop and react.",
             timestamp = now - 13 * 60_000L - 30_000L,
+            fixedMsgId = "demo-seed-m2",
         )
         val m3 = buildMessage(
             target = "#design-motion",
@@ -229,6 +231,7 @@ class DemoSandboxIrcSession(
             text = "${config.nickname}: Can you verify how the bubble corners morph when messages are grouped?\n```kotlin\nval topCorner by animateDpAsState(targetValue = 4.dp)\n```",
             timestamp = now - 9 * 60_000L,
             replyTo = ReplyPreview(m1.msgId, "Elena", "Just landed the new GlassSurface progressive blur..."),
+            fixedMsgId = "demo-seed-m3",
         )
         val m4 = buildMessage(
             target = "#design-motion",
@@ -236,6 +239,7 @@ class DemoSandboxIrcSession(
             text = "Testing consecutive bubble grouping right now — corners seamlessly tighten from 20dp to 4dp!",
             timestamp = now - 6 * 60_000L,
             isMine = true,
+            fixedMsgId = "demo-seed-m4",
         )
         val m5 = buildMessage(
             target = "#design-motion",
@@ -243,12 +247,14 @@ class DemoSandboxIrcSession(
             text = "Also check out this untrusted external image privacy guard example: https://example.org/preview/wireframe.png",
             timestamp = now - 5 * 60_000L - 30_000L,
             isMine = true,
+            fixedMsgId = "demo-seed-m5",
         )
         val m6 = buildMessage(
             target = "#design-motion",
             sender = "Mina",
             text = "And here is a trusted HTTPS image card: https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800",
             timestamp = now - 2 * 60_000L,
+            fixedMsgId = "demo-seed-m6",
         )
 
         val dev1 = buildMessage(
@@ -256,12 +262,14 @@ class DemoSandboxIrcSession(
             sender = "Kai",
             text = "Friendly reminder: keep `@Immutable` or `ImmutableList` on all Compose row models so LazyColumn hits 120fps.",
             timestamp = now - 28 * 60_000L,
+            fixedMsgId = "demo-seed-dev1",
         )
         val dev2 = buildMessage(
             target = "#android-dev",
             sender = "Linus",
             text = "${config.nickname}: Room composite index `(serverId, target, timestampEpochMs)` keeps history queries sub-millisecond.",
             timestamp = now - 19 * 60_000L,
+            fixedMsgId = "demo-seed-dev2",
         )
 
         val spec1 = buildMessage(
@@ -269,6 +277,7 @@ class DemoSandboxIrcSession(
             sender = "Sora",
             text = "\u0002IRCv3 tip:\u000F Combining `batch` + `draft/chathistory` lets mobile clients wake up and backfill cleanly without burning battery.",
             timestamp = now - 42 * 60_000L,
+            fixedMsgId = "demo-seed-spec1",
         )
 
         val dm1 = buildMessage(
@@ -276,6 +285,7 @@ class DemoSandboxIrcSession(
             sender = "Elena",
             text = "Hey! Let me know what you think of the floating glass dock transitions when entering a chat.",
             timestamp = now - 11 * 60_000L,
+            fixedMsgId = "demo-seed-dm1",
         )
 
         val all = listOf(m1, m2, m3, m4, m5, m6, dev1, dev2, spec1, dm1)
@@ -317,8 +327,9 @@ class DemoSandboxIrcSession(
         kind: MessageKind = MessageKind.CHAT,
         replyTo: ReplyPreview? = null,
         isMine: Boolean = false,
+        fixedMsgId: String? = null,
     ): ChatMessage {
-        val msgId = "demo-${UUID.randomUUID()}"
+        val msgId = fixedMsgId ?: "demo-${UUID.randomUUID()}"
         val parsed = IrcTextFormatter.format(text)
         return ChatMessage(
             id = "${config.id}::$msgId",

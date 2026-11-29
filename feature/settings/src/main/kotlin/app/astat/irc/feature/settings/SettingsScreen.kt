@@ -35,7 +35,9 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -350,64 +353,100 @@ fun SettingsContent(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = srv.config.name,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = if (srv.config.isSandboxDemo) {
-                                    stringResource(R.string.settings_server_sandbox)
-                                } else {
-                                    "${srv.config.host}:${srv.config.port}"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = stateText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = stateColor,
-                            )
-                        }
-                        TextButton(
-                            onClick = {
-                                if (connected) {
-                                    viewModel.disconnectServer(srv.config.id)
-                                } else {
-                                    viewModel.connectServer(srv.config.id)
-                                }
-                            },
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(
-                                stringResource(
-                                    if (connected) R.string.settings_server_disconnect else R.string.settings_server_connect,
-                                ),
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(stateColor),
                             )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = srv.config.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (srv.config.isSandboxDemo) {
+                                        stringResource(R.string.settings_server_sandbox)
+                                    } else {
+                                        "${srv.config.host}:${srv.config.port}"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = stateText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = stateColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                        if (!srv.config.isSandboxDemo) {
-                            IconButton(onClick = { logsServerId = srv.config.id }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Terminal,
-                                    contentDescription = stringResource(R.string.settings_server_logs),
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    if (connected) {
+                                        viewModel.disconnectServer(srv.config.id)
+                                    } else {
+                                        viewModel.connectServer(srv.config.id)
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 36.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (connected) R.string.settings_server_disconnect else R.string.settings_server_connect,
+                                    ),
+                                    maxLines = 1,
                                 )
                             }
-                            IconButton(onClick = { editingServer = srv.config }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.settings_server_edit),
-                                )
-                            }
-                            IconButton(onClick = { viewModel.deleteServer(srv.config.id) }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = stringResource(R.string.settings_server_delete),
-                                    tint = astatColors.errorRose,
-                                )
+                            if (!srv.config.isSandboxDemo) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IconButton(onClick = { logsServerId = srv.config.id }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Terminal,
+                                            contentDescription = stringResource(R.string.settings_server_logs),
+                                        )
+                                    }
+                                    IconButton(onClick = { editingServer = srv.config }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = stringResource(R.string.settings_server_edit),
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.deleteServer(srv.config.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = stringResource(R.string.settings_server_delete),
+                                            tint = astatColors.errorRose,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

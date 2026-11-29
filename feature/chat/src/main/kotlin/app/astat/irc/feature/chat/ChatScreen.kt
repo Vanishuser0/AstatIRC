@@ -36,20 +36,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
@@ -163,19 +168,22 @@ fun ChatRoute(
     // Scroll to latest message when new message arrives if near bottom
     val reversedMessages = remember(uiState.messages) { uiState.messages.asReversed() }
     var hasSettledInitialList by remember(uiState.channelId) { mutableStateOf(false) }
+    var lastNewestMsgId by remember(uiState.channelId) { mutableStateOf<String?>(null) }
     val showScrollToBottom by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 2 }
     }
 
-    LaunchedEffect(uiState.messages.size) {
+    val newestId = reversedMessages.firstOrNull()?.id
+    LaunchedEffect(newestId) {
         viewModel.markRead()
-        if (reversedMessages.isNotEmpty()) {
+        if (newestId != null) {
             if (!hasSettledInitialList) {
                 listState.scrollToItem(0)
                 hasSettledInitialList = true
-            } else if (listState.firstVisibleItemIndex <= 2) {
+            } else if (newestId != lastNewestMsgId && listState.firstVisibleItemIndex <= 2) {
                 listState.animateScrollToItem(0)
             }
+            lastNewestMsgId = newestId
         }
     }
 
@@ -199,7 +207,7 @@ fun ChatRoute(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .imePadding(),
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
             ) {
                 Box(
                     modifier = Modifier
@@ -236,7 +244,7 @@ fun ChatRoute(
                                 modifier = if (hasSettledInitialList) {
                                     Modifier.animateItem(
                                         fadeInSpec = AstatMotion.effectsSpring(reduceMotion),
-                                        placementSpec = AstatMotion.spatialSpring(reduceMotion),
+                                        placementSpec = null,
                                     )
                                 } else {
                                     Modifier
@@ -1166,7 +1174,6 @@ private fun ChatComposerBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -1349,7 +1356,7 @@ private fun MessageContextMenuOverlay(
                 }
             }
 
-            // Highlighted message preview
+            // Highlighted message preview with partial text selection support
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1362,12 +1369,22 @@ private fun MessageContextMenuOverlay(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SelectionContainer {
+                        Text(
+                            text = IrcTextFormatter.stripFormatting(message.rawContent),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = IrcTextFormatter.stripFormatting(message.rawContent),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 5,
-                        overflow = TextOverflow.Ellipsis,
+                        text = stringResource(R.string.chat_select_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

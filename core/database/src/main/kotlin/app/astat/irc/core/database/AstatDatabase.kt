@@ -25,7 +25,7 @@ import javax.inject.Singleton
         MessageEntity::class,
         ReactionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AstatDatabase : RoomDatabase() {
@@ -37,6 +37,14 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("ALTER TABLE servers ADD COLUMN altNickname TEXT NOT NULL DEFAULT ''")
         db.execSQL("ALTER TABLE servers ADD COLUMN serverPassword TEXT NOT NULL DEFAULT ''")
         db.execSQL("ALTER TABLE servers ADD COLUMN acceptInvalidCerts INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM messages WHERE serverId = 'astat-demo-sandbox'")
+        db.execSQL("DELETE FROM reactions WHERE serverId = 'astat-demo-sandbox'")
+        db.execSQL("UPDATE channels SET unreadCount = 0, mentionCount = 0 WHERE serverId = 'astat-demo-sandbox'")
     }
 }
 
@@ -52,7 +60,7 @@ object DatabaseModule {
             AstatDatabase::class.java,
             "astat_irc.db",
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides
