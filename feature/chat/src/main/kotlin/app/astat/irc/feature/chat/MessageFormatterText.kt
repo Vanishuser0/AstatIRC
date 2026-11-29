@@ -50,6 +50,7 @@ fun MessageFormattedContent(
     textColor: Color,
     isOutgoingBubble: Boolean,
     modifier: Modifier = Modifier,
+    onChannelClick: (String) -> Unit = {},
 ) {
     val relayColors = LocalAstatColors.current
     val uriHandler = LocalUriHandler.current
@@ -75,7 +76,7 @@ fun MessageFormattedContent(
                         relayColors.codeBackground
                     }
 
-                    val annotated = remember(segment.items, textColor, linkColor, inlineCodeBg) {
+                    val annotated = remember(segment.items, textColor, linkColor, inlineCodeBg, onChannelClick) {
                         buildAnnotatedString {
                             for (item in segment.items) {
                                 when (item) {
@@ -129,6 +130,25 @@ fun MessageFormattedContent(
                                                 ),
                                                 linkInteractionListener = {
                                                     runCatching { uriHandler.openUri(item.url) }
+                                                },
+                                            ),
+                                        )
+                                        append(item.text)
+                                        pop()
+                                    }
+                                    is FormattedSpan.ChannelLink -> {
+                                        pushLink(
+                                            LinkAnnotation.Clickable(
+                                                tag = "channel",
+                                                styles = TextLinkStyles(
+                                                    style = SpanStyle(
+                                                        color = linkColor,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        textDecoration = TextDecoration.Underline,
+                                                    ),
+                                                ),
+                                                linkInteractionListener = {
+                                                    onChannelClick(item.channelName)
                                                 },
                                             ),
                                         )

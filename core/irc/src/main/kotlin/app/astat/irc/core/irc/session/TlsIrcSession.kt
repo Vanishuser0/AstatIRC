@@ -1,5 +1,6 @@
 package app.astat.irc.core.irc.session
 
+import app.astat.irc.core.irc.auth.ScramSha256Authenticator
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.irc.protocol.IrcMessageParser
 import app.astat.irc.core.irc.protocol.RawIrcFrame
@@ -42,9 +43,11 @@ import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.time.ZonedDateTime
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.KeyManager
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
@@ -57,6 +60,7 @@ import kotlin.random.Random
 class TlsIrcSession(
     override val config: IrcServerConfig,
     private val parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val clientCertificateProvider: ClientCertificateProvider = NoOpClientCertificateProvider,
 ) : IrcSession {
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -78,6 +82,8 @@ class TlsIrcSession(
         "draft/chathistory",
         "away-notify",
         "account-notify",
+        "chghost",
+        "draft/read-marker",
         "multi-prefix",
         "znc.in/playback",
         "soju.im/bouncer-networks",
@@ -94,6 +100,8 @@ class TlsIrcSession(
     private val enabledCaps = linkedSetOf<String>()
     private var capNegotiating = false
     private var saslInProgress = false
+    private var scramAuth: ScramSha256Authenticator? = null
+    private var scramStep = 0
     private var registered = false
     private var negotiatedServerName: String? = null
     private var channelTypes: String = "#&"
@@ -102,6 +110,7 @@ class TlsIrcSession(
 
     private val namesBuffer = ConcurrentHashMap<String, MutableList<ChannelMember>>()
     private val channelListBuffer = mutableListOf<ChannelDirectoryEntry>()
+    private val whoisBuffers = ConcurrentHashMap<String, MutableList<String>>()
     private val activeBatches = ConcurrentHashMap<String, BatchAccumulator>()
     private var lastTypingSentMs = 0L
 
@@ -158,10 +167,11 @@ class TlsIrcSession(
         updateState(ConnectionState.Disconnected)
     }
 
-    override suspend fun joinChannel(channel: String) {
+    override suspend fun joinChannel(channel: String, key: String?) {
         val normalized = ChannelSummary.normalizeChannelName(channel)
         if (normalized.isEmpty()) return
-        sendRaw("JOIN $normalized")
+        val cmd = if (key.isNullOrBlank()) "JOIN $normalized" else "JOIN $normalized ${key.trim()}"
+        sendRaw(cmd)
     }
 
     override suspend fun partChannel(channel: String, reason: String?) {
@@ -185,27 +195,57 @@ class TlsIrcSession(
             if (line.isBlank()) continue
             sendRaw("${tagPrefix}PRIVMSG $target :$line")
             if ("echo-message" !in enabledCaps) {
-                val now = System.currentTimeMillis()
-                val parsed = IrcTextFormatter.format(line)
-                val localMsg = ChatMessage(
-                    id = UUID.randomUUID().toString(),
-                    serverId = config.id,
-                    target = target,
-                    msgId = "local-${UUID.randomUUID()}",
-                    senderNick = currentNick,
-                    senderColorSeed = IrcTextFormatter.nickColorSeed(currentNick),
-                    timestampEpochMs = now,
-                    rawContent = line,
-                    formattedSpans = parsed.spans,
-                    mediaAttachments = parsed.mediaAttachments,
-                    replyTo = replyToMsgId?.let { ReplyPreview(it, "", "") },
-                    kind = MessageKind.CHAT,
-                    isMine = true,
-                    isMention = false,
-                )
-                _events.emit(IrcEvent.MessageReceived(config.id, localMsg))
+                emitLocalMessage(target, line, MessageKind.CHAT, replyToMsgId)
             }
         }
+    }
+
+    override suspend fun sendAction(target: String, actionText: String) {
+        val clean = actionText.trim().replace("\r", "").replace("\n", " ")
+        if (clean.isEmpty()) return
+        sendRaw("PRIVMSG $target :\u0001ACTION $clean\u0001")
+        if ("echo-message" !in enabledCaps) {
+            emitLocalMessage(target, clean, MessageKind.ACTION, null)
+        }
+    }
+
+    override suspend fun sendNotice(target: String, text: String) {
+        val clean = text.trimEnd('\r', '\n')
+        if (clean.isEmpty()) return
+        for (line in clean.lines()) {
+            if (line.isBlank()) continue
+            sendRaw("NOTICE $target :$line")
+            if ("echo-message" !in enabledCaps) {
+                emitLocalMessage(target, line, MessageKind.NOTICE, null)
+            }
+        }
+    }
+
+    private suspend fun emitLocalMessage(
+        target: String,
+        content: String,
+        kind: MessageKind,
+        replyToMsgId: String?,
+    ) {
+        val now = System.currentTimeMillis()
+        val parsed = IrcTextFormatter.format(content)
+        val localMsg = ChatMessage(
+            id = UUID.randomUUID().toString(),
+            serverId = config.id,
+            target = target,
+            msgId = "local-${UUID.randomUUID()}",
+            senderNick = currentNick,
+            senderColorSeed = IrcTextFormatter.nickColorSeed(currentNick),
+            timestampEpochMs = now,
+            rawContent = content,
+            formattedSpans = parsed.spans,
+            mediaAttachments = parsed.mediaAttachments,
+            replyTo = replyToMsgId?.let { ReplyPreview(it, "", "") },
+            kind = kind,
+            isMine = true,
+            isMention = false,
+        )
+        _events.emit(IrcEvent.MessageReceived(config.id, localMsg))
     }
 
     override suspend fun sendReaction(
@@ -239,13 +279,69 @@ class TlsIrcSession(
     }
 
     override suspend fun sendTyping(target: String, active: Boolean) {
-        if ("message-tags" !in enabledCaps) return
-        val now = System.currentTimeMillis()
-        if (active && now - lastTypingSentMs < 3_000L) return
-        lastTypingSentMs = now
-        val state = if (active) "active" else "done"
-        val tags = IrcMessageParser.formatTags(mapOf("+typing" to state))
-        sendRaw("$tags TAGMSG $target")
+        if ("message-tags" in enabledCaps) {
+            val now = System.currentTimeMillis()
+            if (!active || now - lastTypingSentMs >= 3_000L) {
+                lastTypingSentMs = now
+                val state = if (active) "active" else "done"
+                val tags = IrcMessageParser.formatTags(mapOf("+typing" to state))
+                sendRaw("$tags TAGMSG $target")
+            }
+        }
+    }
+
+    override suspend fun changeNick(newNick: String) {
+        val clean = newNick.trim().substringBefore(' ')
+        if (clean.isEmpty()) return
+        sendRaw("NICK $clean")
+    }
+
+    override suspend fun requestWhois(nick: String) {
+        val clean = nick.trim().substringBefore(' ')
+        if (clean.isEmpty()) return
+        sendRaw("WHOIS $clean")
+    }
+
+    override suspend fun setTopic(channel: String, topic: String?) {
+        if (topic.isNullOrBlank()) {
+            sendRaw("TOPIC $channel")
+        } else {
+            sendRaw("TOPIC $channel :${topic.replace("\r", "").replace("\n", " ")}")
+        }
+    }
+
+    override suspend fun kickUser(channel: String, nick: String, reason: String?) {
+        val cleanNick = nick.trim().substringBefore(' ')
+        if (cleanNick.isEmpty()) return
+        if (reason.isNullOrBlank()) {
+            sendRaw("KICK $channel $cleanNick")
+        } else {
+            sendRaw("KICK $channel $cleanNick :${reason.replace("\r", "").replace("\n", " ")}")
+        }
+    }
+
+    override suspend fun setAway(reason: String?) {
+        if (reason.isNullOrBlank()) {
+            sendRaw("AWAY")
+        } else {
+            sendRaw("AWAY :${reason.replace("\r", "").replace("\n", " ")}")
+        }
+    }
+
+    override suspend fun sendRawLine(raw: String) {
+        val clean = raw.replace("\r", "").replace("\n", "").trim()
+        if (clean.isEmpty()) return
+        sendRaw(clean)
+        emitLog("-> [RAW] $clean")
+    }
+
+    override suspend fun markRead(target: String, timestampIso: String?) {
+        if ("draft/read-marker" !in enabledCaps) return
+        if (timestampIso.isNullOrBlank()) {
+            sendRaw("MARKREAD $target")
+        } else {
+            sendRaw("MARKREAD $target timestamp=$timestampIso")
+        }
     }
 
     override suspend fun requestChatHistory(target: String, afterIsoTimestamp: String?, limit: Int) {
@@ -255,6 +351,11 @@ class TlsIrcSession(
         } else {
             sendRaw("CHATHISTORY AFTER $target timestamp=$afterIsoTimestamp $limit")
         }
+    }
+
+    override suspend fun requestChatHistoryBefore(target: String, beforeIsoTimestamp: String, limit: Int) {
+        if ("draft/chathistory" !in enabledCaps && "chathistory" !in enabledCaps) return
+        sendRaw("CHATHISTORY BEFORE $target timestamp=$beforeIsoTimestamp $limit")
     }
 
     override suspend fun requestChannelList() {
@@ -313,8 +414,18 @@ class TlsIrcSession(
         }
 
         val sslFactory = if (config.useTls) {
-            if (config.acceptInvalidCerts) {
-                createPermissiveSslFactory()
+            val keyManagers = config.clientCertAlias
+                .takeIf { it.isNotBlank() }
+                ?.let { alias ->
+                    runCatching { clientCertificateProvider.keyManagersForAlias(alias) }
+                        .onFailure { emitLog("!! Failed loading client cert '$alias': ${it.message}") }
+                        .getOrNull()
+                }
+            if (keyManagers != null) {
+                emitLog("-> Using client TLS certificate alias: ${config.clientCertAlias}")
+            }
+            if (config.acceptInvalidCerts || keyManagers != null) {
+                createCustomSslFactory(keyManagers = keyManagers, trustAll = config.acceptInvalidCerts)
             } else {
                 SSLSocketFactory.getDefault() as SSLSocketFactory
             }
@@ -356,16 +467,23 @@ class TlsIrcSession(
         throw lastError ?: IllegalStateException("Unable to connect to ${config.host}:${config.port}")
     }
 
-    private fun createPermissiveSslFactory(): SSLSocketFactory {
-        val trustAll = arrayOf<TrustManager>(
-            object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-            },
-        )
+    private fun createCustomSslFactory(
+        keyManagers: Array<KeyManager>?,
+        trustAll: Boolean,
+    ): SSLSocketFactory {
+        val trustManagers: Array<TrustManager>? = if (trustAll) {
+            arrayOf(
+                object : X509TrustManager {
+                    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+                },
+            )
+        } else {
+            null
+        }
         val sslContext = SSLContext.getInstance("TLS")
-        sslContext.init(null, trustAll, SecureRandom())
+        sslContext.init(keyManagers, trustManagers, SecureRandom())
         return sslContext.socketFactory
     }
 
@@ -414,6 +532,8 @@ class TlsIrcSession(
             }
             "903", "907" -> {
                 saslInProgress = false
+                scramAuth = null
+                scramStep = 0
                 emitLog("<- SASL authentication succeeded (${frame.command})")
                 if (capNegotiating) {
                     sendRaw("CAP END")
@@ -422,6 +542,8 @@ class TlsIrcSession(
             }
             "904", "905", "906" -> {
                 saslInProgress = false
+                scramAuth = null
+                scramStep = 0
                 val errMsg = frame.trailingOrNull() ?: "SASL authentication failed (${frame.command})"
                 emitLog("!! $errMsg")
                 if (capNegotiating) {
@@ -459,7 +581,38 @@ class TlsIrcSession(
             "251", "252", "253", "254", "255", "265", "266" -> {
                 emitLog("<- ${formatNumericText(frame)}")
             }
-            "301", "305", "306", "307", "311", "312", "313", "317", "318", "319", "330", "671" -> {
+            "311" -> {
+                val targetNick = frame.params.getOrNull(1) ?: return
+                val user = frame.params.getOrNull(2).orEmpty()
+                val host = frame.params.getOrNull(3).orEmpty()
+                val real = frame.trailingOrNull().orEmpty()
+                val line = "$targetNick ($user@$host): $real"
+                whoisBuffers[targetNick.lowercase()] = mutableListOf(line)
+                emitLog("<- [311] $line")
+            }
+            "312", "313", "317", "319", "330", "671", "307" -> {
+                val targetNick = frame.params.getOrNull(1).orEmpty()
+                val detail = frame.params.drop(2).joinToString(" ")
+                if (targetNick.isNotBlank() && detail.isNotBlank()) {
+                    whoisBuffers.getOrPut(targetNick.lowercase()) { mutableListOf() }.add(detail)
+                }
+                emitLog("<- [${frame.command}] ${formatNumericText(frame)}")
+            }
+            "318" -> {
+                val targetNick = frame.params.getOrNull(1).orEmpty()
+                val lines = whoisBuffers.remove(targetNick.lowercase())
+                if (!lines.isNullOrEmpty()) {
+                    _events.emit(
+                        IrcEvent.WhoisResultReceived(
+                            serverId = config.id,
+                            nick = targetNick,
+                            summary = lines.joinToString(" · "),
+                        ),
+                    )
+                }
+                emitLog("<- [318] ${formatNumericText(frame)}")
+            }
+            "301", "305", "306" -> {
                 emitLog("<- [${frame.command}] ${formatNumericText(frame)}")
             }
             "375" -> {
@@ -586,7 +739,11 @@ class TlsIrcSession(
             "PART" -> {
                 val nick = frame.prefix?.nick ?: return
                 val channel = frame.params.firstOrNull() ?: return
-                _events.emit(IrcEvent.MemberParted(config.id, channel, nick))
+                if (nick.equals(currentNick, ignoreCase = true)) {
+                    _events.emit(IrcEvent.SelfPartedChannel(config.id, channel))
+                } else {
+                    _events.emit(IrcEvent.MemberParted(config.id, channel, nick))
+                }
             }
             "QUIT" -> {
                 val nick = frame.prefix?.nick ?: return
@@ -599,6 +756,7 @@ class TlsIrcSession(
                 if (oldNick.equals(currentNick, ignoreCase = true)) {
                     currentNick = newNick
                     emitLog("<- Your nickname is now $newNick")
+                    _events.emit(IrcEvent.SelfNickChanged(config.id, newNick))
                 }
                 _events.emit(IrcEvent.UserNickChanged(config.id, oldNick, newNick))
             }
@@ -607,10 +765,28 @@ class TlsIrcSession(
                 val channel = frame.params.getOrNull(0) ?: return
                 val targetNick = frame.params.getOrNull(1) ?: return
                 val reason = frame.params.getOrNull(2).orEmpty()
-                _events.emit(IrcEvent.MemberParted(config.id, channel, targetNick))
+                if (targetNick.equals(currentNick, ignoreCase = true)) {
+                    _events.emit(IrcEvent.SelfPartedChannel(config.id, channel))
+                } else {
+                    _events.emit(IrcEvent.MemberParted(config.id, channel, targetNick))
+                }
                 val suffix = if (reason.isNotBlank()) " ($reason)" else ""
                 emitLog("!! $targetNick was kicked from $channel by $kicker$suffix")
                 emitSystemNotice(channel, "$targetNick was kicked by $kicker$suffix", frame)
+            }
+            "AWAY" -> {
+                val nick = frame.prefix?.nick ?: return
+                val reason = frame.params.firstOrNull()
+                _events.emit(IrcEvent.MemberAwayChanged(config.id, nick, !reason.isNullOrBlank()))
+            }
+            "ACCOUNT" -> {
+                val nick = frame.prefix?.nick ?: return
+                val acct = frame.params.firstOrNull()?.takeUnless { it == "*" }
+                _events.emit(IrcEvent.MemberAccountChanged(config.id, nick, acct))
+            }
+            "CHGHOST" -> {
+                val nick = frame.prefix?.nick ?: return
+                emitLog("<- Host updated for $nick: ${frame.params.joinToString("@")}")
             }
             "MODE" -> {
                 val target = frame.params.getOrNull(0) ?: return
@@ -675,12 +851,21 @@ class TlsIrcSession(
                     .filter { it.isNotBlank() }
                 enabledCaps.addAll(acked)
                 emitLog("<- CAP ACK: ${enabledCaps.joinToString(" ")}")
-                val shouldSasl = "sasl" in enabledCaps &&
-                    (config.saslMechanism == SaslMechanism.PLAIN || config.saslMechanism == SaslMechanism.EXTERNAL)
+                val shouldSasl = "sasl" in enabledCaps && (
+                    config.saslMechanism == SaslMechanism.PLAIN ||
+                        config.saslMechanism == SaslMechanism.SCRAM_SHA_256 ||
+                        config.saslMechanism == SaslMechanism.EXTERNAL
+                    )
                 if (shouldSasl) {
                     saslInProgress = true
+                    scramAuth = null
+                    scramStep = 0
                     updateState(ConnectionState.Authenticating)
-                    val mech = if (config.saslMechanism == SaslMechanism.EXTERNAL) "EXTERNAL" else "PLAIN"
+                    val mech = when (config.saslMechanism) {
+                        SaslMechanism.EXTERNAL -> "EXTERNAL"
+                        SaslMechanism.SCRAM_SHA_256 -> "SCRAM-SHA-256"
+                        else -> "PLAIN"
+                    }
                     sendRaw("AUTHENTICATE $mech")
                 } else {
                     sendRaw("CAP END")
@@ -706,14 +891,56 @@ class TlsIrcSession(
 
     private suspend fun handleAuthenticate(frame: RawIrcFrame) {
         if (!saslInProgress) return
-        if (frame.params.firstOrNull() != "+") return
+        val param = frame.params.firstOrNull() ?: return
+        if (config.saslMechanism == SaslMechanism.SCRAM_SHA_256) {
+            runCatching {
+                when (scramStep) {
+                    0 -> if (param == "+") {
+                        val authUser = config.saslUsername.ifBlank { currentNick }
+                        val auth = ScramSha256Authenticator(authUser, config.saslPassword)
+                        scramAuth = auth
+                        scramStep = 1
+                        sendChunkedAuthenticate(auth.buildClientFirstMessage().toByteArray(StandardCharsets.UTF_8))
+                    }
+                    1 -> {
+                        val serverFirst = String(Base64.getDecoder().decode(param), StandardCharsets.UTF_8)
+                        val clientFinal = scramAuth?.processServerFirstAndBuildClientFinal(serverFirst)
+                            ?: error("SCRAM authenticator not initialized")
+                        scramStep = 2
+                        sendChunkedAuthenticate(clientFinal.toByteArray(StandardCharsets.UTF_8))
+                    }
+                    2 -> {
+                        if (param != "+") {
+                            val serverFinal = String(Base64.getDecoder().decode(param), StandardCharsets.UTF_8)
+                            if (scramAuth?.verifyServerFinal(serverFinal) != true) {
+                                error("SCRAM server signature verification failed")
+                            }
+                        }
+                        scramStep = 3
+                        sendRaw("AUTHENTICATE +")
+                    }
+                }
+            }.onFailure { err ->
+                emitLog("!! SCRAM-SHA-256 failed: ${err.message ?: err::class.java.simpleName}")
+                scramAuth = null
+                scramStep = 0
+                sendRaw("AUTHENTICATE *")
+            }
+            return
+        }
+
+        if (param != "+") return
         if (config.saslMechanism == SaslMechanism.EXTERNAL) {
             sendRaw("AUTHENTICATE +")
             return
         }
         val authUser = config.saslUsername.ifBlank { currentNick }
         val payload = "\u0000$authUser\u0000${config.saslPassword}"
-        val encoded = Base64.getEncoder().encodeToString(payload.toByteArray(StandardCharsets.UTF_8))
+        sendChunkedAuthenticate(payload.toByteArray(StandardCharsets.UTF_8))
+    }
+
+    private suspend fun sendChunkedAuthenticate(payloadBytes: ByteArray) {
+        val encoded = Base64.getEncoder().encodeToString(payloadBytes)
         if (encoded.isEmpty()) {
             sendRaw("AUTHENTICATE +")
             return
@@ -769,6 +996,34 @@ class TlsIrcSession(
         val senderNick = frame.prefix?.nick ?: config.host
         val isMine = senderNick.equals(currentNick, ignoreCase = true)
         val target = if (rawTarget.equals(currentNick, ignoreCase = true)) senderNick else rawTarget
+
+        if (rawText.startsWith("\u0001") && rawText.endsWith("\u0001") && rawText.length >= 2) {
+            val inner = rawText.substring(1, rawText.length - 1)
+            val ctcpCmd = inner.substringBefore(' ').uppercase()
+            val ctcpArg = inner.substringAfter(' ', "")
+            if (ctcpCmd != "ACTION") {
+                if (frame.command == "PRIVMSG") {
+                    when (ctcpCmd) {
+                        "VERSION" -> {
+                            sendRaw("NOTICE $senderNick :\u0001VERSION AstatIRC Android\u0001")
+                            emitLog("<- CTCP VERSION from $senderNick")
+                        }
+                        "PING" -> {
+                            sendRaw("NOTICE $senderNick :\u0001PING $ctcpArg\u0001")
+                            emitLog("<- CTCP PING from $senderNick")
+                        }
+                        "TIME" -> {
+                            sendRaw("NOTICE $senderNick :\u0001TIME ${ZonedDateTime.now()}\u0001")
+                            emitLog("<- CTCP TIME from $senderNick")
+                        }
+                        else -> emitLog("<- CTCP $ctcpCmd from $senderNick")
+                    }
+                } else {
+                    emitLog("<- CTCP REPLY [$senderNick] $inner")
+                }
+                return
+            }
+        }
 
         val isAction = rawText.startsWith("\u0001ACTION ") && rawText.endsWith("\u0001")
         val cleanText = if (isAction) {
@@ -969,6 +1224,8 @@ class TlsIrcSession(
         enabledCaps.clear()
         capNegotiating = false
         saslInProgress = false
+        scramAuth = null
+        scramStep = 0
         registered = false
         negotiatedServerName = null
         channelTypes = "#&"
@@ -976,6 +1233,7 @@ class TlsIrcSession(
         lastLatencyMs = null
         namesBuffer.clear()
         channelListBuffer.clear()
+        whoisBuffers.clear()
         activeBatches.clear()
     }
 

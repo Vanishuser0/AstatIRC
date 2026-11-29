@@ -27,4 +27,13 @@ class IrcTextFormatterTest {
         assertThat(IrcTextFormatter.containsMention("AstatUser: ping", "AstatUser")).isTrue()
         assertThat(IrcTextFormatter.containsMention("AstatUser2: ping", "AstatUser")).isFalse()
     }
+
+    @Test
+    fun `extracts clickable channel links without capturing URL fragments`() {
+        val parsed = IrcTextFormatter.format("Join #android-dev and check https://example.org/docs#anchor today")
+        assertThat(parsed.spans.filterIsInstance<FormattedSpan.ChannelLink>().map { it.channelName })
+            .containsExactly("#android-dev")
+        assertThat(parsed.spans.filterIsInstance<FormattedSpan.Link>().map { it.url })
+            .containsExactly("https://example.org/docs#anchor")
+    }
 }

@@ -5,4 +5,10 @@
     <string name="fg_notification_title">AstatIRC active</string>
     <string name="fg_notification_text">Connected to %1$d server(s)</string>
     <string name="fg_action_disconnect_all">Disconnect all</string>
+    <string name="msg_notif_channel_name">Mentions &amp; Direct Messages</string>
+    <string name="msg_notif_channel_desc">Alerts when you receive a direct message or @mention</string>
+    <string name="msg_notif_reply">Reply</string>
+    <string name="msg_notif_reply_hint">Send IRC reply…</string>
+    <string name="msg_notif_mark_read">Mark read</string>
+    <string name="msg_notif_you">You</string>
 </resources>

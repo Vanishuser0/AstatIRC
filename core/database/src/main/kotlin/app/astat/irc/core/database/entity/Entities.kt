@@ -17,6 +17,7 @@ data class ServerEntity(
     val altNickname: String = "",
     val serverPassword: String = "",
     val acceptInvalidCerts: Boolean = false,
+    val clientCertAlias: String = "",
     val saslMechanism: String,
     val saslUsername: String,
     val saslPassword: String,

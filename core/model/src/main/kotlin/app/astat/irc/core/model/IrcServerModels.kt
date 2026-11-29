@@ -8,6 +8,7 @@ import kotlinx.collections.immutable.persistentSetOf
 enum class SaslMechanism {
     NONE,
     PLAIN,
+    SCRAM_SHA_256,
     EXTERNAL,
     NICKSERV,
 }
@@ -32,6 +33,7 @@ data class IrcServerConfig(
     val altNickname: String = "",
     val serverPassword: String = "",
     val acceptInvalidCerts: Boolean = false,
+    val clientCertAlias: String = "",
     val saslMechanism: SaslMechanism = SaslMechanism.NONE,
     val saslUsername: String = "",
     val saslPassword: String = "",

@@ -27,6 +27,16 @@ sealed interface IrcEvent {
         val target: String,
     ) : IrcEvent
 
+    data class SelfPartedChannel(
+        override val serverId: String,
+        val target: String,
+    ) : IrcEvent
+
+    data class SelfNickChanged(
+        override val serverId: String,
+        val newNick: String,
+    ) : IrcEvent
+
     data class MessageReceived(
         override val serverId: String,
         val message: ChatMessage,
@@ -83,6 +93,24 @@ sealed interface IrcEvent {
         val newNick: String,
     ) : IrcEvent
 
+    data class MemberAwayChanged(
+        override val serverId: String,
+        val nick: String,
+        val isAway: Boolean,
+    ) : IrcEvent
+
+    data class MemberAccountChanged(
+        override val serverId: String,
+        val nick: String,
+        val accountName: String?,
+    ) : IrcEvent
+
+    data class WhoisResultReceived(
+        override val serverId: String,
+        val nick: String,
+        val summary: String,
+    ) : IrcEvent
+
     data class TypingChanged(
         override val serverId: String,
         val target: String,
@@ -103,13 +131,15 @@ interface IrcSession {
 
     suspend fun connect()
     suspend fun disconnect()
-    suspend fun joinChannel(channel: String)
+    suspend fun joinChannel(channel: String, key: String? = null)
     suspend fun partChannel(channel: String, reason: String? = null)
     suspend fun sendMessage(
         target: String,
         text: String,
         replyToMsgId: String? = null,
     )
+    suspend fun sendAction(target: String, actionText: String)
+    suspend fun sendNotice(target: String, text: String)
     suspend fun sendReaction(
         target: String,
         targetMsgId: String,
@@ -117,6 +147,14 @@ interface IrcSession {
         remove: Boolean = false,
     )
     suspend fun sendTyping(target: String, active: Boolean)
+    suspend fun changeNick(newNick: String)
+    suspend fun requestWhois(nick: String)
+    suspend fun setTopic(channel: String, topic: String?)
+    suspend fun kickUser(channel: String, nick: String, reason: String? = null)
+    suspend fun setAway(reason: String?)
+    suspend fun sendRawLine(raw: String)
+    suspend fun markRead(target: String, timestampIso: String?)
     suspend fun requestChatHistory(target: String, afterIsoTimestamp: String? = null, limit: Int = 80)
+    suspend fun requestChatHistoryBefore(target: String, beforeIsoTimestamp: String, limit: Int = 60)
     suspend fun requestChannelList()
 }

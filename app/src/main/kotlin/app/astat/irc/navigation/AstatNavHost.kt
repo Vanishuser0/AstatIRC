@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
+import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.feature.chat.ChatRoute
 import app.astat.irc.feature.home.HomeRoute
 import app.astat.irc.feature.settings.SettingsContent
@@ -31,9 +33,22 @@ data class ChatRouteDestination(val channelId: String)
 private val PushEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
-fun AstatNavHost() {
+fun AstatNavHost(
+    pendingChannelId: String? = null,
+    onConsumedChannelId: () -> Unit = {},
+    pendingPrefillServer: IrcServerConfig? = null,
+    onConsumedPrefill: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val reduceMotion = LocalReduceMotion.current
+
+    LaunchedEffect(pendingChannelId) {
+        val targetId = pendingChannelId ?: return@LaunchedEffect
+        navController.navigate(ChatRouteDestination(targetId)) {
+            launchSingleTop = true
+        }
+        onConsumedChannelId()
+    }
 
     val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(
         durationMillis = if (reduceMotion) 0 else 280,
@@ -94,6 +109,8 @@ fun AstatNavHost() {
                     settingsTabContent = { padding ->
                         SettingsContent(contentPadding = padding)
                     },
+                    prefillServer = pendingPrefillServer,
+                    onConsumedPrefill = onConsumedPrefill,
                 )
             }
 

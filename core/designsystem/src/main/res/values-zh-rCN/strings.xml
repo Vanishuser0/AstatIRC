@@ -27,10 +27,15 @@
     <string name="field_sasl_mech">SASL / 登录认证方式</string>
     <string name="sasl_hint_none">不使用 SASL（ZNC 用户请直接填上方服务器密码 PASS）。</string>
     <string name="sasl_hint_plain">标准 IRCv3 SASL PLAIN（适用 Libera.Chat、Ergo、Soju）。</string>
+    <string name="sasl_hint_scram">质询响应认证 SASL SCRAM-SHA-256（推荐 Libera.Chat / Ergo）。</string>
     <string name="sasl_hint_external">基于客户端 TLS 证书的外部认证 (CertFP)。</string>
     <string name="sasl_hint_nickserv">连接后自动私聊 NickServ IDENTIFY 登录。</string>
     <string name="field_sasl_user">SASL 账号</string>
     <string name="field_sasl_pass">SASL / NickServ 密码</string>
+    <string name="field_client_cert_alias">客户端 TLS 证书</string>
+    <string name="field_client_cert_pick">选择证书</string>
+    <string name="field_client_cert_none">尚未选择系统客户端证书</string>
+    <string name="field_client_cert_clear">清除</string>
     <string name="action_save_connect">保存并连接</string>
     <string name="action_cancel">取消</string>
 </resources>

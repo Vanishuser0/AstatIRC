@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -64,14 +66,24 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewStream
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -108,6 +120,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.astat.irc.core.data.repository.SendActionResult
 import app.astat.irc.core.designsystem.component.GlassSurface
 import app.astat.irc.core.designsystem.component.AstatAvatarBadge
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
@@ -128,6 +141,7 @@ import app.astat.irc.core.model.TypingUser
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -137,6 +151,20 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 private val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "🎉", "👀", "🚀")
+private val QUICK_SLASH_COMMANDS = listOf(
+    "/me ",
+    "/join #",
+    "/part",
+    "/nick ",
+    "/whois ",
+    "/topic ",
+    "/kick ",
+    "/msg ",
+    "/notice ",
+    "/away ",
+    "/clear",
+    "/quote ",
+)
 
 @Composable
 fun ChatRoute(
@@ -145,6 +173,8 @@ fun ChatRoute(
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val reduceMotion = LocalReduceMotion.current
     val hazeState = rememberHazeState()
     val listState = rememberLazyListState()
@@ -154,9 +184,34 @@ fun ChatRoute(
 
     var draftText by remember { mutableStateOf("") }
     var showMembersSheet by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var showTopicDialog by remember { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
+    var showConsoleDialog by remember { mutableStateOf(false) }
     var menuMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var inspectRawMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var fullScreenImageUrl by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.navigationActions.collect { action ->
+            when (action) {
+                is SendActionResult.NavigateToChannel -> onNavigateToChannel(action.channelId)
+                SendActionResult.NavigateBack -> onBack()
+                SendActionResult.Sent -> Unit
+            }
+        }
+    }
+
+    val insertNickMention: (String) -> Unit = { nick ->
+        val clean = nick.trim()
+        if (clean.isNotEmpty()) {
+            draftText = when {
+                draftText.isBlank() -> "$clean: "
+                draftText.endsWith(" ") -> "$draftText$clean "
+                else -> "$draftText @$clean "
+            }
+        }
+    }
 
     val channel = uiState.channel
     val channelTarget = channel?.target ?: uiState.channelId.substringAfter("::", "#chat")
@@ -184,6 +239,31 @@ fun ChatRoute(
                 listState.animateScrollToItem(0)
             }
             lastNewestMsgId = newestId
+        }
+    }
+
+    val autocompleteMembers = remember(draftText, uiState.members) {
+        val lastToken = draftText.substringAfterLast(' ')
+        if (lastToken.startsWith("/")) {
+            emptyList()
+        } else {
+            val hasAt = lastToken.startsWith("@")
+            val query = if (hasAt) lastToken.substring(1) else lastToken
+            if (!hasAt && query.length < 2) {
+                emptyList()
+            } else {
+                uiState.members
+                    .filter { it.nick.startsWith(query, ignoreCase = true) }
+                    .take(6)
+            }
+        }
+    }
+
+    val autocompleteCommands = remember(draftText) {
+        if (!draftText.startsWith("/") || ' ' in draftText || draftText.startsWith("//")) {
+            emptyList()
+        } else {
+            QUICK_SLASH_COMMANDS.filter { it.trim().startsWith(draftText.lowercase()) }
         }
     }
 
@@ -257,6 +337,8 @@ fun ChatRoute(
                                         unlockedUrls = uiState.unlockedMediaUrls,
                                         onUnlockMedia = viewModel::unlockMediaUrl,
                                         onOpenImage = { fullScreenImageUrl = it },
+                                        onChannelClick = viewModel::joinAndOpenChannel,
+                                        onNickClick = insertNickMention,
                                         onToggleReaction = { emoji ->
                                             viewModel.toggleReaction(message.msgId, emoji)
                                         },
@@ -272,6 +354,8 @@ fun ChatRoute(
                                         unlockedUrls = uiState.unlockedMediaUrls,
                                         onUnlockMedia = viewModel::unlockMediaUrl,
                                         onOpenImage = { fullScreenImageUrl = it },
+                                        onChannelClick = viewModel::joinAndOpenChannel,
+                                        onNickClick = insertNickMention,
                                         onToggleReaction = { emoji ->
                                             viewModel.toggleReaction(message.msgId, emoji)
                                         },
@@ -280,6 +364,39 @@ fun ChatRoute(
                                             menuMessage = message
                                         },
                                     )
+                                }
+                            }
+                        }
+
+                        if (reversedMessages.isNotEmpty()) {
+                            item(key = "load_older_history") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Surface(
+                                        onClick = viewModel::loadOlderMessages,
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.History,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.chat_load_older),
+                                                style = MaterialTheme.typography.labelMedium,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -349,7 +466,13 @@ fun ChatRoute(
 
                             Spacer(modifier = Modifier.width(10.dp))
 
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(enabled = isChannel) { showTopicDialog = true }
+                                    .padding(vertical = 2.dp),
+                            ) {
                                 Text(
                                     text = channelTarget,
                                     style = MaterialTheme.typography.titleMedium,
@@ -385,7 +508,7 @@ fun ChatRoute(
                                     onClick = { showMembersSheet = true },
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                                    modifier = Modifier.padding(end = 6.dp),
+                                    modifier = Modifier.padding(end = 2.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -406,6 +529,120 @@ fun ChatRoute(
                                         )
                                     }
                                 }
+                            }
+
+                            Box {
+                                IconButton(onClick = { showMoreMenu = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(R.string.chat_more_actions),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showMoreMenu,
+                                    onDismissRequest = { showMoreMenu = false },
+                                ) {
+                                    if (isChannel) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.chat_topic_title)) },
+                                            leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                showTopicDialog = true
+                                            },
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_search_title)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showSearchDialog = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_load_older)) },
+                                        leadingIcon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            viewModel.loadOlderMessages()
+                                        },
+                                    )
+                                    if (channel?.serverId != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.chat_server_console)) },
+                                            leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                showConsoleDialog = true
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(
+                                                    if (isChannel) R.string.chat_leave_channel else R.string.chat_close_dm,
+                                                ),
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(Icons.AutoMirrored.Rounded.ExitToApp, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            viewModel.leaveOrCloseChannel()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (autocompleteMembers.isNotEmpty() || autocompleteCommands.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(autocompleteCommands, key = { "cmd_$it" }) { cmd ->
+                            Surface(
+                                onClick = { draftText = cmd },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = cmd.trim(),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                        items(autocompleteMembers, key = { "nick_${it.nick.lowercase()}" }) { member ->
+                            Surface(
+                                onClick = {
+                                    val prefixLen = draftText.lastIndexOf(' ')
+                                    val completed = if (prefixLen < 0) {
+                                        "${member.nick}: "
+                                    } else {
+                                        "${draftText.substring(0, prefixLen + 1)}${member.nick} "
+                                    }
+                                    draftText = completed
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = "${member.prefixSymbol}${member.nick}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                )
                             }
                         }
                     }
@@ -496,10 +733,12 @@ fun ChatRoute(
             onDismissRequest = { inspectRawMessage = null },
             title = { Text(stringResource(R.string.chat_raw_frame_title)) },
             text = {
-                Text(
-                    text = rawMsg.rawIrcLine ?: "PRIVMSG ${rawMsg.target} :${rawMsg.rawContent}",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                )
+                SelectionContainer {
+                    Text(
+                        text = rawMsg.rawIrcLine ?: "PRIVMSG ${rawMsg.target} :${rawMsg.rawContent}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { inspectRawMessage = null }) {
@@ -507,6 +746,173 @@ fun ChatRoute(
                 }
             },
         )
+    }
+
+    if (showTopicDialog) {
+        var editableTopic by remember(channel?.topic) { mutableStateOf(channel?.topic.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { showTopicDialog = false },
+            title = { Text(stringResource(R.string.chat_topic_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SelectionContainer {
+                        Text(
+                            text = channel?.topic?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.chat_topic_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (isChannel) {
+                        OutlinedTextField(
+                            value = editableTopic,
+                            onValueChange = { editableTopic = it },
+                            placeholder = { Text(stringResource(R.string.chat_topic_edit_hint)) },
+                            maxLines = 3,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (isChannel) {
+                    Button(
+                        onClick = {
+                            viewModel.setTopic(editableTopic)
+                            showTopicDialog = false
+                        },
+                        enabled = editableTopic.isNotBlank() && editableTopic != channel?.topic.orEmpty(),
+                    ) {
+                        Text(stringResource(R.string.chat_topic_save))
+                    }
+                } else {
+                    TextButton(onClick = { showTopicDialog = false }) {
+                        Text(stringResource(R.string.chat_close))
+                    }
+                }
+            },
+            dismissButton = {
+                if (isChannel) {
+                    TextButton(onClick = { showTopicDialog = false }) {
+                        Text(stringResource(R.string.chat_close))
+                    }
+                }
+            },
+        )
+    }
+
+    if (showSearchDialog) {
+        AlertDialog(
+            onDismissRequest = { showSearchDialog = false },
+            title = { Text(stringResource(R.string.chat_search_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = viewModel::updateSearchQuery,
+                        placeholder = { Text(stringResource(R.string.chat_search_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (searchQuery.isNotBlank()) {
+                        if (searchResults.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.chat_search_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                items(searchResults, key = { "search_${it.id}" }) { match ->
+                                    Surface(
+                                        onClick = {
+                                            val idx = reversedMessages.indexOfFirst { it.id == match.id }
+                                            if (idx >= 0) {
+                                                scope.launch { listState.animateScrollToItem(idx) }
+                                            }
+                                            showSearchDialog = false
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text(
+                                                    text = match.senderNick,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                                Text(
+                                                    text = formatMsgTime(match.timestampEpochMs),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            Text(
+                                                text = IrcTextFormatter.stripFormatting(match.rawContent),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSearchDialog = false }) {
+                    Text(stringResource(R.string.chat_close))
+                }
+            },
+        )
+    }
+
+    if (showConsoleDialog) {
+        val srvId = channel?.serverId
+        if (srvId != null) {
+            val serverLogs by viewModel.observeServerLogs(srvId)
+                .collectAsStateWithLifecycle(initialValue = persistentListOf())
+            AlertDialog(
+                onDismissRequest = { showConsoleDialog = false },
+                title = { Text(stringResource(R.string.chat_server_console)) },
+                text = {
+                    if (serverLogs.isEmpty()) {
+                        Text(stringResource(R.string.chat_server_logs_empty))
+                    } else {
+                        SelectionContainer {
+                            Text(
+                                text = serverLogs.joinToString("\n"),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    lineHeight = 16.sp,
+                                ),
+                                modifier = Modifier
+                                    .heightIn(max = 320.dp)
+                                    .verticalScroll(rememberScrollState()),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showConsoleDialog = false }) {
+                        Text(stringResource(R.string.chat_close))
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -617,6 +1023,8 @@ private fun ModernBubbleRow(
     unlockedUrls: Set<String>,
     onUnlockMedia: (String) -> Unit,
     onOpenImage: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+    onNickClick: (String) -> Unit,
     onToggleReaction: (String) -> Unit,
     onLongPress: () -> Unit,
 ) {
@@ -687,11 +1095,17 @@ private fun ModernBubbleRow(
     ) {
         if (!message.isMine) {
             if (!isGroupedWithNext) {
-                AstatAvatarBadge(
-                    label = message.senderNick,
-                    colorSeed = message.senderColorSeed,
-                    size = 32.dp,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onNickClick(message.senderNick) },
+                ) {
+                    AstatAvatarBadge(
+                        label = message.senderNick,
+                        colorSeed = message.senderColorSeed,
+                        size = 32.dp,
+                    )
+                }
             } else {
                 Spacer(modifier = Modifier.width(32.dp))
             }
@@ -723,6 +1137,7 @@ private fun ModernBubbleRow(
                             text = message.senderNick,
                             style = MaterialTheme.typography.labelLarge,
                             color = nickAccentColor(message.senderColorSeed, relayColors.isDark),
+                            modifier = Modifier.clickable { onNickClick(message.senderNick) },
                         )
                     }
 
@@ -745,6 +1160,7 @@ private fun ModernBubbleRow(
                             spans = message.formattedSpans,
                             textColor = textColor,
                             isOutgoingBubble = message.isMine,
+                            onChannelClick = onChannelClick,
                         )
                     }
 
@@ -801,6 +1217,8 @@ private fun CommunityStreamRow(
     unlockedUrls: Set<String>,
     onUnlockMedia: (String) -> Unit,
     onOpenImage: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+    onNickClick: (String) -> Unit,
     onToggleReaction: (String) -> Unit,
     onLongPress: () -> Unit,
 ) {
@@ -837,11 +1255,17 @@ private fun CommunityStreamRow(
         verticalAlignment = Alignment.Top,
     ) {
         if (showHeader) {
-            AstatAvatarBadge(
-                label = message.senderNick,
-                colorSeed = message.senderColorSeed,
-                size = 36.dp,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onNickClick(message.senderNick) },
+            ) {
+                AstatAvatarBadge(
+                    label = message.senderNick,
+                    colorSeed = message.senderColorSeed,
+                    size = 36.dp,
+                )
+            }
         } else {
             Spacer(modifier = Modifier.width(36.dp))
         }
@@ -860,6 +1284,7 @@ private fun CommunityStreamRow(
                         text = message.senderNick,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
                         color = nickAccentColor(message.senderColorSeed, relayColors.isDark),
+                        modifier = Modifier.clickable { onNickClick(message.senderNick) },
                     )
                     Text(
                         text = formatMsgTime(message.timestampEpochMs),
@@ -887,6 +1312,7 @@ private fun CommunityStreamRow(
                     spans = message.formattedSpans,
                     textColor = MaterialTheme.colorScheme.onSurface,
                     isOutgoingBubble = false,
+                    onChannelClick = onChannelClick,
                 )
             }
 

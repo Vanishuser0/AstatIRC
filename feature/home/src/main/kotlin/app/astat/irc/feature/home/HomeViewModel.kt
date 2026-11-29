@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -132,4 +133,31 @@ class HomeViewModel @Inject constructor(
             repository.connectServer(serverId)
         }
     }
+
+    fun disconnectServer(serverId: String) {
+        viewModelScope.launch {
+            repository.disconnectServer(serverId)
+        }
+    }
+
+    fun leaveOrCloseChannel(channelId: String, reason: String? = null) {
+        viewModelScope.launch {
+            repository.partChannel(channelId, reason)
+        }
+    }
+
+    fun markChannelRead(channelId: String) {
+        viewModelScope.launch {
+            repository.markChannelRead(channelId)
+        }
+    }
+
+    fun markAllRead() {
+        viewModelScope.launch {
+            repository.markAllRead()
+        }
+    }
+
+    fun observeServerLogs(serverId: String): Flow<ImmutableList<String>> =
+        repository.observeServerLogs(serverId)
 }

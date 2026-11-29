@@ -54,6 +54,11 @@ sealed interface FormattedSpan {
         override val text: String,
         val url: String,
     ) : FormattedSpan
+
+    data class ChannelLink(
+        override val text: String,
+        val channelName: String,
+    ) : FormattedSpan
 }
 
 data class MediaAttachment(

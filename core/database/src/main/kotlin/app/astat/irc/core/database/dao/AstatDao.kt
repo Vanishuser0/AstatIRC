@@ -36,6 +36,9 @@ interface AstatDao {
         }
     }
 
+    @Query("UPDATE servers SET nickname = :nickname WHERE id = :serverId")
+    suspend fun updateServerNickname(serverId: String, nickname: String)
+
     @Query("DELETE FROM servers WHERE id = :serverId")
     suspend fun deleteServer(serverId: String)
 
@@ -47,6 +50,12 @@ interface AstatDao {
 
     @Query("DELETE FROM reactions WHERE serverId = :serverId")
     suspend fun deleteReactionsForServer(serverId: String)
+
+    @Query("DELETE FROM messages WHERE serverId = :serverId AND targetNormalized = :targetNormalized")
+    suspend fun deleteMessagesForChannel(serverId: String, targetNormalized: String)
+
+    @Query("DELETE FROM reactions WHERE serverId = :serverId AND targetNormalized = :targetNormalized")
+    suspend fun deleteReactionsForChannel(serverId: String, targetNormalized: String)
 
     @Query("SELECT * FROM channels WHERE isJoined = 1 ORDER BY lastTimestampEpochMs DESC")
     fun observeJoinedChannels(): Flow<List<ChannelEntity>>
@@ -66,6 +75,9 @@ interface AstatDao {
     @Query("UPDATE channels SET unreadCount = 0, mentionCount = 0 WHERE id = :channelId")
     suspend fun clearChannelUnread(channelId: String)
 
+    @Query("UPDATE channels SET unreadCount = 0, mentionCount = 0")
+    suspend fun clearAllUnread()
+
     @Query("UPDATE channels SET topic = :topic WHERE id = :channelId")
     suspend fun updateChannelTopic(channelId: String, topic: String)
 
@@ -76,14 +88,32 @@ interface AstatDao {
     suspend fun updateChannelJoined(channelId: String, joined: Boolean)
 
     @Query(
-        "SELECT * FROM messages WHERE serverId = :serverId AND targetNormalized = :targetNormalized " +
-            "ORDER BY timestampEpochMs ASC LIMIT :limit",
+        "SELECT * FROM (" +
+            "SELECT * FROM messages WHERE serverId = :serverId AND targetNormalized = :targetNormalized " +
+            "ORDER BY timestampEpochMs DESC LIMIT :limit" +
+            ") ORDER BY timestampEpochMs ASC",
     )
     fun observeMessages(
         serverId: String,
         targetNormalized: String,
         limit: Int = 500,
     ): Flow<List<MessageEntity>>
+
+    @Query(
+        "SELECT MIN(timestampEpochMs) FROM messages " +
+            "WHERE serverId = :serverId AND targetNormalized = :targetNormalized",
+    )
+    suspend fun getOldestMessageTimestamp(serverId: String, targetNormalized: String): Long?
+
+    @Query(
+        "SELECT * FROM messages WHERE serverId = :serverId AND targetNormalized = :targetNormalized " +
+            "AND rawContent LIKE '%' || :query || '%' ORDER BY timestampEpochMs DESC LIMIT 100",
+    )
+    suspend fun searchMessagesInChannel(
+        serverId: String,
+        targetNormalized: String,
+        query: String,
+    ): List<MessageEntity>
 
     @Query("SELECT * FROM messages WHERE serverId = :serverId AND msgId = :msgId LIMIT 1")
     suspend fun getMessageByMsgId(serverId: String, msgId: String): MessageEntity?

@@ -5,4 +5,10 @@
     <string name="fg_notification_title">AstatIRC 运行中</string>
     <string name="fg_notification_text">已连接 %1$d 台服务器</string>
     <string name="fg_action_disconnect_all">全部断开</string>
+    <string name="msg_notif_channel_name">提及与私聊通知</string>
+    <string name="msg_notif_channel_desc">收到私聊或 @提及 时发送消息通知</string>
+    <string name="msg_notif_reply">回复</string>
+    <string name="msg_notif_reply_hint">输入回复内容…</string>
+    <string name="msg_notif_mark_read">标为已读</string>
+    <string name="msg_notif_you">我</string>
 </resources>

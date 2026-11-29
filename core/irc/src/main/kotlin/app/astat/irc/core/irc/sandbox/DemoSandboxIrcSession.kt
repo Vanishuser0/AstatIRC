@@ -75,7 +75,7 @@ class DemoSandboxIrcSession(
         _events.emit(IrcEvent.ConnectionStateChanged(config.id, ConnectionState.Disconnected))
     }
 
-    override suspend fun joinChannel(channel: String) {
+    override suspend fun joinChannel(channel: String, key: String?) {
         val normalized = ChannelSummary.normalizeChannelName(channel)
         if (normalized.isEmpty()) return
         val now = System.currentTimeMillis()
@@ -91,7 +91,7 @@ class DemoSandboxIrcSession(
     }
 
     override suspend fun partChannel(channel: String, reason: String?) {
-        // Handled optimistically by repository
+        _events.emit(IrcEvent.SelfPartedChannel(config.id, channel))
     }
 
     override suspend fun sendMessage(target: String, text: String, replyToMsgId: String?) {
@@ -165,9 +165,78 @@ class DemoSandboxIrcSession(
         )
     }
 
+    override suspend fun sendAction(target: String, actionText: String) {
+        val clean = actionText.trim()
+        if (clean.isEmpty()) return
+        val msg = buildMessage(
+            target = target,
+            sender = config.nickname,
+            text = clean,
+            timestamp = System.currentTimeMillis(),
+            kind = MessageKind.ACTION,
+            isMine = true,
+        )
+        knownMessages[msg.msgId] = msg
+        _events.emit(IrcEvent.MessageReceived(config.id, msg))
+    }
+
+    override suspend fun sendNotice(target: String, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val msg = buildMessage(
+            target = target,
+            sender = config.nickname,
+            text = clean,
+            timestamp = System.currentTimeMillis(),
+            kind = MessageKind.NOTICE,
+            isMine = true,
+        )
+        knownMessages[msg.msgId] = msg
+        _events.emit(IrcEvent.MessageReceived(config.id, msg))
+    }
+
     override suspend fun sendTyping(target: String, active: Boolean) = Unit
 
+    override suspend fun changeNick(newNick: String) {
+        val clean = newNick.trim()
+        if (clean.isEmpty()) return
+        _events.emit(IrcEvent.SelfNickChanged(config.id, clean))
+    }
+
+    override suspend fun requestWhois(nick: String) {
+        val clean = nick.trim()
+        if (clean.isEmpty()) return
+        _events.emit(
+            IrcEvent.WhoisResultReceived(
+                serverId = config.id,
+                nick = clean,
+                summary = "$clean (~demo@sandbox.astat.irc) · Interactive Sandbox Member",
+            ),
+        )
+    }
+
+    override suspend fun setTopic(channel: String, topic: String?) {
+        val next = topic?.trim() ?: return
+        _events.emit(IrcEvent.TopicChanged(config.id, channel, next))
+    }
+
+    override suspend fun kickUser(channel: String, nick: String, reason: String?) {
+        _events.emit(IrcEvent.MemberParted(config.id, channel, nick))
+    }
+
+    override suspend fun setAway(reason: String?) {
+        _events.emit(IrcEvent.MemberAwayChanged(config.id, config.nickname, !reason.isNullOrBlank()))
+    }
+
+    override suspend fun sendRawLine(raw: String) {
+        _events.emit(IrcEvent.LogLine(config.id, "-> [SANDBOX] $raw"))
+    }
+
+    override suspend fun markRead(target: String, timestampIso: String?) = Unit
+
     override suspend fun requestChatHistory(target: String, afterIsoTimestamp: String?, limit: Int) = Unit
+
+    override suspend fun requestChatHistoryBefore(target: String, beforeIsoTimestamp: String, limit: Int) = Unit
 
     override suspend fun requestChannelList() {
         _events.emit(

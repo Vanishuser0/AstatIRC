@@ -1,5 +1,11 @@
 package app.astat.irc.core.designsystem.component
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Handler
+import android.os.Looper
+import android.security.KeyChain
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -24,6 +30,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -65,6 +74,7 @@ fun ServerConfigSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val reduceMotion = LocalReduceMotion.current
+    val context = LocalContext.current
     val isEditing = initialConfig != null
 
     var template by remember {
@@ -91,6 +101,7 @@ fun ServerConfigSheet(
     }
     var serverPassword by remember { mutableStateOf(initialConfig?.serverPassword ?: "") }
     var acceptInvalidCerts by remember { mutableStateOf(initialConfig?.acceptInvalidCerts ?: false) }
+    var clientCertAlias by remember { mutableStateOf(initialConfig?.clientCertAlias ?: "") }
     var saslMechanism by remember { mutableStateOf(initialConfig?.saslMechanism ?: SaslMechanism.NONE) }
     var saslUser by remember { mutableStateOf(initialConfig?.saslUsername ?: "") }
     var saslPass by remember { mutableStateOf(initialConfig?.saslPassword ?: "") }
@@ -101,6 +112,7 @@ fun ServerConfigSheet(
             initialConfig != null && (
                 initialConfig.serverPassword.isNotBlank() ||
                     initialConfig.acceptInvalidCerts ||
+                    initialConfig.clientCertAlias.isNotBlank() ||
                     initialConfig.saslMechanism != SaslMechanism.NONE ||
                     initialConfig.altNickname.isNotBlank()
                 ),
@@ -446,6 +458,7 @@ fun ServerConfigSheet(
                                 when (saslMechanism) {
                                     SaslMechanism.NONE -> R.string.sasl_hint_none
                                     SaslMechanism.PLAIN -> R.string.sasl_hint_plain
+                                    SaslMechanism.SCRAM_SHA_256 -> R.string.sasl_hint_scram
                                     SaslMechanism.EXTERNAL -> R.string.sasl_hint_external
                                     SaslMechanism.NICKSERV -> R.string.sasl_hint_nickserv
                                 },
@@ -454,8 +467,13 @@ fun ServerConfigSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
-                        if (saslMechanism == SaslMechanism.PLAIN || saslMechanism == SaslMechanism.NICKSERV) {
-                            if (saslMechanism == SaslMechanism.PLAIN) {
+                        if (saslMechanism == SaslMechanism.PLAIN ||
+                            saslMechanism == SaslMechanism.SCRAM_SHA_256 ||
+                            saslMechanism == SaslMechanism.NICKSERV
+                        ) {
+                            if (saslMechanism == SaslMechanism.PLAIN ||
+                                saslMechanism == SaslMechanism.SCRAM_SHA_256
+                            ) {
                                 OutlinedTextField(
                                     value = saslUser,
                                     onValueChange = { saslUser = it },
@@ -474,6 +492,55 @@ fun ServerConfigSheet(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                        } else if (saslMechanism == SaslMechanism.EXTERNAL) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.field_client_cert_alias),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    text = clientCertAlias.ifBlank {
+                                        stringResource(R.string.field_client_cert_none)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (clientCertAlias.isNotBlank()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val activity = context.findActivity() ?: return@FilledTonalButton
+                                            runCatching {
+                                                KeyChain.choosePrivateKeyAlias(
+                                                    activity,
+                                                    { chosen ->
+                                                        Handler(Looper.getMainLooper()).post {
+                                                            if (!chosen.isNullOrBlank()) {
+                                                                clientCertAlias = chosen
+                                                            }
+                                                        }
+                                                    },
+                                                    null,
+                                                    null,
+                                                    sanitizedHost.ifBlank { null },
+                                                    parsedPort ?: -1,
+                                                    clientCertAlias.ifBlank { null },
+                                                )
+                                            }
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.field_client_cert_pick))
+                                    }
+                                    if (clientCertAlias.isNotBlank()) {
+                                        TextButton(onClick = { clientCertAlias = "" }) {
+                                            Text(stringResource(R.string.field_client_cert_clear))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -512,6 +579,7 @@ fun ServerConfigSheet(
                             altNickname = altNickname.trim(),
                             serverPassword = serverPassword,
                             acceptInvalidCerts = acceptInvalidCerts,
+                            clientCertAlias = clientCertAlias.trim(),
                             saslMechanism = saslMechanism,
                             saslUsername = saslUser.trim(),
                             saslPassword = saslPass,
@@ -534,4 +602,10 @@ fun ServerConfigSheet(
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

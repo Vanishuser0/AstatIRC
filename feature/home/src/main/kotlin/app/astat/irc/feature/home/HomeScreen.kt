@@ -10,8 +10,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,17 +37,22 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,12 +76,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.astat.irc.core.designsystem.component.AstatAvatarBadge
@@ -96,6 +107,7 @@ import app.astat.irc.core.model.MentionItem
 import app.astat.irc.core.model.ServerStateSummary
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -104,6 +116,8 @@ import java.time.format.DateTimeFormatter
 fun HomeRoute(
     onOpenChannel: (String) -> Unit,
     settingsTabContent: @Composable (PaddingValues) -> Unit,
+    prefillServer: IrcServerConfig? = null,
+    onConsumedPrefill: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,6 +128,13 @@ fun HomeRoute(
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var showAddServerSheet by rememberSaveable { mutableStateOf(false) }
     var editingServer by remember { mutableStateOf<IrcServerConfig?>(null) }
+    var actionChannel by remember { mutableStateOf<ChannelSummary?>(null) }
+    var actionServer by remember { mutableStateOf<ServerStateSummary?>(null) }
+    var consoleServerId by remember { mutableStateOf<String?>(null) }
+
+    val hasAnyUnread = remember(uiState.channels) {
+        uiState.channels.any { it.unreadCount > 0 || it.mentionCount > 0 }
+    }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -187,6 +208,7 @@ fun HomeRoute(
                             end = 16.dp,
                         ),
                         onOpenChannel = onOpenChannel,
+                        onLongClickChannel = { actionChannel = it },
                     )
                     1 -> MentionsTabList(
                         mentions = uiState.mentions,
@@ -271,6 +293,15 @@ fun HomeRoute(
                                 modifier = Modifier.weight(1f),
                             )
                             if (selectedTab != 3) {
+                                if (hasAnyUnread) {
+                                    IconButton(onClick = viewModel::markAllRead) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DoneAll,
+                                            contentDescription = stringResource(R.string.home_mark_all_read),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
                                 IconButton(onClick = {
                                     searchExpanded = !searchExpanded
                                     if (!searchExpanded) viewModel.updateSearchQuery("")
@@ -316,6 +347,7 @@ fun HomeRoute(
                     servers = uiState.servers,
                     selectedServerId = uiState.selectedServerId,
                     onSelectServer = viewModel::selectServer,
+                    onLongClickServer = { actionServer = it },
                 )
 
                 focusedErrorServer?.let { errServer ->
@@ -347,15 +379,147 @@ fun HomeRoute(
         )
     }
 
-    if (showAddServerSheet || editingServer != null) {
+    val sheetInitialConfig = editingServer ?: prefillServer
+    if (showAddServerSheet || sheetInitialConfig != null) {
         ServerConfigSheet(
             defaultNickname = uiState.defaultNickname,
-            initialConfig = editingServer,
+            initialConfig = sheetInitialConfig,
             onDismiss = {
                 showAddServerSheet = false
                 editingServer = null
+                if (prefillServer != null) onConsumedPrefill()
             },
-            onConfirm = viewModel::saveAndConnectServer,
+            onConfirm = { config ->
+                viewModel.saveAndConnectServer(config)
+                if (prefillServer != null) onConsumedPrefill()
+            },
+        )
+    }
+
+    actionChannel?.let { targetChannel ->
+        val isChan = targetChannel.type == ChannelType.CHANNEL
+        AlertDialog(
+            onDismissRequest = { actionChannel = null },
+            title = { Text(targetChannel.target) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (targetChannel.unreadCount > 0 || targetChannel.mentionCount > 0) {
+                        FilledTonalButton(
+                            onClick = {
+                                viewModel.markChannelRead(targetChannel.id)
+                                actionChannel = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.home_action_mark_read))
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            viewModel.leaveOrCloseChannel(targetChannel.id)
+                            actionChannel = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (isChan) R.string.home_action_leave_channel else R.string.home_action_close_dm,
+                            ),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { actionChannel = null }) {
+                    Text(stringResource(R.string.home_action_close))
+                }
+            },
+        )
+    }
+
+    actionServer?.let { srv ->
+        val connected = srv.connectionState is ConnectionState.Connected
+        AlertDialog(
+            onDismissRequest = { actionServer = null },
+            title = { Text(srv.config.name) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = {
+                            if (connected) {
+                                viewModel.disconnectServer(srv.config.id)
+                            } else {
+                                viewModel.reconnectServer(srv.config.id)
+                            }
+                            actionServer = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (connected) R.string.home_server_disconnect else R.string.home_server_connect,
+                            ),
+                        )
+                    }
+                    if (!srv.config.isSandboxDemo) {
+                        FilledTonalButton(
+                            onClick = {
+                                consoleServerId = srv.config.id
+                                actionServer = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.home_server_console))
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                editingServer = srv.config
+                                actionServer = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.home_action_edit_server))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { actionServer = null }) {
+                    Text(stringResource(R.string.home_action_close))
+                }
+            },
+        )
+    }
+
+    consoleServerId?.let { targetId ->
+        val logs by viewModel.observeServerLogs(targetId)
+            .collectAsStateWithLifecycle(initialValue = persistentListOf())
+        AlertDialog(
+            onDismissRequest = { consoleServerId = null },
+            title = { Text(stringResource(R.string.home_server_console)) },
+            text = {
+                if (logs.isEmpty()) {
+                    Text(stringResource(R.string.home_logs_empty))
+                } else {
+                    SelectionContainer {
+                        Text(
+                            text = logs.joinToString("\n"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                lineHeight = 16.sp,
+                            ),
+                            modifier = Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { consoleServerId = null }) {
+                    Text(stringResource(R.string.home_action_close))
+                }
+            },
         )
     }
 }
@@ -407,6 +571,7 @@ private fun ServerFilterRow(
     servers: List<ServerStateSummary>,
     selectedServerId: String?,
     onSelectServer: (String?) -> Unit,
+    onLongClickServer: (ServerStateSummary) -> Unit = {},
 ) {
     val astatColors = LocalAstatColors.current
     LazyRow(
@@ -443,11 +608,13 @@ private fun ServerFilterRow(
                 statusDotColor = dotColor,
                 isHandshakeActive = handshaking,
                 onClick = { onSelectServer(srv.config.id) },
+                onLongClick = { onLongClickServer(srv) },
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ServerPill(
     label: String,
@@ -455,8 +622,10 @@ private fun ServerPill(
     statusDotColor: Color?,
     isHandshakeActive: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val haptics = LocalHapticFeedback.current
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
@@ -477,7 +646,6 @@ private fun ServerPill(
     )
 
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
@@ -486,6 +654,17 @@ private fun ServerPill(
             .heightIn(min = 36.dp)
             .widthIn(max = 200.dp)
             .clip(RoundedCornerShape(18.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (onLongClick != null) {
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                } else {
+                    null
+                },
+            )
             .statusAuroraBackground(
                 enabled = isHandshakeActive,
                 cornerRadius = 18.dp,
@@ -525,6 +704,7 @@ private fun ChatsTabList(
     channels: List<ChannelSummary>,
     contentPadding: PaddingValues,
     onOpenChannel: (String) -> Unit,
+    onLongClickChannel: (ChannelSummary) -> Unit = {},
 ) {
     if (channels.isEmpty()) {
         EmptyStateCard(
@@ -544,17 +724,21 @@ private fun ChatsTabList(
             ChannelSummaryRow(
                 channel = channel,
                 onClick = { onOpenChannel(channel.id) },
+                onLongClick = { onLongClickChannel(channel) },
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelSummaryRow(
     channel: ChannelSummary,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -574,7 +758,15 @@ private fun ChannelSummaryRow(
                 scaleY = scale
             }
             .clip(RoundedCornerShape(22.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+            ),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 1.dp,

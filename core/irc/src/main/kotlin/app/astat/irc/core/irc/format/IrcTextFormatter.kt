@@ -19,6 +19,7 @@ object IrcTextFormatter {
     private val FENCED_CODE_REGEX = Regex("```([a-zA-Z0-9_+-]*)\\n?([\\s\\S]*?)```")
     private val INLINE_CODE_REGEX = Regex("`([^`\\n]+)`")
     private val URL_REGEX = Regex("https?://[^\\s<>()\"']+")
+    private val CHANNEL_REGEX = Regex("(?<=^|[\\s(\\[{\"'<,])([#&][A-Za-z0-9_\\-+]{1,49})")
 
     private val TRUSTED_MEDIA_HOSTS = setOf(
         "i.imgur.com",
@@ -113,7 +114,7 @@ object IrcTextFormatter {
         var cursor = 0
         for (urlMatch in URL_REGEX.findAll(text)) {
             if (urlMatch.range.first > cursor) {
-                spans += parseMircRuns(text.substring(cursor, urlMatch.range.first))
+                parseChannelsAndMirc(text.substring(cursor, urlMatch.range.first), spans)
             }
             val cleanUrl = urlMatch.value.trimEnd('.', ',', ')', ']', ';')
             spans += FormattedSpan.Link(text = cleanUrl, url = cleanUrl)
@@ -122,6 +123,21 @@ object IrcTextFormatter {
             }
             val consumedLen = cleanUrl.length
             cursor = urlMatch.range.first + consumedLen
+        }
+        if (cursor < text.length) {
+            parseChannelsAndMirc(text.substring(cursor), spans)
+        }
+    }
+
+    private fun parseChannelsAndMirc(text: String, spans: MutableList<FormattedSpan>) {
+        var cursor = 0
+        for (chMatch in CHANNEL_REGEX.findAll(text)) {
+            if (chMatch.range.first > cursor) {
+                spans += parseMircRuns(text.substring(cursor, chMatch.range.first))
+            }
+            val channelToken = chMatch.groupValues[1]
+            spans += FormattedSpan.ChannelLink(text = channelToken, channelName = channelToken)
+            cursor = chMatch.range.last + 1
         }
         if (cursor < text.length) {
             spans += parseMircRuns(text.substring(cursor))

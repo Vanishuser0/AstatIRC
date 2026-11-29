@@ -1,6 +1,11 @@
 package app.astat.irc.core.data.repository
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import app.astat.irc.core.data.service.ChatNotificationHelper
 import app.astat.irc.core.data.service.IrcConnectionForegroundService
 import app.astat.irc.core.database.dao.AstatDao
 import app.astat.irc.core.database.entity.ChannelEntity
@@ -9,8 +14,11 @@ import app.astat.irc.core.database.entity.ReactionEntity
 import app.astat.irc.core.database.mapper.toEntity
 import app.astat.irc.core.database.mapper.toModel
 import app.astat.irc.core.database.prefs.PreferencesStorage
+import app.astat.irc.core.irc.command.ParsedSlashCommand
+import app.astat.irc.core.irc.command.SlashCommandParser
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.irc.sandbox.DemoSandboxIrcSession
+import app.astat.irc.core.irc.session.ClientCertificateProvider
 import app.astat.irc.core.irc.session.IrcEvent
 import app.astat.irc.core.irc.session.IrcSession
 import app.astat.irc.core.irc.session.TlsIrcSession
@@ -33,13 +41,16 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -47,6 +58,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,6 +69,8 @@ class AstatRepositoryImpl @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val dao: AstatDao,
     private val preferencesStorage: PreferencesStorage,
+    private val clientCertificateProvider: ClientCertificateProvider,
+    private val notificationHelper: ChatNotificationHelper,
 ) : AstatRepository {
 
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -63,16 +78,20 @@ class AstatRepositoryImpl @Inject constructor(
     private val serverOrderMutex = Mutex()
     private val channelMutex = Mutex()
     private var initialized = false
+    private var networkCallbackRegistered = false
 
     private val sessions = ConcurrentHashMap<String, IrcSession>()
     private val sessionJobs = ConcurrentHashMap<String, Job>()
+    private val whoisContextChannel = ConcurrentHashMap<String, String>()
 
     private val connectionStates = MutableStateFlow<Map<String, ConnectionState>>(emptyMap())
     private val serverLogsMap = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     private val membersMap = MutableStateFlow<Map<String, List<ChannelMember>>>(emptyMap())
     private val typingMap = MutableStateFlow<Map<String, List<TypingUser>>>(emptyMap())
     private val directoryMap = MutableStateFlow<Map<String, List<ChannelDirectoryEntry>>>(emptyMap())
+    private val messageLimitMap = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val activeChannelId = MutableStateFlow<String?>(null)
+    private val appInForeground = MutableStateFlow(true)
 
     init {
         repoScope.launch {
@@ -120,8 +139,55 @@ class AstatRepositoryImpl @Inject constructor(
                 preferencesStorage.update { it.copy(hasSeededDemoSandbox = true) }
             }
 
+            registerNetworkMonitor()
             val servers = dao.getServersOnce().map { it.toModel() }
             servers.forEach { connectServerInternal(it) }
+        }
+    }
+
+    override fun setAppForeground(inForeground: Boolean) {
+        appInForeground.value = inForeground
+        if (inForeground) {
+            activeChannelId.value?.let { active ->
+                repoScope.launch { markChannelRead(active) }
+            }
+        }
+    }
+
+    override fun setActiveChannel(channelId: String?) {
+        activeChannelId.value = channelId
+        if (channelId != null) {
+            notificationHelper.clearChannel(channelId)
+        }
+    }
+
+    private fun registerNetworkMonitor() {
+        if (networkCallbackRegistered) return
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        runCatching {
+            cm.registerNetworkCallback(
+                request,
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        repoScope.launch {
+                            val states = connectionStates.value
+                            val servers = dao.getServersOnce().map { it.toModel() }
+                            for (srv in servers) {
+                                val st = states[srv.id]
+                                if (!srv.isSandboxDemo &&
+                                    (st is ConnectionState.Reconnecting || st is ConnectionState.Error)
+                                ) {
+                                    connectServerInternal(srv)
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+            networkCallbackRegistered = true
         }
     }
 
@@ -150,17 +216,23 @@ class AstatRepositoryImpl @Inject constructor(
     override fun observeChannel(channelId: String): Flow<ChannelSummary?> =
         dao.observeChannel(channelId).map { it?.toModel() }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeMessages(channelId: String): Flow<ImmutableList<ChatMessage>> {
         val parts = splitChannelId(channelId) ?: return flowOf(persistentListOf())
         val (serverId, targetNorm) = parts
-        return combine(
-            dao.observeMessages(serverId, targetNorm),
-            dao.observeReactions(serverId, targetNorm),
-            dao.observeServers(),
-        ) { messages, reactions, servers ->
-            val myNick = servers.firstOrNull { it.id == serverId }?.nickname ?: "AstatUser"
-            BubbleGrouper.buildMessages(messages, reactions, myNick)
-        }
+        return messageLimitMap
+            .map { it[channelId] ?: 500 }
+            .distinctUntilChanged()
+            .flatMapLatest { limit ->
+                combine(
+                    dao.observeMessages(serverId, targetNorm, limit),
+                    dao.observeReactions(serverId, targetNorm),
+                    dao.observeServers(),
+                ) { messages, reactions, servers ->
+                    val myNick = servers.firstOrNull { it.id == serverId }?.nickname ?: "AstatUser"
+                    BubbleGrouper.buildMessages(messages, reactions, myNick)
+                }
+            }
     }
 
     override fun observeMentions(): Flow<ImmutableList<MentionItem>> =
@@ -283,7 +355,7 @@ class AstatRepositoryImpl @Inject constructor(
         ids.forEach { disconnectServer(it) }
     }
 
-    override suspend fun joinChannel(serverId: String, channelName: String) {
+    override suspend fun joinChannel(serverId: String, channelName: String, key: String?) {
         val normalized = ChannelSummary.normalizeChannelName(channelName)
         if (normalized.isEmpty()) return
         val server = dao.getServersOnce().firstOrNull { it.id == serverId }?.toModel() ?: return
@@ -311,20 +383,34 @@ class AstatRepositoryImpl @Inject constructor(
                 dao.updateChannelJoined(channelId, true)
             }
         }
-        sessions[serverId]?.joinChannel(normalized)
+        sessions[serverId]?.joinChannel(normalized, key)
+    }
+
+    override suspend fun partChannel(channelId: String, reason: String?) {
+        val channel = dao.getChannelOnce(channelId) ?: return
+        if (channel.type == ChannelType.CHANNEL.name) {
+            sessions[channel.serverId]?.partChannel(channel.target, reason)
+        }
+        dao.updateChannelJoined(channelId, false)
+        dao.clearChannelUnread(channelId)
+        notificationHelper.clearChannel(channelId)
+        if (activeChannelId.value == channelId) {
+            activeChannelId.value = null
+        }
     }
 
     override suspend fun openDirectMessage(serverId: String, targetNick: String): String {
-        val channelId = ChannelSummary.channelId(serverId, targetNick)
+        val cleanNick = targetNick.trim()
+        val channelId = ChannelSummary.channelId(serverId, cleanNick)
         val server = dao.getServersOnce().firstOrNull { it.id == serverId }?.toModel()
-        if (dao.getChannelOnce(channelId) == null) {
-            dao.upsertChannel(
+        channelMutex.withLock {
+            val insertedId = dao.insertChannelIgnore(
                 ChannelEntity(
                     id = channelId,
                     serverId = serverId,
                     serverName = server?.name ?: serverId,
-                    target = targetNick,
-                    targetNormalized = targetNick.lowercase(),
+                    target = cleanNick,
+                    targetNormalized = cleanNick.lowercase(),
                     type = ChannelType.DIRECT_MESSAGE.name,
                     topic = "",
                     lastMessagePreview = "",
@@ -336,6 +422,9 @@ class AstatRepositoryImpl @Inject constructor(
                     isJoined = true,
                 ),
             )
+            if (insertedId == -1L) {
+                dao.updateChannelJoined(channelId, true)
+            }
         }
         return channelId
     }
@@ -343,15 +432,180 @@ class AstatRepositoryImpl @Inject constructor(
     override suspend fun markChannelRead(channelId: String) {
         activeChannelId.value = channelId
         dao.clearChannelUnread(channelId)
+        notificationHelper.clearChannel(channelId)
+        val channel = dao.getChannelOnce(channelId) ?: return
+        val tsMs = channel.lastTimestampEpochMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+        sessions[channel.serverId]?.markRead(channel.target, Instant.ofEpochMilli(tsMs).toString())
     }
 
-    override suspend fun sendMessage(channelId: String, text: String, replyToMessage: ChatMessage?) {
+    override suspend fun markAllRead() {
+        dao.clearAllUnread()
+        notificationHelper.clearAll()
+    }
+
+    override suspend fun clearChannelMessages(channelId: String) {
+        val parts = splitChannelId(channelId) ?: return
+        val (serverId, targetNorm) = parts
+        dao.deleteReactionsForChannel(serverId, targetNorm)
+        dao.deleteMessagesForChannel(serverId, targetNorm)
+        dao.clearChannelUnread(channelId)
+        notificationHelper.clearChannel(channelId)
+    }
+
+    override suspend fun loadOlderMessages(channelId: String) {
+        messageLimitMap.update { current ->
+            val currentLimit = current[channelId] ?: 500
+            current + (channelId to (currentLimit + 200).coerceAtMost(5_000))
+        }
         val channel = dao.getChannelOnce(channelId) ?: return
-        val session = sessions[channel.serverId] ?: return
-        session.sendMessage(
-            target = channel.target,
-            text = text,
-            replyToMsgId = replyToMessage?.msgId,
+        val oldestMs = dao.getOldestMessageTimestamp(channel.serverId, channel.targetNormalized) ?: return
+        val iso = Instant.ofEpochMilli(oldestMs).toString()
+        sessions[channel.serverId]?.requestChatHistoryBefore(channel.target, iso, limit = 60)
+    }
+
+    override suspend fun searchMessages(channelId: String, query: String): ImmutableList<ChatMessage> {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isEmpty()) return persistentListOf()
+        val parts = splitChannelId(channelId) ?: return persistentListOf()
+        val (serverId, targetNorm) = parts
+        val entities = dao.searchMessagesInChannel(serverId, targetNorm, cleanQuery)
+        val myNick = dao.getServersOnce().firstOrNull { it.id == serverId }?.nickname ?: "AstatUser"
+        return BubbleGrouper.buildMessages(entities, emptyList(), myNick)
+    }
+
+    override suspend fun sendMessage(
+        channelId: String,
+        text: String,
+        replyToMessage: ChatMessage?,
+    ): SendActionResult {
+        val channel = dao.getChannelOnce(channelId) ?: return SendActionResult.Sent
+        val server = dao.getServersOnce().firstOrNull { it.id == channel.serverId }?.toModel()
+            ?: return SendActionResult.Sent
+        val session = sessions[channel.serverId]
+
+        when (val parsed = SlashCommandParser.parse(text)) {
+            is ParsedSlashCommand.SendPlainMessage -> {
+                if (parsed.text.isEmpty()) return SendActionResult.Sent
+                if (session == null) {
+                    emitLocalSystemNotice(server, channel.target, "Server is currently disconnected.")
+                } else {
+                    session.sendMessage(
+                        target = channel.target,
+                        text = parsed.text,
+                        replyToMsgId = replyToMessage?.msgId,
+                    )
+                }
+            }
+            is ParsedSlashCommand.SendAction -> {
+                if (session == null) {
+                    emitLocalSystemNotice(server, channel.target, "Server is currently disconnected.")
+                } else {
+                    session.sendAction(channel.target, parsed.text)
+                }
+            }
+            is ParsedSlashCommand.JoinChannel -> {
+                joinChannel(channel.serverId, parsed.channel, parsed.key)
+                return SendActionResult.NavigateToChannel(ChannelSummary.channelId(channel.serverId, parsed.channel))
+            }
+            is ParsedSlashCommand.PartCurrentChannel -> {
+                val targetChannelId = if (!parsed.channelOverride.isNullOrBlank()) {
+                    ChannelSummary.channelId(channel.serverId, parsed.channelOverride!!)
+                } else {
+                    channelId
+                }
+                partChannel(targetChannelId, parsed.reason)
+                if (targetChannelId == channelId) {
+                    return SendActionResult.NavigateBack
+                }
+            }
+            is ParsedSlashCommand.ChangeNick -> {
+                session?.changeNick(parsed.newNick)
+            }
+            is ParsedSlashCommand.WhoisUser -> {
+                whoisContextChannel[channel.serverId] = channelId
+                session?.requestWhois(parsed.nick)
+            }
+            is ParsedSlashCommand.ChannelTopic -> {
+                if (parsed.topic == null) {
+                    session?.setTopic(channel.target, null)
+                } else {
+                    session?.setTopic(channel.target, parsed.topic)
+                }
+            }
+            is ParsedSlashCommand.KickUser -> {
+                session?.kickUser(channel.target, parsed.nick, parsed.reason)
+            }
+            is ParsedSlashCommand.SendPrivateMessage -> {
+                val destId = if (parsed.target.startsWith("#") || parsed.target.startsWith("&")) {
+                    joinChannel(channel.serverId, parsed.target)
+                    ChannelSummary.channelId(channel.serverId, parsed.target)
+                } else {
+                    openDirectMessage(channel.serverId, parsed.target)
+                }
+                session?.sendMessage(parsed.target, parsed.text, replyToMsgId = null)
+                return SendActionResult.NavigateToChannel(destId)
+            }
+            is ParsedSlashCommand.SendNotice -> {
+                session?.sendNotice(parsed.target, parsed.text)
+            }
+            is ParsedSlashCommand.SetAway -> {
+                session?.setAway(parsed.reason)
+                val statusMsg = if (parsed.reason.isNullOrBlank()) {
+                    "Marked as back (away status cleared)."
+                } else {
+                    "Marked as away: ${parsed.reason}"
+                }
+                emitLocalSystemNotice(server, channel.target, statusMsg)
+            }
+            ParsedSlashCommand.ClearCurrentChannel -> {
+                clearChannelMessages(channelId)
+            }
+            is ParsedSlashCommand.SendRaw -> {
+                session?.sendRawLine(parsed.line)
+            }
+            is ParsedSlashCommand.UnknownOrUsageError -> {
+                emitLocalSystemNotice(server, channel.target, parsed.message)
+            }
+        }
+        return SendActionResult.Sent
+    }
+
+    override suspend fun setTopic(channelId: String, topic: String) {
+        val channel = dao.getChannelOnce(channelId) ?: return
+        sessions[channel.serverId]?.setTopic(channel.target, topic)
+    }
+
+    override suspend fun requestWhois(serverId: String, nick: String, sourceChannelId: String?) {
+        if (!sourceChannelId.isNullOrBlank()) {
+            whoisContextChannel[serverId] = sourceChannelId
+        }
+        sessions[serverId]?.requestWhois(nick)
+    }
+
+    private suspend fun emitLocalSystemNotice(server: IrcServerConfig, target: String, text: String) {
+        val msgId = "local-sys-${UUID.randomUUID()}"
+        val parsed = IrcTextFormatter.format(text)
+        persistMessages(
+            server = server,
+            target = target,
+            messages = listOf(
+                ChatMessage(
+                    id = "${server.id}::$msgId",
+                    serverId = server.id,
+                    target = target,
+                    msgId = msgId,
+                    senderNick = "*",
+                    senderColorSeed = IrcTextFormatter.nickColorSeed("*"),
+                    timestampEpochMs = System.currentTimeMillis(),
+                    rawContent = text,
+                    formattedSpans = parsed.spans,
+                    mediaAttachments = parsed.mediaAttachments,
+                    kind = MessageKind.SYSTEM,
+                    isMine = false,
+                    isMention = false,
+                ),
+            ),
+            isHistoryBatch = false,
         )
     }
 
@@ -392,7 +646,7 @@ class AstatRepositoryImpl @Inject constructor(
         val session: IrcSession = if (config.isSandboxDemo) {
             DemoSandboxIrcSession(config, repoScope)
         } else {
-            TlsIrcSession(config, repoScope)
+            TlsIrcSession(config, repoScope, clientCertificateProvider)
         }
         sessions[config.id] = session
 
@@ -420,6 +674,14 @@ class AstatRepositoryImpl @Inject constructor(
             is IrcEvent.SelfJoinedChannel -> {
                 val channel = ensureChannelExists(server, event.target)
                 dao.updateChannelJoined(channel.id, true)
+            }
+            is IrcEvent.SelfPartedChannel -> {
+                val channelId = ChannelSummary.channelId(event.serverId, event.target)
+                dao.updateChannelJoined(channelId, false)
+                notificationHelper.clearChannel(channelId)
+            }
+            is IrcEvent.SelfNickChanged -> {
+                dao.updateServerNickname(event.serverId, event.newNick)
             }
             is IrcEvent.MessageReceived -> {
                 persistMessages(server, event.message.target, listOf(event.message), isHistoryBatch = false)
@@ -510,6 +772,51 @@ class AstatRepositoryImpl @Inject constructor(
                     }
                 }
             }
+            is IrcEvent.MemberAwayChanged -> {
+                val prefix = "${event.serverId}::"
+                membersMap.update { current ->
+                    current.mapValues { (channelId, list) ->
+                        if (!channelId.startsWith(prefix)) {
+                            list
+                        } else {
+                            list.map { m ->
+                                if (m.nick.equals(event.nick, ignoreCase = true)) {
+                                    m.copy(isAway = event.isAway)
+                                } else {
+                                    m
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            is IrcEvent.MemberAccountChanged -> {
+                val prefix = "${event.serverId}::"
+                membersMap.update { current ->
+                    current.mapValues { (channelId, list) ->
+                        if (!channelId.startsWith(prefix)) {
+                            list
+                        } else {
+                            list.map { m ->
+                                if (m.nick.equals(event.nick, ignoreCase = true)) {
+                                    m.copy(accountName = event.accountName)
+                                } else {
+                                    m
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            is IrcEvent.WhoisResultReceived -> {
+                val targetChannelId = whoisContextChannel.remove(event.serverId)
+                    ?: activeChannelId.value?.takeIf { it.startsWith("${event.serverId}::") }
+                val target = targetChannelId?.let { splitChannelId(it)?.second }
+                    ?.let { norm -> dao.getChannelOnce(targetChannelId)?.target ?: norm }
+                if (!target.isNullOrBlank()) {
+                    emitLocalSystemNotice(server, target, "WHOIS ${event.summary}")
+                }
+            }
             is IrcEvent.TypingChanged -> {
                 val channelId = ChannelSummary.channelId(event.serverId, event.target)
                 val now = System.currentTimeMillis()
@@ -575,7 +882,7 @@ class AstatRepositoryImpl @Inject constructor(
         if (newlyInserted.isEmpty()) return
 
         val latest = newlyInserted.maxByOrNull { it.timestampEpochMs } ?: return
-        val isCurrentlyViewing = activeChannelId.value == channelId
+        val isCurrentlyViewing = appInForeground.value && activeChannelId.value == channelId
         val unreadDelta = if (isCurrentlyViewing) {
             0
         } else if (isHistoryBatch) {
@@ -590,15 +897,35 @@ class AstatRepositoryImpl @Inject constructor(
         val shouldUpdatePreview = latest.timestampEpochMs >= existingChannel.lastTimestampEpochMs ||
             existingChannel.lastMessagePreview.isBlank()
 
-        dao.upsertChannel(
-            existingChannel.copy(
-                lastMessagePreview = if (shouldUpdatePreview) latestExcerpt else existingChannel.lastMessagePreview,
-                lastSenderNick = if (shouldUpdatePreview) latest.senderNick else existingChannel.lastSenderNick,
-                lastTimestampEpochMs = maxOf(existingChannel.lastTimestampEpochMs, latest.timestampEpochMs),
-                unreadCount = existingChannel.unreadCount + unreadDelta,
-                mentionCount = existingChannel.mentionCount + mentionDelta,
-            ),
+        val updatedChannel = existingChannel.copy(
+            lastMessagePreview = if (shouldUpdatePreview) latestExcerpt else existingChannel.lastMessagePreview,
+            lastSenderNick = if (shouldUpdatePreview) latest.senderNick else existingChannel.lastSenderNick,
+            lastTimestampEpochMs = maxOf(existingChannel.lastTimestampEpochMs, latest.timestampEpochMs),
+            unreadCount = existingChannel.unreadCount + unreadDelta,
+            mentionCount = existingChannel.mentionCount + mentionDelta,
+            isJoined = existingChannel.isJoined || !isHistoryBatch,
         )
+        dao.upsertChannel(updatedChannel)
+
+        if (!isCurrentlyViewing && !isHistoryBatch) {
+            val isDirectMessage = updatedChannel.type == ChannelType.DIRECT_MESSAGE.name
+            val alerts = newlyInserted.filter { msg ->
+                !msg.isMine &&
+                    msg.kind != MessageKind.SYSTEM &&
+                    (isDirectMessage || msg.isMention)
+            }
+            if (alerts.isNotEmpty()) {
+                val myNick = sessions[server.id]?.config?.nickname ?: server.nickname
+                notificationHelper.notifyMessages(
+                    channelId = channelId,
+                    conversationTitle = updatedChannel.target,
+                    serverName = server.name,
+                    myNickname = myNick,
+                    isDirectMessage = isDirectMessage,
+                    newMessages = alerts,
+                )
+            }
+        }
     }
 
     private suspend fun ensureChannelExists(server: IrcServerConfig, target: String): ChannelEntity {

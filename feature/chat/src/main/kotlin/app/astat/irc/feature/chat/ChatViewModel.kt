@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.astat.irc.core.data.repository.AstatRepository
+import app.astat.irc.core.data.repository.SendActionResult
 import app.astat.irc.core.model.AppPreferences
 import app.astat.irc.core.model.ChannelMember
 import app.astat.irc.core.model.ChannelSummary
@@ -13,10 +14,14 @@ import app.astat.irc.core.model.TypingUser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -43,12 +48,24 @@ class ChatViewModel @Inject constructor(
 
     private val replyingTo = MutableStateFlow<ChatMessage?>(null)
     private val unlockedMediaUrls = MutableStateFlow<Set<String>>(emptySet())
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    private val _searchResults = MutableStateFlow<ImmutableList<ChatMessage>>(persistentListOf())
+    val searchResults: StateFlow<ImmutableList<ChatMessage>> = _searchResults.asStateFlow()
+
+    private val _navigationActions = Channel<SendActionResult>(Channel.BUFFERED)
+    val navigationActions: Flow<SendActionResult> = _navigationActions.receiveAsFlow()
 
     init {
         viewModelScope.launch {
             repository.ensureInitialized()
             repository.markChannelRead(channelId)
         }
+    }
+
+    override fun onCleared() {
+        repository.setActiveChannel(null)
+        super.onCleared()
     }
 
     val uiState: StateFlow<ChatUiState> = combine(
@@ -101,10 +118,54 @@ class ChatViewModel @Inject constructor(
         val replyTarget = replyingTo.value
         replyingTo.value = null
         viewModelScope.launch {
-            repository.sendMessage(channelId, trimmed, replyTarget)
+            val result = repository.sendMessage(channelId, trimmed, replyTarget)
             repository.notifyTyping(channelId, active = false)
+            if (result != SendActionResult.Sent) {
+                _navigationActions.send(result)
+            }
         }
     }
+
+    fun loadOlderMessages() {
+        viewModelScope.launch {
+            repository.loadOlderMessages(channelId)
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+        viewModelScope.launch {
+            _searchResults.value = repository.searchMessages(channelId, query)
+        }
+    }
+
+    fun setTopic(topic: String) {
+        viewModelScope.launch {
+            repository.setTopic(channelId, topic)
+        }
+    }
+
+    fun leaveOrCloseChannel(reason: String? = null) {
+        viewModelScope.launch {
+            repository.partChannel(channelId, reason)
+            _navigationActions.send(SendActionResult.NavigateBack)
+        }
+    }
+
+    fun joinAndOpenChannel(channelName: String) {
+        val serverId = uiState.value.channel?.serverId ?: return
+        val normalized = ChannelSummary.normalizeChannelName(channelName)
+        if (normalized.isEmpty()) return
+        viewModelScope.launch {
+            repository.joinChannel(serverId, normalized)
+            _navigationActions.send(
+                SendActionResult.NavigateToChannel(ChannelSummary.channelId(serverId, normalized)),
+            )
+        }
+    }
+
+    fun observeServerLogs(serverId: String): Flow<ImmutableList<String>> =
+        repository.observeServerLogs(serverId)
 
     fun setReplyTarget(message: ChatMessage?) {
         replyingTo.value = message
