@@ -74,6 +74,13 @@ class SettingsViewModel @Inject constructor(
         update { it.copy(reduceMotionOverride = enabled) }
     }
 
+    fun setDefaultNickname(nick: String) {
+        val clean = nick.trim().replace(" ", "")
+        if (clean.isNotBlank()) {
+            update { it.copy(defaultNickname = clean) }
+        }
+    }
+
     fun saveAndConnectServer(config: IrcServerConfig) {
         viewModelScope.launch { repository.addAndConnectServer(config) }
     }

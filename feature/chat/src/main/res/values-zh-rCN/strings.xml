@@ -40,4 +40,9 @@
     <string name="chat_server_logs_empty">暂无服务器控制台日志。</string>
     <string name="chat_leave_channel">离开频道</string>
     <string name="chat_close_dm">关闭私聊</string>
+    <string name="chat_date_today">今天</string>
+    <string name="chat_date_yesterday">昨天</string>
+    <string name="chat_commands_shortcut">快捷斜杠命令</string>
+    <string name="chat_topic_label">频道主题</string>
+    <string name="chat_members_summary">%1$s · %2$d 位成员</string>
 </resources>

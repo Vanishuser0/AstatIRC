@@ -41,8 +41,8 @@ android {
         applicationId = "app.astat.irc"
         minSdk = 28
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.0-alpha05"
+        versionCode = 6
+        versionName = "1.0.0-alpha06"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

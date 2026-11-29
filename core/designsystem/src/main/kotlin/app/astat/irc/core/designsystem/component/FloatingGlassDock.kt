@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,8 +40,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import dev.chrisbanes.haze.HazeState
@@ -65,15 +68,15 @@ fun FloatingGlassDock(
 
     GlassSurface(
         modifier = modifier
-            .height(64.dp),
+            .height(58.dp),
         hazeState = hazeState,
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(29.dp),
         elevation = 14.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(6.dp),
+                .padding(5.dp),
         ) {
             val count = destinations.size.coerceAtLeast(1)
             val tabWidth = maxWidth / count
@@ -89,8 +92,8 @@ fun FloatingGlassDock(
                     .offset(x = indicatorOffset)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
             )
 
             Row(
@@ -105,7 +108,7 @@ fun FloatingGlassDock(
                     val scale by animateFloatAsState(
                         targetValue = when {
                             pressed -> 0.92f
-                            selected -> 1.03f
+                            selected -> 1.02f
                             else -> 1f
                         },
                         animationSpec = AstatMotion.snappySpring(reduceMotion),
@@ -114,7 +117,7 @@ fun FloatingGlassDock(
 
                     val contentColor by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -155,14 +158,28 @@ fun FloatingGlassDock(
                                 visible = item.badgeCount > 0,
                                 enter = scaleIn(AstatMotion.bouncySpring(reduceMotion)) + fadeIn(),
                                 exit = scaleOut() + fadeOut(),
-                                modifier = Modifier.offset(x = 6.dp, y = (-4).dp),
+                                modifier = Modifier.offset(x = 12.dp, y = (-8).dp),
                             ) {
+                                val badgeText = if (item.badgeCount > 99) "99+" else item.badgeCount.toString()
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.error),
-                                )
+                                        .background(MaterialTheme.colorScheme.error)
+                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = badgeText,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            lineHeight = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onError,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                         if (selected) {

@@ -40,4 +40,9 @@
     <string name="chat_server_logs_empty">No server console logs yet.</string>
     <string name="chat_leave_channel">Leave channel</string>
     <string name="chat_close_dm">Close direct message</string>
+    <string name="chat_date_today">Today</string>
+    <string name="chat_date_yesterday">Yesterday</string>
+    <string name="chat_commands_shortcut">Slash commands</string>
+    <string name="chat_topic_label">Topic</string>
+    <string name="chat_members_summary">%1$s · %2$d members</string>
 </resources>

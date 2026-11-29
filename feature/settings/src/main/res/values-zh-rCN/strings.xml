@@ -51,4 +51,8 @@
     <string name="settings_status_reconnecting">重连中（#%1$d）：%2$s</string>
     <string name="settings_status_disconnected">已断开</string>
     <string name="settings_status_error">错误：%1$s</string>
+    <string name="settings_profile_subtitle">已配置 %1$d 个网络 · 默认 IRC 昵称</string>
+    <string name="settings_profile_edit_title">默认 IRC 昵称</string>
+    <string name="settings_profile_nick_label">默认昵称</string>
+    <string name="settings_profile_save">保存</string>
 </resources>

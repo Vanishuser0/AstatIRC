@@ -51,4 +51,8 @@
     <string name="settings_status_reconnecting">Reconnecting (#%1$d): %2$s</string>
     <string name="settings_status_disconnected">Disconnected</string>
     <string name="settings_status_error">Error: %1$s</string>
+    <string name="settings_profile_subtitle">%1$d configured networks · Default IRC nick</string>
+    <string name="settings_profile_edit_title">Default IRC Nickname</string>
+    <string name="settings_profile_nick_label">Nickname</string>
+    <string name="settings_profile_save">Save</string>
 </resources>

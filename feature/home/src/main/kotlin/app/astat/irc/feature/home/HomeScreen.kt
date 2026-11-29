@@ -3,7 +3,6 @@ package app.astat.irc.feature.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,8 +13,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +56,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,15 +75,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -628,32 +630,32 @@ private fun ServerPill(
     val haptics = LocalHapticFeedback.current
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
         },
         animationSpec = AstatMotion.effectsSpring(reduceMotion),
         label = "server_pill_bg",
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
         } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            Color.Transparent
         },
         animationSpec = AstatMotion.effectsSpring(reduceMotion),
         label = "server_pill_border",
     )
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = CircleShape,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
-        tonalElevation = if (selected) 3.dp else 1.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 34.dp)
             .widthIn(max = 200.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(CircleShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = if (onLongClick != null) {
@@ -671,25 +673,27 @@ private fun ServerPill(
             ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (statusDotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(statusDotColor),
                 )
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                ),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurface
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 maxLines = 1,
                 softWrap = false,
@@ -718,11 +722,13 @@ private fun ChatsTabList(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        items(channels, key = { it.id }) { channel ->
+        itemsIndexed(channels, key = { _, ch -> ch.id }) { index, channel ->
             ChannelSummaryRow(
                 channel = channel,
+                isFirst = index == 0,
+                isLast = index == channels.lastIndex,
                 onClick = { onOpenChannel(channel.id) },
                 onLongClick = { onLongClickChannel(channel) },
             )
@@ -734,130 +740,172 @@ private fun ChatsTabList(
 @Composable
 private fun ChannelSummaryRow(
     channel: ChannelSummary,
+    isFirst: Boolean,
+    isLast: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
 ) {
-    val reduceMotion = LocalReduceMotion.current
     val haptics = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = AstatMotion.snappySpring(reduceMotion),
-        label = "row_scale",
-    )
-
     val seed = remember(channel.id) { IrcTextFormatter.nickColorSeed(channel.target) }
     val astatColors = LocalAstatColors.current
+
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 22.dp else 0.dp,
+        topEnd = if (isFirst) 22.dp else 0.dp,
+        bottomStart = if (isLast) 22.dp else 0.dp,
+        bottomEnd = if (isLast) 22.dp else 0.dp,
+    )
+    val hasAlert = channel.mentionCount > 0 || channel.unreadCount > 0
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .combinedClickable(
-                interactionSource = interaction,
-                indication = null,
                 onClick = onClick,
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onLongClick()
                 },
             ),
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AstatAvatarBadge(
-                label = channel.target,
-                colorSeed = seed,
-                isChannel = channel.type == ChannelType.CHANNEL,
-                showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
-                size = 48.dp,
-            )
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AstatAvatarBadge(
+                    label = channel.target,
+                    colorSeed = seed,
+                    isChannel = channel.type == ChannelType.CHANNEL,
+                    showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
+                    size = 50.dp,
+                )
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = channel.target,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (channel.lastTimestampEpochMs > 0L) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = formatClockTime(channel.lastTimestampEpochMs),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = channel.target,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = if (hasAlert) FontWeight.Bold else FontWeight.SemiBold,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(3.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val previewText = when {
-                        channel.lastMessagePreview.isBlank() -> channel.serverName
-                        channel.lastSenderNick.isNotBlank() -> "${channel.lastSenderNick}: ${channel.lastMessagePreview}"
-                        else -> channel.lastMessagePreview
-                    }
-                    Text(
-                        text = previewText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    if (channel.mentionCount > 0) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(astatColors.mentionAccent)
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) {
+                        if (channel.lastTimestampEpochMs > 0L) {
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "@${channel.mentionCount}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
-                    } else if (channel.unreadCount > 0) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary)
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = channel.unreadCount.toString(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                text = formatClockTime(channel.lastTimestampEpochMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when {
+                                    channel.mentionCount > 0 -> astatColors.mentionAccent
+                                    channel.unreadCount > 0 -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(3.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val onSurface = MaterialTheme.colorScheme.onSurface
+                        val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+                        val previewAnnotated = remember(
+                            channel.lastMessagePreview,
+                            channel.lastSenderNick,
+                            channel.serverName,
+                            onSurface,
+                            onSurfaceVariant,
+                        ) {
+                            val cleanPreview = IrcTextFormatter.plainPreview(channel.lastMessagePreview)
+                            buildAnnotatedString {
+                                when {
+                                    cleanPreview.isBlank() -> withStyle(SpanStyle(color = onSurfaceVariant)) {
+                                        append(channel.serverName)
+                                    }
+                                    channel.lastSenderNick.isNotBlank() -> {
+                                        withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) {
+                                            append(channel.lastSenderNick)
+                                            append(": ")
+                                        }
+                                        withStyle(SpanStyle(color = onSurfaceVariant)) {
+                                            append(cleanPreview)
+                                        }
+                                    }
+                                    else -> withStyle(SpanStyle(color = onSurfaceVariant)) {
+                                        append(cleanPreview)
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = previewAnnotated,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        if (channel.mentionCount > 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                                    .clip(CircleShape)
+                                    .background(astatColors.mentionAccent)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "@${channel.mentionCount}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF1A1100),
+                                    maxLines = 1,
+                                )
+                            }
+                        } else if (channel.unreadCount > 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = channel.unreadCount.toString(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
+            }
+
+            if (!isLast) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = astatColors.subtleDivider,
+                    modifier = Modifier.padding(start = 76.dp, end = 14.dp),
+                )
             }
         }
     }
@@ -882,68 +930,84 @@ private fun MentionsTabList(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(mentions, key = { it.messageId }) { item ->
+            val senderSeed = remember(item.senderNick) { IrcTextFormatter.nickColorSeed(item.senderNick) }
             Surface(
                 onClick = { onOpenMention(item) },
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusAuroraBackground(
-                        enabled = true,
-                        cornerRadius = 20.dp,
-                        primaryColor = astatColors.mentionAccent.copy(alpha = 0.14f),
-                        secondaryColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    ),
+                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AstatAvatarBadge(
+                        label = item.senderNick,
+                        colorSeed = senderSeed,
+                        isChannel = false,
+                        size = 42.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = item.senderNick,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "· ${item.target}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (item.isDirectMessage) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.mentions_dm_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = formatClockTime(item.timestampEpochMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${item.senderNick} · ${item.target}",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
+                            text = IrcTextFormatter.plainPreview(item.excerpt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (item.isDirectMessage) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.mentions_dm_badge),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = formatClockTime(item.timestampEpochMs),
+                            text = item.serverName,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = IrcTextFormatter.plainPreview(item.excerpt),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = item.serverName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }

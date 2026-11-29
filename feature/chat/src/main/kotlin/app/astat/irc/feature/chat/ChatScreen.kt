@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +66,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
@@ -92,6 +94,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,10 +109,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -144,8 +150,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -219,6 +227,16 @@ fun ChatRoute(
     val avatarSeed = remember(uiState.channelId) { IrcTextFormatter.nickColorSeed(channelTarget) }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val density = LocalDensity.current
+    val hasTopicStrip = isChannel && !channel?.topic.isNullOrBlank()
+    var topChromeHeightPx by remember { mutableIntStateOf(0) }
+    val fallbackChromeHeight = if (hasTopicStrip) 114.dp else 72.dp
+    val measuredChromeHeight = if (topChromeHeightPx > 0) {
+        with(density) { topChromeHeightPx.toDp() }
+    } else {
+        fallbackChromeHeight
+    }
+    val topMessagePadding = statusBarTop + 8.dp + measuredChromeHeight + 8.dp
 
     // Scroll to latest message when new message arrives if near bottom
     val reversedMessages = remember(uiState.messages) { uiState.messages.asReversed() }
@@ -301,7 +319,7 @@ fun ChatRoute(
                             .fillMaxSize()
                             .hazeSource(state = hazeState),
                         contentPadding = PaddingValues(
-                            top = statusBarTop + 86.dp,
+                            top = topMessagePadding,
                             bottom = 14.dp,
                             start = 12.dp,
                             end = 12.dp,
@@ -314,13 +332,22 @@ fun ChatRoute(
                             }
                         }
 
-                        items(
+                        itemsIndexed(
                             items = reversedMessages,
-                            key = { it.id },
-                            contentType = { "${uiState.preferences.messageLayoutMode}_${it.kind}" },
-                        ) { message ->
-                            SwipeToReplyWrapper(
-                                onTriggerReply = { viewModel.setReplyTarget(message) },
+                            key = { _, msg -> msg.id },
+                            contentType = { _, msg -> "${uiState.preferences.messageLayoutMode}_${msg.kind}" },
+                        ) { index, message ->
+                            val msgDate = remember(message.timestampEpochMs) {
+                                Instant.ofEpochMilli(message.timestampEpochMs)
+                                    .atZone(ZoneId.systemDefault())
+                                    .toLocalDate()
+                            }
+                            val olderMsgDate = reversedMessages.getOrNull(index + 1)?.let { older ->
+                                Instant.ofEpochMilli(older.timestampEpochMs)
+                                    .atZone(ZoneId.systemDefault())
+                                    .toLocalDate()
+                            }
+                            Column(
                                 modifier = if (hasSettledInitialList) {
                                     Modifier.animateItem(
                                         fadeInSpec = AstatMotion.effectsSpring(reduceMotion),
@@ -330,40 +357,47 @@ fun ChatRoute(
                                     Modifier
                                 },
                             ) {
-                                if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
-                                    ModernBubbleRow(
-                                        message = message,
-                                        privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
-                                        unlockedUrls = uiState.unlockedMediaUrls,
-                                        onUnlockMedia = viewModel::unlockMediaUrl,
-                                        onOpenImage = { fullScreenImageUrl = it },
-                                        onChannelClick = viewModel::joinAndOpenChannel,
-                                        onNickClick = insertNickMention,
-                                        onToggleReaction = { emoji ->
-                                            viewModel.toggleReaction(message.msgId, emoji)
-                                        },
-                                        onLongPress = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuMessage = message
-                                        },
-                                    )
-                                } else {
-                                    CommunityStreamRow(
-                                        message = message,
-                                        privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
-                                        unlockedUrls = uiState.unlockedMediaUrls,
-                                        onUnlockMedia = viewModel::unlockMediaUrl,
-                                        onOpenImage = { fullScreenImageUrl = it },
-                                        onChannelClick = viewModel::joinAndOpenChannel,
-                                        onNickClick = insertNickMention,
-                                        onToggleReaction = { emoji ->
-                                            viewModel.toggleReaction(message.msgId, emoji)
-                                        },
-                                        onLongPress = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuMessage = message
-                                        },
-                                    )
+                                if (msgDate != olderMsgDate) {
+                                    DateSeparatorPill(date = msgDate)
+                                }
+                                SwipeToReplyWrapper(
+                                    onTriggerReply = { viewModel.setReplyTarget(message) },
+                                ) {
+                                    if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
+                                        ModernBubbleRow(
+                                            message = message,
+                                            privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
+                                            unlockedUrls = uiState.unlockedMediaUrls,
+                                            onUnlockMedia = viewModel::unlockMediaUrl,
+                                            onOpenImage = { fullScreenImageUrl = it },
+                                            onChannelClick = viewModel::joinAndOpenChannel,
+                                            onNickClick = insertNickMention,
+                                            onToggleReaction = { emoji ->
+                                                viewModel.toggleReaction(message.msgId, emoji)
+                                            },
+                                            onLongPress = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuMessage = message
+                                            },
+                                        )
+                                    } else {
+                                        CommunityStreamRow(
+                                            message = message,
+                                            privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
+                                            unlockedUrls = uiState.unlockedMediaUrls,
+                                            onUnlockMedia = viewModel::unlockMediaUrl,
+                                            onOpenImage = { fullScreenImageUrl = it },
+                                            onChannelClick = viewModel::joinAndOpenChannel,
+                                            onNickClick = insertNickMention,
+                                            onToggleReaction = { emoji ->
+                                                viewModel.toggleReaction(message.msgId, emoji)
+                                            },
+                                            onLongPress = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuMessage = message
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -433,64 +467,72 @@ fun ChatRoute(
                         }
                     }
 
-                    // Floating Glass Top Bar with Shared Element Targets
-                    GlassSurface(
-                        hazeState = hazeState,
-                        shape = RoundedCornerShape(24.dp),
-                        elevation = 8.dp,
+                    // Floating Glass Top Bar + Telegram Pinned Topic Strip
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .padding(top = statusBarTop + 8.dp, start = 12.dp, end = 12.dp),
+                            .padding(top = statusBarTop + 8.dp, start = 12.dp, end = 12.dp)
+                            .onSizeChanged { topChromeHeightPx = it.height },
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        GlassSurface(
+                            hazeState = hazeState,
+                            shape = RoundedCornerShape(24.dp),
+                            elevation = 8.dp,
                         ) {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(R.string.chat_back),
-                                )
-                            }
-
-                            AstatAvatarBadge(
-                                label = channelTarget,
-                                colorSeed = avatarSeed,
-                                isChannel = isChannel,
-                                showOnlineDot = !isChannel,
-                                size = 38.dp,
-                            )
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            Column(
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable(enabled = isChannel) { showTopicDialog = true }
-                                    .padding(vertical = 2.dp),
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = channelTarget,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                IconButton(onClick = onBack) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = stringResource(R.string.chat_back),
+                                    )
+                                }
+
+                                AstatAvatarBadge(
+                                    label = channelTarget,
+                                    colorSeed = avatarSeed,
+                                    isChannel = isChannel,
+                                    showOnlineDot = !isChannel,
+                                    size = 38.dp,
                                 )
-                                val subtitle = channel?.topic?.takeIf { it.isNotBlank() }
-                                    ?: channel?.serverName.orEmpty()
-                                if (subtitle.isNotBlank()) {
+
+                                Spacer(modifier = Modifier.width(10.dp))
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(enabled = isChannel) { showTopicDialog = true }
+                                        .padding(vertical = 2.dp),
+                                ) {
                                     Text(
-                                        text = subtitle,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = channelTarget,
+                                        style = MaterialTheme.typography.titleMedium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    val memberCount = uiState.members.size.coerceAtLeast(channel?.memberCount ?: 0)
+                                    val subtitle = when {
+                                        isChannel && channel?.serverName?.isNotBlank() == true && memberCount > 0 ->
+                                            stringResource(R.string.chat_members_summary, channel.serverName, memberCount)
+                                        else -> channel?.serverName.orEmpty()
+                                    }
+                                    if (subtitle.isNotBlank()) {
+                                        Text(
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
-                            }
 
                             IconButton(onClick = viewModel::toggleLayoutMode) {
                                 Icon(
@@ -599,6 +641,19 @@ fun ChatRoute(
                             }
                         }
                     }
+
+                        AnimatedVisibility(
+                            visible = hasTopicStrip,
+                            enter = expandVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeIn(),
+                            exit = shrinkVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeOut(),
+                        ) {
+                            PinnedTopicStrip(
+                                topic = channel?.topic.orEmpty(),
+                                hazeState = hazeState,
+                                onClick = { showTopicDialog = true },
+                            )
+                        }
+                    }
                 }
 
                 if (autocompleteMembers.isNotEmpty() || autocompleteCommands.isNotEmpty()) {
@@ -657,6 +712,14 @@ fun ChatRoute(
                     onDraftChanged = { next ->
                         draftText = next
                         viewModel.notifyTyping(next.isNotBlank())
+                    },
+                    onToggleSlash = {
+                        draftText = when {
+                            draftText == "/" -> ""
+                            draftText.isBlank() -> "/"
+                            draftText.startsWith("/") -> draftText
+                            else -> "/$draftText"
+                        }
                     },
                     onCancelReply = { viewModel.setReplyTarget(null) },
                     onSend = {
@@ -1042,20 +1105,20 @@ private fun ModernBubbleRow(
         message.groupPosition == BubbleGroupPosition.MIDDLE
 
     val topInner by animateDpAsState(
-        targetValue = if (isGroupedWithPrev) 5.dp else 20.dp,
+        targetValue = if (isGroupedWithPrev) 5.dp else 18.dp,
         animationSpec = AstatMotion.spatialSpring(reduceMotion),
         label = "bubble_top_inner",
     )
     val bottomInner by animateDpAsState(
-        targetValue = if (isGroupedWithNext) 5.dp else 20.dp,
+        targetValue = if (isGroupedWithNext) 5.dp else 6.dp,
         animationSpec = AstatMotion.spatialSpring(reduceMotion),
         label = "bubble_bottom_inner",
     )
 
     val bubbleShape = if (message.isMine) {
         RoundedCornerShape(
-            topStart = 20.dp,
-            bottomStart = 20.dp,
+            topStart = 18.dp,
+            bottomStart = 18.dp,
             topEnd = topInner,
             bottomEnd = bottomInner,
         )
@@ -1063,8 +1126,8 @@ private fun ModernBubbleRow(
         RoundedCornerShape(
             topStart = topInner,
             bottomStart = bottomInner,
-            topEnd = 20.dp,
-            bottomEnd = 20.dp,
+            topEnd = 18.dp,
+            bottomEnd = 18.dp,
         )
     }
 
@@ -1077,10 +1140,15 @@ private fun ModernBubbleRow(
         message.isMine -> relayColors.outgoingOnBubble
         else -> relayColors.incomingOnBubble
     }
-    val borderStroke = if (!message.isMine && message.isMention) {
-        BorderStroke(1.dp, relayColors.mentionAccent.copy(alpha = 0.55f))
+    val metaColor = if (message.isMine) {
+        relayColors.outgoingSecondary
     } else {
-        null
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderStroke = when {
+        !message.isMine && message.isMention -> BorderStroke(1.dp, relayColors.mentionAccent.copy(alpha = 0.60f))
+        !message.isMine -> BorderStroke(0.5.dp, relayColors.bubbleBorder)
+        else -> null
     }
 
     Row(
@@ -1189,17 +1257,17 @@ private fun ModernBubbleRow(
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = formatMsgTime(message.timestampEpochMs),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = textColor.copy(alpha = 0.65f),
+                            BubbleTimestampMeta(
+                                epochMs = message.timestampEpochMs,
+                                isOutgoing = message.isMine,
+                                color = metaColor,
                             )
                         }
                     } else {
-                        Text(
-                            text = formatMsgTime(message.timestampEpochMs),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = textColor.copy(alpha = 0.65f),
+                        BubbleTimestampMeta(
+                            epochMs = message.timestampEpochMs,
+                            isOutgoing = message.isMine,
+                            color = metaColor,
                             modifier = Modifier.align(Alignment.End),
                         )
                     }
@@ -1337,6 +1405,114 @@ private fun CommunityStreamRow(
 }
 
 @Composable
+private fun BubbleTimestampMeta(
+    epochMs: Long,
+    isOutgoing: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = formatMsgTime(epochMs),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            color = color,
+        )
+        if (isOutgoing) {
+            Icon(
+                imageVector = Icons.Rounded.Done,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DateSeparatorPill(date: LocalDate) {
+    val today = remember { LocalDate.now(ZoneId.systemDefault()) }
+    val label = when (date) {
+        today -> stringResource(R.string.chat_date_today)
+        today.minusDays(1) -> stringResource(R.string.chat_date_yesterday)
+        else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PinnedTopicStrip(
+    topic: String,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onClick: () -> Unit,
+) {
+    GlassSurface(
+        hazeState = hazeState,
+        shape = RoundedCornerShape(16.dp),
+        elevation = 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .height(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.chat_topic_label),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = IrcTextFormatter.plainPreview(topic),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SystemNoticePill(message: ChatMessage) {
     Box(
         modifier = Modifier
@@ -1364,17 +1540,22 @@ private fun ReplyQuoteStrip(
     excerpt: String,
     isOutgoing: Boolean,
 ) {
+    val astatColors = LocalAstatColors.current
     val barColor = if (isOutgoing) {
-        Color.White.copy(alpha = 0.85f)
+        Color.White
     } else {
         MaterialTheme.colorScheme.primary
     }
     val bg = if (isOutgoing) {
-        Color.Black.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.16f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
     }
-    val textColor = if (isOutgoing) Color.White else MaterialTheme.colorScheme.onSurface
+    val excerptColor = if (isOutgoing) {
+        astatColors.outgoingSecondary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Row(
         modifier = Modifier
@@ -1403,7 +1584,7 @@ private fun ReplyQuoteStrip(
                 Text(
                     text = excerpt,
                     style = MaterialTheme.typography.labelSmall,
-                    color = textColor.copy(alpha = 0.82f),
+                    color = excerptColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1592,6 +1773,7 @@ private fun ChatComposerBar(
     replyingTo: ChatMessage?,
     hazeState: dev.chrisbanes.haze.HazeState,
     onDraftChanged: (String) -> Unit,
+    onToggleSlash: () -> Unit,
     onCancelReply: () -> Unit,
     onSend: () -> Unit,
 ) {
@@ -1655,15 +1837,47 @@ private fun ChatComposerBar(
 
         GlassSurface(
             hazeState = hazeState,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(26.dp),
             elevation = 10.dp,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val slashActive = draftText.startsWith("/")
+                val slashDesc = stringResource(R.string.chat_commands_shortcut)
+                Surface(
+                    onClick = onToggleSlash,
+                    shape = CircleShape,
+                    color = if (slashActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .semantics { contentDescription = slashDesc },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "/",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = if (slashActive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1694,7 +1908,7 @@ private fun ChatComposerBar(
 
                 val canSend = draftText.isNotBlank()
                 val sendScale by animateFloatAsState(
-                    targetValue = if (canSend) 1f else 0.86f,
+                    targetValue = if (canSend) 1f else 0.88f,
                     animationSpec = AstatMotion.snappySpring(reduceMotion),
                     label = "send_btn_scale",
                 )
@@ -1708,7 +1922,7 @@ private fun ChatComposerBar(
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     },
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(40.dp)
                         .graphicsLayer {
                             scaleX = sendScale
                             scaleY = sendScale
@@ -1723,7 +1937,7 @@ private fun ChatComposerBar(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }

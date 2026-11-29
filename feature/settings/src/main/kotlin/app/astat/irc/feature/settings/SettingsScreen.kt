@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -47,6 +48,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -94,9 +96,11 @@ fun SettingsContent(
     val prefs = uiState.preferences
     val reduceMotion = LocalReduceMotion.current
 
+    val astatColors = LocalAstatColors.current
     var editingServer by remember { mutableStateOf<IrcServerConfig?>(null) }
     var logsServerId by remember { mutableStateOf<String?>(null) }
     var reorderServersMode by remember { mutableStateOf(false) }
+    var showEditNicknameDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.servers.size) {
         if (uiState.servers.size <= 1) {
@@ -109,6 +113,57 @@ fun SettingsContent(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item(key = "profile_hero") {
+            val hasActiveConnection = uiState.servers.any { it.connectionState is ConnectionState.Connected }
+            Surface(
+                onClick = { showEditNicknameDialog = true },
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    AstatAvatarBadge(
+                        label = prefs.defaultNickname,
+                        colorSeed = remember(prefs.defaultNickname) { prefs.defaultNickname.hashCode() },
+                        isChannel = false,
+                        showOnlineDot = hasActiveConnection,
+                        size = 56.dp,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = prefs.defaultNickname,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_profile_subtitle, uiState.servers.size),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FilledTonalIconButton(onClick = { showEditNicknameDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.settings_profile_edit_title),
+                        )
+                    }
+                }
+            }
+        }
+
         item(key = "section_appearance") {
             SectionTitle(stringResource(R.string.settings_section_appearance))
         }
@@ -264,7 +319,7 @@ fun SettingsContent(
 
         item(key = "privacy_card") {
             SettingsCard {
-                listOf(
+                val policies = listOf(
                     Triple(
                         MediaPrivacyPolicy.TRUSTED_HTTPS_ONLY,
                         R.string.settings_media_trusted,
@@ -280,13 +335,21 @@ fun SettingsContent(
                         R.string.settings_media_manual,
                         R.string.settings_media_manual_desc,
                     ),
-                ).forEach { (policy, titleRes, descRes) ->
+                )
+                policies.forEachIndexed { index, (policy, titleRes, descRes) ->
                     RadioOptionRow(
                         selected = prefs.mediaPrivacyPolicy == policy,
                         title = stringResource(titleRes),
                         subtitle = stringResource(descRes),
                         onClick = { viewModel.setMediaPrivacyPolicy(policy) },
                     )
+                    if (index < policies.lastIndex) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = astatColors.subtleDivider,
+                            modifier = Modifier.padding(start = 46.dp),
+                        )
+                    }
                 }
             }
         }
@@ -297,7 +360,7 @@ fun SettingsContent(
 
         item(key = "keepalive_card") {
             SettingsCard {
-                listOf(
+                val policies = listOf(
                     Triple(
                         KeepAlivePolicy.SMART_DUAL,
                         R.string.settings_keepalive_smart,
@@ -313,13 +376,21 @@ fun SettingsContent(
                         R.string.settings_keepalive_bouncer,
                         R.string.settings_keepalive_bouncer_desc,
                     ),
-                ).forEach { (policy, titleRes, descRes) ->
+                )
+                policies.forEachIndexed { index, (policy, titleRes, descRes) ->
                     RadioOptionRow(
                         selected = prefs.keepAlivePolicy == policy,
                         title = stringResource(titleRes),
                         subtitle = stringResource(descRes),
                         onClick = { viewModel.setKeepAlivePolicy(policy) },
                     )
+                    if (index < policies.lastIndex) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = astatColors.subtleDivider,
+                            modifier = Modifier.padding(start = 46.dp),
+                        )
+                    }
                 }
             }
         }
@@ -616,6 +687,40 @@ fun SettingsContent(
             },
         )
     }
+
+    if (showEditNicknameDialog) {
+        var nickDraft by remember(prefs.defaultNickname) { mutableStateOf(prefs.defaultNickname) }
+        AlertDialog(
+            onDismissRequest = { showEditNicknameDialog = false },
+            title = { Text(stringResource(R.string.settings_profile_edit_title)) },
+            text = {
+                OutlinedTextField(
+                    value = nickDraft,
+                    onValueChange = { nickDraft = it },
+                    label = { Text(stringResource(R.string.settings_profile_nick_label)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.setDefaultNickname(nickDraft)
+                        showEditNicknameDialog = false
+                    },
+                    enabled = nickDraft.trim().isNotEmpty(),
+                ) {
+                    Text(stringResource(R.string.settings_profile_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNicknameDialog = false }) {
+                    Text(stringResource(R.string.settings_server_close))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -702,6 +807,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.5.dp, LocalAstatColors.current.bubbleBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
