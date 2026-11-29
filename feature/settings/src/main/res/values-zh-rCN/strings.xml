@@ -31,6 +31,11 @@
     <string name="settings_keepalive_bouncer">按需连接（Bouncer 友好）</string>
     <string name="settings_keepalive_bouncer_desc">极致省电，回到前台瞬间同步 chathistory 离线消息</string>
     <string name="settings_servers_title">已配置的 IRC 网络</string>
+    <string name="settings_servers_reorder">排序</string>
+    <string name="settings_servers_reorder_done">完成</string>
+    <string name="settings_server_order_position">第 %1$d 位</string>
+    <string name="settings_server_move_up">上移</string>
+    <string name="settings_server_move_down">下移</string>
     <string name="settings_server_connect">连接</string>
     <string name="settings_server_disconnect">断开</string>
     <string name="settings_server_edit">编辑</string>

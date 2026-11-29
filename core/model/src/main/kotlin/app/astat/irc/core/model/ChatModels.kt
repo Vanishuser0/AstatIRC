@@ -111,8 +111,14 @@ data class ChannelSummary(
     val isJoined: Boolean = true,
 ) {
     companion object {
+        fun normalizeChannelName(rawChannel: String): String {
+            val token = rawChannel.trim().substringBefore(' ').substringBefore(',').trim()
+            if (token.isEmpty() || token == "#" || token == "&") return ""
+            return if (token.startsWith("#") || token.startsWith("&")) token else "#$token"
+        }
+
         fun channelId(serverId: String, target: String): String =
-            "$serverId::${target.lowercase()}"
+            "$serverId::${target.trim().lowercase()}"
     }
 }
 

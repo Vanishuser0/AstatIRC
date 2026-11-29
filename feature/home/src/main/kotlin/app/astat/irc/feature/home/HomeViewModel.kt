@@ -62,7 +62,8 @@ class HomeViewModel @Inject constructor(
         val allMentions = args[2] as ImmutableList<MentionItem>
         @Suppress("UNCHECKED_CAST")
         val allDirectory = args[3] as ImmutableList<ChannelDirectoryEntry>
-        val serverFilter = args[4] as String?
+        val rawServerFilter = args[4] as String?
+        val serverFilter = rawServerFilter?.takeIf { id -> servers.any { it.config.id == id } }
         val query = (args[5] as String).trim()
         val prefs = args[6] as app.astat.irc.core.model.AppPreferences
 

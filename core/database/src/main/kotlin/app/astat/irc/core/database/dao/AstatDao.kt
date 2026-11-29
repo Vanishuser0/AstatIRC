@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import app.astat.irc.core.database.entity.ChannelEntity
 import app.astat.irc.core.database.entity.MessageEntity
 import app.astat.irc.core.database.entity.ReactionEntity
@@ -13,10 +14,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AstatDao {
 
-    @Query("SELECT * FROM servers ORDER BY createdAtEpochMs ASC")
+    @Query("SELECT * FROM servers ORDER BY sortOrder ASC, createdAtEpochMs ASC")
     fun observeServers(): Flow<List<ServerEntity>>
 
-    @Query("SELECT * FROM servers ORDER BY createdAtEpochMs ASC")
+    @Query("SELECT * FROM servers ORDER BY sortOrder ASC, createdAtEpochMs ASC")
     suspend fun getServersOnce(): List<ServerEntity>
 
     @Query("SELECT COUNT(*) FROM servers")
@@ -24,6 +25,16 @@ interface AstatDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertServer(server: ServerEntity)
+
+    @Query("UPDATE servers SET sortOrder = :sortOrder WHERE id = :serverId")
+    suspend fun updateServerSortOrder(serverId: String, sortOrder: Int)
+
+    @Transaction
+    suspend fun reorderServers(orderedIds: List<String>) {
+        orderedIds.forEachIndexed { index, id ->
+            updateServerSortOrder(id, index)
+        }
+    }
 
     @Query("DELETE FROM servers WHERE id = :serverId")
     suspend fun deleteServer(serverId: String)
@@ -45,6 +56,9 @@ interface AstatDao {
 
     @Query("SELECT * FROM channels WHERE id = :channelId LIMIT 1")
     suspend fun getChannelOnce(channelId: String): ChannelEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertChannelIgnore(channel: ChannelEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertChannel(channel: ChannelEntity)

@@ -24,6 +24,7 @@ data class ServerEntity(
     val isSandboxDemo: Boolean,
     val keepAliveForeground: Boolean,
     val createdAtEpochMs: Long,
+    val sortOrder: Int = 0,
 )
 
 @Entity(

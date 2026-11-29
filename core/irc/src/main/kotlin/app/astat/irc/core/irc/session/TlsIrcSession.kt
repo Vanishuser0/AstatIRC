@@ -5,6 +5,7 @@ import app.astat.irc.core.irc.protocol.IrcMessageParser
 import app.astat.irc.core.irc.protocol.RawIrcFrame
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelMember
+import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChatMessage
 import app.astat.irc.core.model.ConnectionState
 import app.astat.irc.core.model.IrcServerConfig
@@ -28,6 +29,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
@@ -93,6 +95,8 @@ class TlsIrcSession(
     private var capNegotiating = false
     private var saslInProgress = false
     private var registered = false
+    private var negotiatedServerName: String? = null
+    private var channelTypes: String = "#&"
     private var pingSentAtMs = 0L
     private var lastLatencyMs: Int? = null
 
@@ -145,15 +149,18 @@ class TlsIrcSession(
 
     override suspend fun disconnect() {
         manualDisconnect = true
-        runCatching { sendRaw("QUIT :AstatIRC signing off") }
+        withContext(Dispatchers.IO) {
+            runCatching { sendRaw("QUIT :AstatIRC signing off") }
+            closeSocketQuietly()
+        }
         connectionJob?.cancel()
         connectionJob = null
-        closeSocketQuietly()
         updateState(ConnectionState.Disconnected)
     }
 
     override suspend fun joinChannel(channel: String) {
-        val normalized = if (channel.startsWith("#") || channel.startsWith("&")) channel else "#$channel"
+        val normalized = ChannelSummary.normalizeChannelName(channel)
+        if (normalized.isEmpty()) return
         sendRaw("JOIN $normalized")
     }
 
@@ -439,9 +446,37 @@ class TlsIrcSession(
                 if (config.saslMechanism == SaslMechanism.NICKSERV && config.saslPassword.isNotBlank()) {
                     sendRaw("PRIVMSG NickServ :IDENTIFY ${config.saslPassword}", redactInLog = true)
                 }
-                for (ch in config.autoJoinChannels) {
+                for (ch in config.autoJoinChannels.distinctBy { it.lowercase() }) {
                     joinChannel(ch)
                 }
+            }
+            "002", "003", "004" -> {
+                emitLog("<- ${formatNumericText(frame)}")
+            }
+            "005" -> {
+                handleISupport(frame)
+            }
+            "251", "252", "253", "254", "255", "265", "266" -> {
+                emitLog("<- ${formatNumericText(frame)}")
+            }
+            "301", "305", "306", "307", "311", "312", "313", "317", "318", "319", "330", "671" -> {
+                emitLog("<- [${frame.command}] ${formatNumericText(frame)}")
+            }
+            "375" -> {
+                emitLog("<- --- Server MOTD ---")
+            }
+            "372" -> {
+                val line = IrcTextFormatter.stripFormatting(formatNumericText(frame)).removePrefix("- ")
+                emitLog("<- [MOTD] $line")
+            }
+            "376" -> {
+                emitLog("<- --- End of MOTD ---")
+            }
+            "422" -> {
+                emitLog("<- No MOTD configured")
+            }
+            "396" -> {
+                emitLog("<- Host hidden: ${formatNumericText(frame)}")
             }
             "433" -> {
                 if (!registered) {
@@ -453,20 +488,34 @@ class TlsIrcSession(
                     }
                     emitLog("!! Nick in use, trying $currentNick")
                     sendRaw("NICK $currentNick")
+                } else {
+                    emitLog("!! Nick already in use: ${formatNumericText(frame)}")
                 }
             }
             "BATCH" -> handleBatch(frame)
             "PRIVMSG", "NOTICE" -> handleChatOrNotice(frame)
             "TAGMSG" -> handleTagMsg(frame)
+            "331" -> {
+                val channel = frame.params.getOrNull(1) ?: return
+                _events.emit(IrcEvent.TopicChanged(config.id, channel, ""))
+                emitLog("<- No topic set in $channel")
+            }
             "332" -> {
                 val channel = frame.params.getOrNull(1) ?: return
                 val topic = frame.params.getOrNull(2).orEmpty()
                 _events.emit(IrcEvent.TopicChanged(config.id, channel, topic))
             }
+            "333" -> {
+                val channel = frame.params.getOrNull(1) ?: return
+                val setter = frame.params.getOrNull(2).orEmpty()
+                emitLog("<- Topic in $channel set by $setter")
+            }
             "TOPIC" -> {
                 val channel = frame.params.getOrNull(0) ?: return
                 val topic = frame.params.getOrNull(1).orEmpty()
                 _events.emit(IrcEvent.TopicChanged(config.id, channel, topic))
+                val nick = frame.prefix?.nick ?: return
+                emitSystemNotice(channel, "$nick changed the topic to: $topic", frame)
             }
             "353" -> {
                 val channel = frame.params.getOrNull(2) ?: return
@@ -480,16 +529,22 @@ class TlsIrcSession(
             }
             "366" -> {
                 val channel = frame.params.getOrNull(1) ?: return
-                val members = namesBuffer.remove(channel)?.sortedWith(
-                    compareBy<ChannelMember> { it.rolePriority }.thenBy { it.nick.lowercase() },
-                ).orEmpty()
+                val members = namesBuffer.remove(channel)
+                    .orEmpty()
+                    .groupBy { it.nick.lowercase() }
+                    .values
+                    .map { variants -> variants.minBy { it.rolePriority } }
+                    .sortedWith(compareBy<ChannelMember> { it.rolePriority }.thenBy { it.nick.lowercase() })
                 _events.emit(IrcEvent.MembersSnapshot(config.id, channel, members))
+            }
+            "321" -> {
+                channelListBuffer.clear()
             }
             "322" -> {
                 val channel = frame.params.getOrNull(1) ?: return
                 val count = frame.params.getOrNull(2)?.toIntOrNull() ?: 0
                 val topic = frame.params.getOrNull(3).orEmpty()
-                channelListBuffer += ChannelDirectoryEntry(
+                val entry = ChannelDirectoryEntry(
                     serverId = config.id,
                     serverName = config.name,
                     channelName = channel,
@@ -497,6 +552,12 @@ class TlsIrcSession(
                     topic = topic,
                     isJoined = false,
                 )
+                val existingIdx = channelListBuffer.indexOfFirst { it.channelName.equals(channel, ignoreCase = true) }
+                if (existingIdx >= 0) {
+                    channelListBuffer[existingIdx] = entry
+                } else {
+                    channelListBuffer += entry
+                }
             }
             "323" -> {
                 _events.emit(IrcEvent.ChannelDirectoryUpdated(config.id, channelListBuffer.toList()))
@@ -527,10 +588,62 @@ class TlsIrcSession(
                 val channel = frame.params.firstOrNull() ?: return
                 _events.emit(IrcEvent.MemberParted(config.id, channel, nick))
             }
+            "QUIT" -> {
+                val nick = frame.prefix?.nick ?: return
+                val reason = frame.trailingOrNull().orEmpty()
+                _events.emit(IrcEvent.UserQuit(config.id, nick, reason))
+            }
+            "NICK" -> {
+                val oldNick = frame.prefix?.nick ?: return
+                val newNick = frame.params.firstOrNull()?.takeIf { it.isNotBlank() } ?: return
+                if (oldNick.equals(currentNick, ignoreCase = true)) {
+                    currentNick = newNick
+                    emitLog("<- Your nickname is now $newNick")
+                }
+                _events.emit(IrcEvent.UserNickChanged(config.id, oldNick, newNick))
+            }
+            "KICK" -> {
+                val kicker = frame.prefix?.nick ?: config.host
+                val channel = frame.params.getOrNull(0) ?: return
+                val targetNick = frame.params.getOrNull(1) ?: return
+                val reason = frame.params.getOrNull(2).orEmpty()
+                _events.emit(IrcEvent.MemberParted(config.id, channel, targetNick))
+                val suffix = if (reason.isNotBlank()) " ($reason)" else ""
+                emitLog("!! $targetNick was kicked from $channel by $kicker$suffix")
+                emitSystemNotice(channel, "$targetNick was kicked by $kicker$suffix", frame)
+            }
+            "MODE" -> {
+                val target = frame.params.getOrNull(0) ?: return
+                val modes = frame.params.drop(1).joinToString(" ")
+                val setter = frame.prefix?.nick ?: config.host
+                emitLog("<- MODE $target $modes (by $setter)")
+                if (isChannelTarget(target) && modes.isNotBlank()) {
+                    emitSystemNotice(target, "$setter set mode $modes", frame)
+                }
+            }
+            "INVITE" -> {
+                val inviter = frame.prefix?.nick ?: config.host
+                val target = frame.params.getOrNull(0).orEmpty()
+                val channel = frame.params.getOrNull(1).orEmpty()
+                emitLog("<- $inviter invited $target to $channel")
+            }
+            "401", "403", "404", "405", "432", "442", "471", "473", "474", "475", "477", "482" -> {
+                val targetParam = frame.params.getOrNull(1)
+                val detail = formatNumericText(frame)
+                emitLog("!! [${frame.command}] $detail")
+                if (!targetParam.isNullOrBlank() && isChannelTarget(targetParam)) {
+                    emitSystemNotice(targetParam, "[${frame.command}] $detail", frame)
+                }
+            }
             "ERROR" -> {
                 val reason = frame.trailingOrNull() ?: "Connection error"
                 emitLog("!! ERROR: $reason")
                 updateState(ConnectionState.Error(reason))
+            }
+            else -> {
+                if (frame.command.length == 3 && frame.command.all(Char::isDigit)) {
+                    emitLog("<- [${frame.command}] ${formatNumericText(frame)}")
+                }
             }
         }
     }
@@ -732,29 +845,113 @@ class TlsIrcSession(
         }
     }
 
+    private suspend fun handleISupport(frame: RawIrcFrame) {
+        val rawTokens = frame.params.drop(1)
+            .takeWhile { ' ' !in it }
+        if (rawTokens.isEmpty()) return
+        for (token in rawTokens) {
+            val key = token.substringBefore('=')
+            val value = token.substringAfter('=', "")
+            when (key.uppercase()) {
+                "NETWORK" -> if (value.isNotBlank()) {
+                    negotiatedServerName = value
+                }
+                "CHANTYPES" -> if (value.isNotBlank()) {
+                    channelTypes = value
+                }
+            }
+        }
+        emitLog("<- ISUPPORT: ${rawTokens.joinToString(" ")}")
+    }
+
+    private fun formatNumericText(frame: RawIrcFrame): String {
+        val body = frame.params.drop(1)
+        if (body.isEmpty()) return ""
+        val first = body.firstOrNull().orEmpty()
+        return if (body.size > 1 && isChannelTarget(first)) {
+            "$first: ${body.drop(1).joinToString(" ")}"
+        } else {
+            body.joinToString(" ")
+        }
+    }
+
+    private fun isChannelTarget(target: String): Boolean =
+        target.isNotEmpty() && (target[0] in channelTypes || target[0] == '#' || target[0] == '&')
+
+    private suspend fun emitSystemNotice(target: String, text: String, frame: RawIrcFrame) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val parsed = IrcTextFormatter.format(clean)
+        val msgId = frame.msgId ?: "sys-${UUID.randomUUID()}"
+        val timestamp = IrcMessageParser.parseServerTimeMillis(frame.serverTimeIso)
+            ?: System.currentTimeMillis()
+        _events.emit(
+            IrcEvent.MessageReceived(
+                serverId = config.id,
+                message = ChatMessage(
+                    id = "${config.id}::$msgId",
+                    serverId = config.id,
+                    target = target,
+                    msgId = msgId,
+                    senderNick = "*",
+                    senderColorSeed = IrcTextFormatter.nickColorSeed("*"),
+                    timestampEpochMs = timestamp,
+                    rawContent = clean,
+                    formattedSpans = parsed.spans,
+                    mediaAttachments = parsed.mediaAttachments,
+                    kind = MessageKind.SYSTEM,
+                    isMine = false,
+                    isMention = false,
+                    rawIrcLine = frame.rawLine,
+                ),
+            ),
+        )
+    }
+
     private fun parseMemberToken(token: String): ChannelMember {
-        val symbol = when (token.firstOrNull()) {
-            '~', '&', '@', '%', '+' -> token.first().toString()
-            else -> ""
+        var idx = 0
+        var bestSymbol = ""
+        var bestPriority = 5
+        while (idx < token.length) {
+            val ch = token[idx]
+            val priority = when (ch) {
+                '~' -> 0
+                '&' -> 1
+                '@' -> 2
+                '%' -> 3
+                '+' -> 4
+                else -> null
+            } ?: break
+            if (priority < bestPriority) {
+                bestPriority = priority
+                bestSymbol = ch.toString()
+            }
+            idx++
         }
-        val nick = if (symbol.isNotEmpty()) token.substring(1) else token
-        val priority = when (symbol) {
-            "~" -> 0
-            "&" -> 1
-            "@" -> 2
-            "%" -> 3
-            "+" -> 4
-            else -> 5
-        }
-        return ChannelMember(nick = nick, prefixSymbol = symbol, rolePriority = priority)
+        val nick = token.substring(idx).ifEmpty { token }
+        return ChannelMember(nick = nick, prefixSymbol = bestSymbol, rolePriority = bestPriority)
     }
 
     private suspend fun sendRaw(line: String, redactInLog: Boolean = false) {
-        writeMutex.withLock {
-            val out = writer ?: return
-            out.write(line)
-            out.write("\r\n")
-            out.flush()
+        val written = withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                val out = writer ?: return@withLock false
+                runCatching {
+                    out.write(line)
+                    out.write("\r\n")
+                    out.flush()
+                    true
+                }.getOrElse { err ->
+                    if (err is CancellationException) throw err
+                    false
+                }
+            }
+        }
+        if (!written) {
+            if (!redactInLog) {
+                emitLog("!! Dropped write (${line.substringBefore(' ')}): socket not ready")
+            }
+            return
         }
         if (!redactInLog && (line.startsWith("CAP ") || line.startsWith("NICK ") || line.startsWith("JOIN "))) {
             emitLog("-> $line")
@@ -773,9 +970,12 @@ class TlsIrcSession(
         capNegotiating = false
         saslInProgress = false
         registered = false
+        negotiatedServerName = null
+        channelTypes = "#&"
         pingSentAtMs = 0L
         lastLatencyMs = null
         namesBuffer.clear()
+        channelListBuffer.clear()
         activeBatches.clear()
     }
 

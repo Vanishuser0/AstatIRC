@@ -25,7 +25,7 @@ import javax.inject.Singleton
         MessageEntity::class,
         ReactionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AstatDatabase : RoomDatabase() {
@@ -48,6 +48,21 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE servers ADD COLUMN sortOrder INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            """
+            UPDATE servers SET sortOrder = (
+                SELECT COUNT(*) FROM servers s2
+                WHERE s2.createdAtEpochMs < servers.createdAtEpochMs
+                   OR (s2.createdAtEpochMs = servers.createdAtEpochMs AND s2.id < servers.id)
+            )
+            """.trimIndent(),
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -60,7 +75,7 @@ object DatabaseModule {
             AstatDatabase::class.java,
             "astat_irc.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 
     @Provides

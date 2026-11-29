@@ -38,9 +38,12 @@ fun MembersSheet(
     onStartDirectMessage: (String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val ops = remember(members) { members.filter { it.rolePriority <= 3 } }
-    val voiced = remember(members) { members.filter { it.rolePriority == 4 } }
-    val regular = remember(members) { members.filter { it.rolePriority >= 5 } }
+    val uniqueMembers = remember(members) {
+        members.distinctBy { it.nick.lowercase() }
+    }
+    val ops = remember(uniqueMembers) { uniqueMembers.filter { it.rolePriority <= 3 } }
+    val voiced = remember(uniqueMembers) { uniqueMembers.filter { it.rolePriority == 4 } }
+    val regular = remember(uniqueMembers) { uniqueMembers.filter { it.rolePriority >= 5 } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

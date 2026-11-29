@@ -31,6 +31,11 @@
     <string name="settings_keepalive_bouncer">On-Demand / Bouncer</string>
     <string name="settings_keepalive_bouncer_desc">Battery-first; sync offline messages when opening app</string>
     <string name="settings_servers_title">Configured Networks</string>
+    <string name="settings_servers_reorder">Reorder</string>
+    <string name="settings_servers_reorder_done">Done</string>
+    <string name="settings_server_order_position">Position #%1$d</string>
+    <string name="settings_server_move_up">Move up</string>
+    <string name="settings_server_move_down">Move down</string>
     <string name="settings_server_connect">Connect</string>
     <string name="settings_server_disconnect">Disconnect</string>
     <string name="settings_server_edit">Edit</string>

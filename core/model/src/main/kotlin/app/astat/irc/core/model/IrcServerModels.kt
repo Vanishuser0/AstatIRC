@@ -39,6 +39,7 @@ data class IrcServerConfig(
     val isSandboxDemo: Boolean = false,
     val keepAliveForeground: Boolean = false,
     val createdAtEpochMs: Long = 0L,
+    val sortOrder: Int = 0,
 )
 
 sealed interface ConnectionState {

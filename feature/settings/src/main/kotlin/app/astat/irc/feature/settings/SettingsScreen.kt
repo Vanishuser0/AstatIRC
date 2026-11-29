@@ -25,17 +25,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +53,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +96,13 @@ fun SettingsContent(
 
     var editingServer by remember { mutableStateOf<IrcServerConfig?>(null) }
     var logsServerId by remember { mutableStateOf<String?>(null) }
+    var reorderServersMode by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.servers.size) {
+        if (uiState.servers.size <= 1) {
+            reorderServersMode = false
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -311,10 +325,43 @@ fun SettingsContent(
         }
 
         item(key = "servers_header") {
-            SectionTitle(stringResource(R.string.settings_servers_title))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SectionTitle(stringResource(R.string.settings_servers_title))
+                }
+                if (uiState.servers.size > 1) {
+                    FilterChip(
+                        selected = reorderServersMode,
+                        onClick = { reorderServersMode = !reorderServersMode },
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    if (reorderServersMode) {
+                                        R.string.settings_servers_reorder_done
+                                    } else {
+                                        R.string.settings_servers_reorder
+                                    },
+                                ),
+                                maxLines = 1,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (reorderServersMode) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                    )
+                }
+            }
         }
 
-        items(uiState.servers, key = { it.config.id }) { srv ->
+        itemsIndexed(uiState.servers, key = { _, srv -> srv.config.id }) { index, srv ->
             val connected = srv.connectionState is ConnectionState.Connected
             val astatColors = LocalAstatColors.current
             val stateText = when (val st = srv.connectionState) {
@@ -347,7 +394,9 @@ fun SettingsContent(
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateItem(placementSpec = AstatMotion.spatialSpring(reduceMotion)),
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -397,47 +446,97 @@ fun SettingsContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (reorderServersMode) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Text(
+                                        text = "#${index + 1}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilledTonalButton(
-                                onClick = {
-                                    if (connected) {
-                                        viewModel.disconnectServer(srv.config.id)
-                                    } else {
-                                        viewModel.connectServer(srv.config.id)
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                modifier = Modifier.heightIn(min = 36.dp),
+                        if (reorderServersMode) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = stringResource(
-                                        if (connected) R.string.settings_server_disconnect else R.string.settings_server_connect,
-                                    ),
-                                    maxLines = 1,
+                                    text = stringResource(R.string.settings_server_order_position, index + 1),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    FilledTonalIconButton(
+                                        onClick = { viewModel.moveServerUp(srv.config.id) },
+                                        enabled = index > 0,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowUpward,
+                                            contentDescription = stringResource(R.string.settings_server_move_up),
+                                        )
+                                    }
+                                    FilledTonalIconButton(
+                                        onClick = { viewModel.moveServerDown(srv.config.id) },
+                                        enabled = index < uiState.servers.lastIndex,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowDownward,
+                                            contentDescription = stringResource(R.string.settings_server_move_down),
+                                        )
+                                    }
+                                }
                             }
-                            if (!srv.config.isSandboxDemo) {
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (connected) {
+                                            viewModel.disconnectServer(srv.config.id)
+                                        } else {
+                                            viewModel.connectServer(srv.config.id)
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 36.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (connected) R.string.settings_server_disconnect else R.string.settings_server_connect,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    IconButton(onClick = { logsServerId = srv.config.id }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Terminal,
-                                            contentDescription = stringResource(R.string.settings_server_logs),
-                                        )
-                                    }
-                                    IconButton(onClick = { editingServer = srv.config }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Edit,
-                                            contentDescription = stringResource(R.string.settings_server_edit),
-                                        )
+                                    if (!srv.config.isSandboxDemo) {
+                                        IconButton(onClick = { logsServerId = srv.config.id }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Terminal,
+                                                contentDescription = stringResource(R.string.settings_server_logs),
+                                            )
+                                        }
+                                        IconButton(onClick = { editingServer = srv.config }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = stringResource(R.string.settings_server_edit),
+                                            )
+                                        }
                                     }
                                     IconButton(onClick = { viewModel.deleteServer(srv.config.id) }) {
                                         Icon(
@@ -496,16 +595,18 @@ fun SettingsContent(
                 if (logs.isEmpty()) {
                     Text(stringResource(R.string.settings_server_logs_empty))
                 } else {
-                    Text(
-                        text = logs.joinToString("\n"),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            lineHeight = 16.sp,
-                        ),
-                        modifier = Modifier
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState()),
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = logs.joinToString("\n"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                lineHeight = 16.sp,
+                            ),
+                            modifier = Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
                 }
             },
             confirmButton = {

@@ -32,6 +32,7 @@ fun ServerEntity.toModel(): IrcServerConfig {
         isSandboxDemo = isSandboxDemo,
         keepAliveForeground = keepAliveForeground,
         createdAtEpochMs = createdAtEpochMs,
+        sortOrder = sortOrder,
     )
 }
 
@@ -54,6 +55,7 @@ fun IrcServerConfig.toEntity(): ServerEntity = ServerEntity(
     isSandboxDemo = isSandboxDemo,
     keepAliveForeground = keepAliveForeground,
     createdAtEpochMs = createdAtEpochMs,
+    sortOrder = sortOrder,
 )
 
 fun ChannelEntity.toModel(): ChannelSummary = ChannelSummary(

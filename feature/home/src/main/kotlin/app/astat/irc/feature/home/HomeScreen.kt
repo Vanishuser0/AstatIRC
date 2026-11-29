@@ -211,15 +211,18 @@ fun HomeRoute(
                             end = 16.dp,
                         ),
                         onJoinChannel = { serverId, channelName ->
-                            viewModel.joinChannel(serverId, channelName)
-                            onOpenChannel(ChannelSummary.channelId(serverId, channelName))
+                            val normalized = ChannelSummary.normalizeChannelName(channelName)
+                            if (normalized.isNotEmpty()) {
+                                viewModel.joinChannel(serverId, normalized)
+                                onOpenChannel(ChannelSummary.channelId(serverId, normalized))
+                            }
                         },
                         onOpenChannel = onOpenChannel,
                         onRefresh = viewModel::refreshDirectory,
                     )
                     else -> settingsTabContent(
                         PaddingValues(
-                            top = statusBarTop + 82.dp,
+                            top = topContentPadding,
                             bottom = bottomContentPadding,
                             start = 16.dp,
                             end = 16.dp,
@@ -815,7 +818,8 @@ private fun ExploreTabContent(
                                 onJoinChannel(srv.config.id, quickJoinText)
                                 quickJoinText = ""
                             },
-                            enabled = targetServer != null && quickJoinText.isNotBlank(),
+                            enabled = targetServer != null &&
+                                ChannelSummary.normalizeChannelName(quickJoinText).isNotEmpty(),
                             shape = RoundedCornerShape(16.dp),
                         ) {
                             Text(stringResource(R.string.explore_join_action))
@@ -844,7 +848,10 @@ private fun ExploreTabContent(
             }
         }
 
-        items(directory, key = { "${it.serverId}::${it.channelName}" }) { entry ->
+        items(
+            items = directory.distinctBy { ChannelSummary.channelId(it.serverId, it.channelName) },
+            key = { ChannelSummary.channelId(it.serverId, it.channelName) },
+        ) { entry ->
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,

@@ -498,6 +498,7 @@ fun ServerConfigSheet(
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
                             .map { if (it.startsWith("#") || it.startsWith("&")) it else "#$it" }
+                            .distinctBy { it.lowercase() }
                             .toImmutableList()
                         val config = IrcServerConfig(
                             id = initialConfig?.id ?: UUID.randomUUID().toString(),
@@ -518,6 +519,7 @@ fun ServerConfigSheet(
                             isSandboxDemo = initialConfig?.isSandboxDemo ?: (template == ServerTemplateId.SANDBOX_DEMO),
                             keepAliveForeground = keepAlive,
                             createdAtEpochMs = initialConfig?.createdAtEpochMs ?: System.currentTimeMillis(),
+                            sortOrder = initialConfig?.sortOrder ?: 0,
                         )
                         onConfirm(config)
                         onDismiss()

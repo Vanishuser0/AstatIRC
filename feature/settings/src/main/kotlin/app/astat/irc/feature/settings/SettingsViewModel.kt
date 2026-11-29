@@ -90,6 +90,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteServer(serverId) }
     }
 
+    fun moveServerUp(serverId: String) {
+        viewModelScope.launch { repository.moveServer(serverId, direction = -1) }
+    }
+
+    fun moveServerDown(serverId: String) {
+        viewModelScope.launch { repository.moveServer(serverId, direction = 1) }
+    }
+
     private fun update(transform: (AppPreferences) -> AppPreferences) {
         viewModelScope.launch { repository.updatePreferences(transform) }
     }

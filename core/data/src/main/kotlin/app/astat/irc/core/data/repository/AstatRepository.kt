@@ -27,6 +27,8 @@ interface AstatRepository {
     suspend fun ensureInitialized()
     suspend fun updatePreferences(transform: (AppPreferences) -> AppPreferences)
     suspend fun addAndConnectServer(config: IrcServerConfig)
+    suspend fun reorderServers(orderedServerIds: List<String>)
+    suspend fun moveServer(serverId: String, direction: Int)
     suspend fun deleteServer(serverId: String)
     suspend fun connectServer(serverId: String)
     suspend fun disconnectServer(serverId: String)

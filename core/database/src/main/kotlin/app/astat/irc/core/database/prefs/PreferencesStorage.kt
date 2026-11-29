@@ -34,6 +34,7 @@ class PreferencesStorage @Inject constructor(
         val KEEP_ALIVE = stringPreferencesKey("keep_alive")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val DEFAULT_NICK = stringPreferencesKey("default_nick")
+        val HAS_SEEDED_DEMO_SANDBOX = booleanPreferencesKey("has_seeded_demo_sandbox")
     }
 
     val preferences: Flow<AppPreferences> = context.relayDataStore.data.map { prefs ->
@@ -46,6 +47,7 @@ class PreferencesStorage @Inject constructor(
             keepAlivePolicy = enumOrDefault(prefs[Keys.KEEP_ALIVE], KeepAlivePolicy.SMART_DUAL),
             reduceMotionOverride = prefs[Keys.REDUCE_MOTION] ?: false,
             defaultNickname = prefs[Keys.DEFAULT_NICK]?.takeIf { it.isNotBlank() } ?: "AstatUser",
+            hasSeededDemoSandbox = prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] ?: false,
         )
     }
 
@@ -60,6 +62,7 @@ class PreferencesStorage @Inject constructor(
                 keepAlivePolicy = enumOrDefault(prefs[Keys.KEEP_ALIVE], KeepAlivePolicy.SMART_DUAL),
                 reduceMotionOverride = prefs[Keys.REDUCE_MOTION] ?: false,
                 defaultNickname = prefs[Keys.DEFAULT_NICK] ?: "AstatUser",
+                hasSeededDemoSandbox = prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] ?: false,
             )
             val next = transform(current)
             prefs[Keys.THEME_MODE] = next.themeMode.name
@@ -70,6 +73,7 @@ class PreferencesStorage @Inject constructor(
             prefs[Keys.KEEP_ALIVE] = next.keepAlivePolicy.name
             prefs[Keys.REDUCE_MOTION] = next.reduceMotionOverride
             prefs[Keys.DEFAULT_NICK] = next.defaultNickname
+            prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] = next.hasSeededDemoSandbox
         }
     }
 

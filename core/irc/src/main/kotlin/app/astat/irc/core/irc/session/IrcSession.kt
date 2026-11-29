@@ -71,6 +71,18 @@ sealed interface IrcEvent {
         val nick: String,
     ) : IrcEvent
 
+    data class UserQuit(
+        override val serverId: String,
+        val nick: String,
+        val reason: String,
+    ) : IrcEvent
+
+    data class UserNickChanged(
+        override val serverId: String,
+        val oldNick: String,
+        val newNick: String,
+    ) : IrcEvent
+
     data class TypingChanged(
         override val serverId: String,
         val target: String,

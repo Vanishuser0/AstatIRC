@@ -5,6 +5,7 @@ import app.astat.irc.core.irc.session.IrcEvent
 import app.astat.irc.core.irc.session.IrcSession
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelMember
+import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChatMessage
 import app.astat.irc.core.model.ConnectionState
 import app.astat.irc.core.model.IrcServerConfig
@@ -75,7 +76,8 @@ class DemoSandboxIrcSession(
     }
 
     override suspend fun joinChannel(channel: String) {
-        val normalized = if (channel.startsWith("#")) channel else "#$channel"
+        val normalized = ChannelSummary.normalizeChannelName(channel)
+        if (normalized.isEmpty()) return
         val now = System.currentTimeMillis()
         val msg = buildMessage(
             target = normalized,

@@ -40,4 +40,5 @@ data class AppPreferences(
     val keepAlivePolicy: KeepAlivePolicy = KeepAlivePolicy.SMART_DUAL,
     val reduceMotionOverride: Boolean = false,
     val defaultNickname: String = "AstatUser",
+    val hasSeededDemoSandbox: Boolean = false,
 )
