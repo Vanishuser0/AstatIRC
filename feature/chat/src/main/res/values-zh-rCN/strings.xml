@@ -20,6 +20,8 @@
     <string name="chat_media_blocked_action">加载来自 %1$s 的图片</string>
     <string name="chat_action_reply">引用回复</string>
     <string name="chat_action_copy">复制全文</string>
+    <string name="chat_action_mention">提及 @%1$s</string>
+    <string name="chat_action_whois">查询 %1$s 信息 (Whois)</string>
     <string name="chat_select_hint">长按并拖动上方文本即可自由选择复制其中一部分</string>
     <string name="chat_action_raw">查看原始 IRCv3 帧</string>
     <string name="chat_raw_frame_title">原始 IRCv3 协议帧</string>
@@ -43,6 +45,24 @@
     <string name="chat_date_today">今天</string>
     <string name="chat_date_yesterday">昨天</string>
     <string name="chat_commands_shortcut">快捷斜杠命令</string>
+    <string name="chat_commands_title">IRC 快捷命令</string>
+    <string name="chat_commands_hint">点击插入</string>
+    <string name="chat_cmd_cat_all">全部</string>
+    <string name="chat_cmd_cat_channel">频道</string>
+    <string name="chat_cmd_cat_user">用户</string>
+    <string name="chat_cmd_cat_protocol">协议</string>
+    <string name="chat_cmd_desc_me">发送斜体动作消息 (CTCP ACTION)</string>
+    <string name="chat_cmd_desc_join">加入或切换到指定频道</string>
+    <string name="chat_cmd_desc_part">离开当前频道</string>
+    <string name="chat_cmd_desc_nick">修改当前网络昵称</string>
+    <string name="chat_cmd_desc_whois">查询用户 hostmask、在线与频道信息</string>
+    <string name="chat_cmd_desc_topic">查看或修改当前频道主题</string>
+    <string name="chat_cmd_desc_kick">将成员移出当前频道</string>
+    <string name="chat_cmd_desc_msg">向指定用户发送私聊消息</string>
+    <string name="chat_cmd_desc_notice">发送低打扰 IRC 通知</string>
+    <string name="chat_cmd_desc_away">设置或取消离开状态</string>
+    <string name="chat_cmd_desc_clear">清空当前会话本地视图</string>
+    <string name="chat_cmd_desc_quote">直接发送原始 IRC 协议命令</string>
     <string name="chat_topic_label">频道主题</string>
     <string name="chat_members_summary">%1$s · %2$d 位成员</string>
 </resources>

@@ -42,6 +42,38 @@
       "deviceType": "MOBILE",
       "width": 780,
       "height": 3144
+    },
+    {
+      "slug": "active-chat-swipe-reply",
+      "screenId": "2e4a9b1b7a27473d9d8216aaf3bd8919",
+      "title": "AstatIRC #ircv3-spec Swipe-to-Reply",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "active-chat-scrim-menu",
+      "screenId": "dee9855714bd4d3ba98dd6a91b49e1f9",
+      "title": "AstatIRC #ircv3-spec Long-Press Focus Overlay",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "active-chat-slash-drawer",
+      "screenId": "3621829579c9479a879c562573da6237",
+      "title": "AstatIRC #ircv3-spec Slash-Command Autocomplete",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "active-chat-whois-sheet",
+      "screenId": "0817290ed7cd4e1e95deb7724aa650c9",
+      "title": "AstatIRC Whois Sora Modal Sheet",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
     }
   ]
 }

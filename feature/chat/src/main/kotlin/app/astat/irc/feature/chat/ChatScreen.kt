@@ -1,5 +1,7 @@
 package app.astat.irc.feature.chat
 
+import android.view.HapticFeedbackConstants
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -17,11 +19,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachPointer
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +67,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -73,6 +80,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -98,22 +106,29 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -149,6 +164,7 @@ import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -156,23 +172,38 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.roundToInt
 
-private val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "🎉", "👀", "🚀")
-private val QUICK_SLASH_COMMANDS = listOf(
-    "/me ",
-    "/join #",
-    "/part",
-    "/nick ",
-    "/whois ",
-    "/topic ",
-    "/kick ",
-    "/msg ",
-    "/notice ",
-    "/away ",
-    "/clear",
-    "/quote ",
+private val QUICK_REACTIONS = listOf("👍", "❤️", "🔥", "🎉", "👀", "🚀")
+
+private enum class SlashCommandCategory(@StringRes val labelRes: Int) {
+    ALL(R.string.chat_cmd_cat_all),
+    CHANNEL(R.string.chat_cmd_cat_channel),
+    USER(R.string.chat_cmd_cat_user),
+    PROTOCOL(R.string.chat_cmd_cat_protocol),
+}
+
+private data class SlashCommandSpec(
+    val command: String,
+    val insertText: String,
+    val syntaxLabel: String,
+    @StringRes val descriptionRes: Int,
+    val category: SlashCommandCategory,
+)
+
+private val QUICK_SLASH_COMMAND_SPECS = listOf(
+    SlashCommandSpec("/whois", "/whois ", "/whois <nick>", R.string.chat_cmd_desc_whois, SlashCommandCategory.USER),
+    SlashCommandSpec("/me", "/me ", "/me <action>", R.string.chat_cmd_desc_me, SlashCommandCategory.USER),
+    SlashCommandSpec("/join", "/join #", "/join <#channel>", R.string.chat_cmd_desc_join, SlashCommandCategory.CHANNEL),
+    SlashCommandSpec("/topic", "/topic ", "/topic [text]", R.string.chat_cmd_desc_topic, SlashCommandCategory.CHANNEL),
+    SlashCommandSpec("/nick", "/nick ", "/nick <new_nick>", R.string.chat_cmd_desc_nick, SlashCommandCategory.USER),
+    SlashCommandSpec("/part", "/part", "/part [reason]", R.string.chat_cmd_desc_part, SlashCommandCategory.CHANNEL),
+    SlashCommandSpec("/msg", "/msg ", "/msg <nick> <text>", R.string.chat_cmd_desc_msg, SlashCommandCategory.USER),
+    SlashCommandSpec("/notice", "/notice ", "/notice <target> <text>", R.string.chat_cmd_desc_notice, SlashCommandCategory.PROTOCOL),
+    SlashCommandSpec("/kick", "/kick ", "/kick <nick> [reason]", R.string.chat_cmd_desc_kick, SlashCommandCategory.CHANNEL),
+    SlashCommandSpec("/away", "/away ", "/away [reason]", R.string.chat_cmd_desc_away, SlashCommandCategory.USER),
+    SlashCommandSpec("/clear", "/clear", "/clear", R.string.chat_cmd_desc_clear, SlashCommandCategory.CHANNEL),
+    SlashCommandSpec("/quote", "/quote ", "/quote <raw>", R.string.chat_cmd_desc_quote, SlashCommandCategory.PROTOCOL),
 )
 
 @Composable
@@ -282,13 +313,49 @@ fun ChatRoute(
         if (!draftText.startsWith("/") || ' ' in draftText || draftText.startsWith("//")) {
             emptyList()
         } else {
-            QUICK_SLASH_COMMANDS.filter { it.trim().startsWith(draftText.lowercase()) }
+            val query = draftText.lowercase()
+            QUICK_SLASH_COMMAND_SPECS.filter { it.command.startsWith(query) }
+        }
+    }
+
+    val hasTypingHeader = uiState.typingUsers.isNotEmpty()
+    val topVisibleDate by remember(reversedMessages, hasTypingHeader) {
+        derivedStateOf {
+            if (reversedMessages.size < 2) return@derivedStateOf null
+            val indexOffset = if (hasTypingHeader) 1 else 0
+            val topVisibleMessage = listState.layoutInfo.visibleItemsInfo
+                .asReversed()
+                .firstNotNullOfOrNull { item ->
+                    reversedMessages.getOrNull(item.index - indexOffset)
+                }
+            topVisibleMessage?.let { msg ->
+                Instant.ofEpochMilli(msg.timestampEpochMs)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+            }
+        }
+    }
+    var lastFloatingDate by remember(uiState.channelId) { mutableStateOf<LocalDate?>(null) }
+    var showFloatingDate by remember(uiState.channelId) { mutableStateOf(false) }
+
+    LaunchedEffect(topVisibleDate) {
+        if (topVisibleDate != null) {
+            lastFloatingDate = topVisibleDate
+        }
+    }
+
+    LaunchedEffect(listState.isScrollInProgress, topVisibleDate) {
+        if (listState.isScrollInProgress && topVisibleDate != null) {
+            showFloatingDate = true
+        } else if (showFloatingDate) {
+            delay(AstatMotion.FLOATING_DATE_HOLD_MS)
+            showFloatingDate = false
         }
     }
 
     val backdropBlur by animateDpAsState(
         targetValue = if (menuMessage != null) 14.dp else 0.dp,
-        animationSpec = AstatMotion.effectsSpring(reduceMotion),
+        animationSpec = AstatMotion.telegramTween(reduceMotion),
         label = "context_menu_blur",
     )
 
@@ -351,7 +418,7 @@ fun ChatRoute(
                             Column(
                                 modifier = if (hasSettledInitialList) {
                                     Modifier.animateItem(
-                                        fadeInSpec = AstatMotion.effectsSpring(reduceMotion),
+                                        fadeInSpec = AstatMotion.telegramTween(reduceMotion),
                                         placementSpec = null,
                                     )
                                 } else {
@@ -441,13 +508,13 @@ fun ChatRoute(
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showScrollToBottom,
                         enter = scaleIn(
-                            animationSpec = AstatMotion.enterTween(reduceMotion, 180),
+                            animationSpec = AstatMotion.telegramTween(reduceMotion),
                             initialScale = 0.88f,
-                        ) + fadeIn(AstatMotion.enterTween(reduceMotion, 160)),
+                        ) + fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
                         exit = scaleOut(
-                            animationSpec = AstatMotion.exitTween(reduceMotion, 130),
+                            animationSpec = AstatMotion.telegramTween(reduceMotion, 160),
                             targetScale = 0.88f,
-                        ) + fadeOut(AstatMotion.exitTween(reduceMotion, 120)),
+                        ) + fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 16.dp, bottom = 12.dp),
@@ -471,6 +538,23 @@ fun ChatRoute(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
+                        }
+                    }
+
+                    // Telegram-style Sticky Floating Date Pill (150ms fade-in, 1000ms post-scroll hold)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showFloatingDate && lastFloatingDate != null,
+                        enter = fadeIn(AstatMotion.floatingDateTween(reduceMotion)),
+                        exit = fadeOut(AstatMotion.floatingDateTween(reduceMotion)),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = topMessagePadding - 4.dp),
+                    ) {
+                        lastFloatingDate?.let { date ->
+                            FloatingDatePill(
+                                date = date,
+                                hazeState = hazeState,
+                            )
                         }
                     }
 
@@ -653,10 +737,10 @@ fun ChatRoute(
 
                                 AnimatedVisibility(
                                     visible = hasTopicStrip,
-                                    enter = expandVertically(AstatMotion.enterTween(reduceMotion, 190)) +
-                                        fadeIn(AstatMotion.enterTween(reduceMotion, 160)),
-                                    exit = shrinkVertically(AstatMotion.exitTween(reduceMotion, 140)) +
-                                        fadeOut(AstatMotion.exitTween(reduceMotion, 110)),
+                                    enter = expandVertically(AstatMotion.telegramTween(reduceMotion)) +
+                                        fadeIn(AstatMotion.telegramTween(reduceMotion, 200)),
+                                    exit = shrinkVertically(AstatMotion.telegramTween(reduceMotion, 180)) +
+                                        fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         HorizontalDivider(
@@ -675,8 +759,22 @@ fun ChatRoute(
                     }
                 }
 
-                if (autocompleteMembers.isNotEmpty() || autocompleteCommands.isNotEmpty()) {
-                    val autoColors = LocalAstatColors.current
+                AnimatedVisibility(
+                    visible = autocompleteCommands.isNotEmpty(),
+                    enter = expandVertically(AstatMotion.telegramTween(reduceMotion)) +
+                        fadeIn(AstatMotion.telegramTween(reduceMotion, 200)),
+                    exit = shrinkVertically(AstatMotion.telegramTween(reduceMotion, 180)) +
+                        fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
+                ) {
+                    SlashCommandGlassDrawer(
+                        commands = autocompleteCommands,
+                        showCategoryTabs = draftText == "/",
+                        hazeState = hazeState,
+                        onSelectCommand = { spec -> draftText = spec.insertText },
+                    )
+                }
+
+                if (autocompleteMembers.isNotEmpty()) {
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -684,21 +782,6 @@ fun ChatRoute(
                         contentPadding = PaddingValues(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(autocompleteCommands, key = { "cmd_$it" }) { cmd ->
-                            Surface(
-                                onClick = { draftText = cmd },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(0.5.dp, autoColors.bubbleBorder),
-                            ) {
-                                Text(
-                                    text = cmd.trim(),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                            }
-                        }
                         items(autocompleteMembers, key = { "nick_${it.nick.lowercase()}" }) { member ->
                             Surface(
                                 onClick = {
@@ -752,13 +835,16 @@ fun ChatRoute(
             }
         }
 
-        // Long-press Backdrop Blur Context Overlay & Quick Reactions
+        // Long-press Scrim Focus Overlay & Anchored Quick Reactions / Menu
         AnimatedVisibility(
             visible = menuMessage != null,
-            enter = fadeIn(AstatMotion.enterTween(reduceMotion, 190)) +
-                scaleIn(animationSpec = AstatMotion.enterTween(reduceMotion, 190), initialScale = 0.94f),
-            exit = fadeOut(AstatMotion.exitTween(reduceMotion, 130)) +
-                scaleOut(animationSpec = AstatMotion.exitTween(reduceMotion, 130), targetScale = 0.94f),
+            enter = fadeIn(AstatMotion.telegramTween(reduceMotion)) +
+                scaleIn(animationSpec = AstatMotion.telegramTween(reduceMotion), initialScale = 0.94f),
+            exit = fadeOut(AstatMotion.telegramTween(reduceMotion, AstatMotion.SCRIM_DISMISS_DURATION_MS)) +
+                scaleOut(
+                    animationSpec = AstatMotion.telegramTween(reduceMotion, AstatMotion.SCRIM_DISMISS_DURATION_MS),
+                    targetScale = 0.94f,
+                ),
         ) {
             val targetMsg = menuMessage
             if (targetMsg != null) {
@@ -775,6 +861,17 @@ fun ChatRoute(
                     },
                     onCopy = {
                         clipboard.setText(AnnotatedString(IrcTextFormatter.stripFormatting(targetMsg.rawContent)))
+                        menuMessage = null
+                    },
+                    onMention = {
+                        insertNickMention(targetMsg.senderNick)
+                        menuMessage = null
+                    },
+                    onWhois = {
+                        val nick = targetMsg.senderNick.trim()
+                        if (nick.isNotEmpty()) {
+                            viewModel.sendMessage("/whois $nick")
+                        }
                         menuMessage = null
                     },
                     onInspectRaw = {
@@ -1015,86 +1112,199 @@ private fun SwipeToReplyWrapper(
     content: @Composable () -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val currentOnTriggerReply by rememberUpdatedState(onTriggerReply)
 
-    val thresholdPx = with(density) { 56.dp.toPx() }
-    val dampingConstant = with(density) { 48.dp.toPx() }
+    val showIconPx = with(density) { 20.dp.toPx() }
+    val thresholdPx = with(density) { 50.dp.toPx() }
+    val maxSwipePx = with(density) { 80.dp.toPx() }
+    val dragSlopPx = with(density) { 12.dp.toPx() }
+
     val offsetAnim = remember { Animatable(0f) }
-    var rawDrag by remember { mutableFloatStateOf(0f) }
+    val outerRingAnim = remember { Animatable(0f) }
     var triggeredHaptic by remember { mutableStateOf(false) }
+    var thresholdReached by remember { mutableStateOf(false) }
 
-    val progress = (abs(offsetAnim.value) / thresholdPx).coerceIn(0f, 1.2f)
-    val iconScale by animateFloatAsState(
-        targetValue = if (progress >= 1f) 1.15f else progress.coerceIn(0f, 1f),
-        animationSpec = AstatMotion.bouncySpring(reduceMotion),
-        label = "reply_icon_scale",
+    val absOffset = abs(offsetAnim.value)
+    val indicatorVisible = absOffset >= showIconPx
+    val visibilityProgress by animateFloatAsState(
+        targetValue = if (indicatorVisible) 1f else 0f,
+        animationSpec = AstatMotion.effectsSpring(reduceMotion),
+        label = "reply_visibility",
     )
+    val fillScale by animateFloatAsState(
+        targetValue = if (thresholdReached) 1.06f else 0f,
+        animationSpec = AstatMotion.replyTriggerSpring(reduceMotion),
+        label = "reply_fill_scale",
+    )
+    val arcProgress = ((absOffset - showIconPx) / (thresholdPx - showIconPx)).coerceIn(0f, 1f)
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        rawDrag = 0f
-                        triggeredHaptic = false
-                    },
-                    onDragEnd = {
-                        val shouldReply = abs(offsetAnim.value) >= thresholdPx
-                        if (shouldReply) onTriggerReply()
-                        rawDrag = 0f
-                        triggeredHaptic = false
-                        scope.launch {
-                            offsetAnim.animateTo(
-                                targetValue = 0f,
-                                animationSpec = AstatMotion.spatialSpring(reduceMotion),
-                            )
+                awaitEachPointer {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val pointerId = down.id
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var rawDragX = 0f
+                    var lockedHorizontal = false
+                    var yieldedVertical = false
+
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (!change.pressed) {
+                                if (lockedHorizontal && abs(offsetAnim.value) >= thresholdPx) {
+                                    currentOnTriggerReply()
+                                }
+                                break
+                            }
+
+                            val delta = change.positionChange()
+                            totalDx += delta.x
+                            totalDy += delta.y
+
+                            if (!lockedHorizontal && !yieldedVertical) {
+                                // Telegram direction lock: |dx| > 3 * |dy| prevents accidental swipes during vertical scroll
+                                if (totalDx <= -dragSlopPx && abs(totalDx) > abs(totalDy) * 3f) {
+                                    lockedHorizontal = true
+                                    rawDragX = 0f
+                                } else if (abs(totalDy) > dragSlopPx || totalDx > dragSlopPx) {
+                                    yieldedVertical = true
+                                }
+                            }
+
+                            if (lockedHorizontal) {
+                                change.consume()
+                                rawDragX = (rawDragX + delta.x).coerceAtMost(0f)
+                                val pull = abs(rawDragX)
+                                val dampedPull = if (pull <= thresholdPx) {
+                                    -pull
+                                } else {
+                                    val excess = pull - thresholdPx
+                                    val maxExcess = maxSwipePx - thresholdPx
+                                    -(thresholdPx + maxExcess * (excess / (excess + maxExcess)))
+                                }
+
+                                val reached = abs(dampedPull) >= thresholdPx
+                                if (reached && !triggeredHaptic) {
+                                    triggeredHaptic = true
+                                    thresholdReached = true
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    scope.launch {
+                                        outerRingAnim.snapTo(0f)
+                                        outerRingAnim.animateTo(
+                                            targetValue = 1f,
+                                            animationSpec = AstatMotion.replyRingSpring(reduceMotion),
+                                        )
+                                    }
+                                } else if (!reached && triggeredHaptic) {
+                                    triggeredHaptic = false
+                                    thresholdReached = false
+                                }
+
+                                scope.launch {
+                                    offsetAnim.snapTo(dampedPull)
+                                }
+                            }
                         }
-                    },
-                    onDragCancel = {
-                        rawDrag = 0f
-                        triggeredHaptic = false
-                        scope.launch {
-                            offsetAnim.animateTo(0f, AstatMotion.spatialSpring(reduceMotion))
+                    } finally {
+                        if (lockedHorizontal || offsetAnim.value != 0f) {
+                            triggeredHaptic = false
+                            thresholdReached = false
+                            scope.launch {
+                                offsetAnim.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = AstatMotion.swipeResetTween(reduceMotion),
+                                )
+                            }
                         }
-                    },
-                    onHorizontalDrag = { _, dragAmount ->
-                        rawDrag = (rawDrag + dragAmount).coerceAtMost(0f)
-                        val positivePull = -rawDrag
-                        val damped = -dampingConstant * ln(1f + positivePull / dampingConstant)
-                        if (abs(damped) >= thresholdPx && !triggeredHaptic) {
-                            triggeredHaptic = true
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        scope.launch {
-                            offsetAnim.snapTo(damped)
-                        }
-                    },
-                )
+                    }
+                }
             },
     ) {
-        if (abs(offsetAnim.value) > 4f) {
+        if (visibilityProgress > 0.01f || absOffset > 2f) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 10.dp)
-                    .size(34.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                        alpha = progress.coerceIn(0f, 1f)
-                    }
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .padding(end = 6.dp)
+                    .size(48.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                val outerRingProgress = outerRingAnim.value
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val baseRadius = 16.dp.toPx()
+                    val strokePx = 2.dp.toPx()
+                    val center = Offset(size.width / 2f, size.height / 2f)
+
+                    if (visibilityProgress > 0.01f) {
+                        val radius = baseRadius * visibilityProgress
+                        // Subtle translucent base badge
+                        drawCircle(
+                            color = surfaceColor.copy(alpha = 0.78f * visibilityProgress),
+                            radius = radius,
+                            center = center,
+                        )
+
+                        // Stage 2 (20dp -> 50dp): live 0..360 degree progress arc
+                        if (fillScale < 0.05f && arcProgress > 0f) {
+                            val inset = strokePx / 2f
+                            val arcRadius = (radius - inset).coerceAtLeast(1f)
+                            drawArc(
+                                color = primaryColor.copy(alpha = visibilityProgress),
+                                startAngle = -90f,
+                                sweepAngle = 360f * arcProgress,
+                                useCenter = false,
+                                topLeft = Offset(center.x - arcRadius, center.y - arcRadius),
+                                size = Size(arcRadius * 2f, arcRadius * 2f),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                            )
+                        }
+                    }
+
+                    // Stage 3 (>= 50dp): bouncy solid cobalt fill + expanding confirmation ripple ring
+                    if (fillScale > 0.01f) {
+                        drawCircle(
+                            color = primaryColor,
+                            radius = baseRadius * fillScale,
+                            center = center,
+                        )
+                    }
+
+                    if (thresholdReached && outerRingProgress in 0.01f..0.99f) {
+                        val outRadius = baseRadius * (1f + 0.65f * outerRingProgress)
+                        val ringStroke = (strokePx * (1f - outerRingProgress)).coerceAtLeast(0.5f)
+                        drawCircle(
+                            color = primaryColor.copy(alpha = (1f - outerRingProgress) * 0.8f),
+                            radius = outRadius,
+                            center = center,
+                            style = Stroke(width = ringStroke),
+                        )
+                    }
+                }
+
+                val iconScale = if (fillScale > 0.05f) fillScale else visibilityProgress
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Reply,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp),
+                    tint = if (fillScale > 0.45f) onPrimaryColor else onSurfaceColor,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                            alpha = visibilityProgress.coerceIn(0f, 1f)
+                        },
                 )
             }
         }
@@ -1135,12 +1345,12 @@ private fun ModernBubbleRow(
 
     val topInner by animateDpAsState(
         targetValue = if (isGroupedWithPrev) 5.dp else 18.dp,
-        animationSpec = AstatMotion.enterTween(reduceMotion, 160),
+        animationSpec = AstatMotion.telegramTween(reduceMotion, 220),
         label = "bubble_top_inner",
     )
     val bottomInner by animateDpAsState(
         targetValue = if (isGroupedWithNext) 5.dp else 6.dp,
-        animationSpec = AstatMotion.enterTween(reduceMotion, 160),
+        animationSpec = AstatMotion.telegramTween(reduceMotion, 220),
         label = "bubble_bottom_inner",
     )
 
@@ -1473,14 +1683,19 @@ private fun BubbleTimestampMeta(
 }
 
 @Composable
-private fun DateSeparatorPill(date: LocalDate) {
+private fun formatDateLabel(date: LocalDate): String {
     val today = remember { LocalDate.now(ZoneId.systemDefault()) }
-    val astatColors = LocalAstatColors.current
-    val label = when (date) {
+    return when (date) {
         today -> stringResource(R.string.chat_date_today)
         today.minusDays(1) -> stringResource(R.string.chat_date_yesterday)
         else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     }
+}
+
+@Composable
+private fun DateSeparatorPill(date: LocalDate) {
+    val astatColors = LocalAstatColors.current
+    val label = formatDateLabel(date)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1501,6 +1716,209 @@ private fun DateSeparatorPill(date: LocalDate) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun FloatingDatePill(
+    date: LocalDate,
+    hazeState: dev.chrisbanes.haze.HazeState,
+) {
+    val label = formatDateLabel(date)
+    GlassSurface(
+        hazeState = hazeState,
+        shape = CircleShape,
+        elevation = 6.dp,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun SlashCommandGlassDrawer(
+    commands: List<SlashCommandSpec>,
+    showCategoryTabs: Boolean,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onSelectCommand: (SlashCommandSpec) -> Unit,
+) {
+    val astatColors = LocalAstatColors.current
+    var selectedCategory by remember(showCategoryTabs) {
+        mutableStateOf(SlashCommandCategory.ALL)
+    }
+    val visibleCommands = remember(commands, selectedCategory, showCategoryTabs) {
+        if (!showCategoryTabs || selectedCategory == SlashCommandCategory.ALL) {
+            commands
+        } else {
+            commands.filter { it.category == selectedCategory }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+    ) {
+        GlassSurface(
+            hazeState = hazeState,
+            shape = RoundedCornerShape(22.dp),
+            elevation = 10.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_commands_title),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_commands_hint),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+
+                if (showCategoryTabs) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(SlashCommandCategory.entries, key = { it.name }) { category ->
+                            val selected = category == selectedCategory
+                            Surface(
+                                onClick = { selectedCategory = category },
+                                shape = CircleShape,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = if (selected) null else BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                            ) {
+                                Text(
+                                    text = stringResource(category.labelRes),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = astatColors.subtleDivider,
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 224.dp),
+                ) {
+                    itemsIndexed(visibleCommands, key = { _, spec -> spec.command }) { index, spec ->
+                        val isTopMatch = index == 0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isTopMatch) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                )
+                                .clickable { onSelectCommand(spec) }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isTopMatch) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    border = BorderStroke(
+                                        0.5.dp,
+                                        if (isTopMatch) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                        } else {
+                                            astatColors.bubbleBorder
+                                        },
+                                    ),
+                                ) {
+                                    Text(
+                                        text = spec.syntaxLabel,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = if (isTopMatch) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(spec.descriptionRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        if (index < visibleCommands.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = astatColors.subtleDivider,
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1839,10 +2257,10 @@ private fun ChatComposerBar(
             Column(modifier = Modifier.fillMaxWidth()) {
                 AnimatedVisibility(
                     visible = replyingTo != null,
-                    enter = expandVertically(AstatMotion.enterTween(reduceMotion, 190)) +
-                        fadeIn(AstatMotion.enterTween(reduceMotion, 160)),
-                    exit = shrinkVertically(AstatMotion.exitTween(reduceMotion, 140)) +
-                        fadeOut(AstatMotion.exitTween(reduceMotion, 110)),
+                    enter = expandVertically(AstatMotion.telegramTween(reduceMotion)) +
+                        fadeIn(AstatMotion.telegramTween(reduceMotion, 200)),
+                    exit = shrinkVertically(AstatMotion.telegramTween(reduceMotion, 180)) +
+                        fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
                 ) {
                     replyingTo?.let { target ->
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -2004,92 +2422,149 @@ private fun MessageContextMenuOverlay(
     onReact: (String) -> Unit,
     onReply: () -> Unit,
     onCopy: () -> Unit,
+    onMention: () -> Unit,
+    onWhois: () -> Unit,
     onInspectRaw: () -> Unit,
 ) {
     val astatColors = LocalAstatColors.current
+    val bubbleAlignment = if (message.isMine) Alignment.End else Alignment.Start
+    val outgoingBrush = remember(astatColors.outgoingBubbleTop, astatColors.outgoingBubble) {
+        Brush.verticalGradient(
+            colors = listOf(astatColors.outgoingBubbleTop, astatColors.outgoingBubble),
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.48f))
-            .clickable(onClick = onDismiss)
-            .padding(horizontal = 20.dp),
+            .background(Color.Black.copy(alpha = 0.44f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            )
+            .padding(horizontal = 18.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = false, onClick = {}),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = bubbleAlignment,
         ) {
-            // Quick reaction bar
+            // Floating Quick-Reaction Pill Bar anchored above the focused bubble
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
                 border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
-                tonalElevation = 6.dp,
+                shadowElevation = 10.dp,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     QUICK_REACTIONS.forEach { emoji ->
+                        val reactedByMe = message.reactions.any { it.emoji == emoji && it.reactedByMe }
                         Surface(
                             onClick = { onReact(emoji) },
                             shape = CircleShape,
-                            color = Color.Transparent,
+                            color = if (reactedByMe) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.Transparent
+                            },
                         ) {
                             Text(
                                 text = emoji,
-                                fontSize = 22.sp,
-                                modifier = Modifier.padding(6.dp),
+                                fontSize = 21.sp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                             )
                         }
                     }
                 }
             }
 
-            // Highlighted message preview with partial text selection support
+            // Sharp Focused Message Bubble with partial text selection support
+            val bubbleShape = RoundedCornerShape(20.dp)
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
-                tonalElevation = 4.dp,
-                modifier = Modifier.fillMaxWidth(),
+                shape = bubbleShape,
+                color = if (message.isMine) Color.Transparent else astatColors.incomingBubble,
+                border = if (message.isMine) null else BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .widthIn(max = 328.dp)
+                    .fillMaxWidth()
+                    .clip(bubbleShape)
+                    .then(if (message.isMine) Modifier.background(outgoingBrush) else Modifier),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = message.senderNick,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
+                val primaryTextColor = if (message.isMine) astatColors.outgoingOnBubble else astatColors.incomingOnBubble
+                val secondaryTextColor = if (message.isMine) astatColors.outgoingSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = message.senderNick,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (message.isMine) {
+                                astatColors.outgoingOnBubble
+                            } else {
+                                nickAccentColor(message.senderColorSeed, astatColors.isDark)
+                            },
+                        )
+                        Text(
+                            text = formatMsgTime(message.timestampEpochMs),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = secondaryTextColor,
+                        )
+                    }
+
+                    message.replyTo?.let { reply ->
+                        ReplyQuoteStrip(
+                            senderNick = reply.senderNick.ifBlank { "..." },
+                            excerpt = reply.excerpt,
+                            isOutgoing = message.isMine,
+                        )
+                    }
+
                     SelectionContainer {
                         Text(
                             text = IrcTextFormatter.stripFormatting(message.rawContent),
                             style = MaterialTheme.typography.bodyMedium,
+                            color = primaryTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 220.dp)
+                                .heightIn(max = 200.dp)
                                 .verticalScroll(rememberScrollState()),
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
                         text = stringResource(R.string.chat_select_hint),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryTextColor,
                     )
                 }
             }
 
-            // Context actions
+            // Anchored Compact Glass Context Menu (aligned to bubble side)
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
                 border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
-                tonalElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth(),
+                shadowElevation = 12.dp,
+                modifier = Modifier.widthIn(min = 232.dp, max = 276.dp),
             ) {
                 Column {
                     ContextActionRow(
@@ -2097,27 +2572,58 @@ private fun MessageContextMenuOverlay(
                         label = stringResource(R.string.chat_action_reply),
                         onClick = onReply,
                     )
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = astatColors.subtleDivider,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
                     ContextActionRow(
                         icon = Icons.Rounded.ContentCopy,
                         label = stringResource(R.string.chat_action_copy),
                         onClick = onCopy,
                     )
+                    if (!message.isMine && message.senderNick.isNotBlank()) {
+                        ContextActionRow(
+                            icon = Icons.Rounded.AlternateEmail,
+                            label = stringResource(R.string.chat_action_mention, message.senderNick),
+                            onClick = onMention,
+                        )
+                    }
                     HorizontalDivider(
                         thickness = 0.5.dp,
                         color = astatColors.subtleDivider,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
+                    if (message.senderNick.isNotBlank()) {
+                        ContextActionRow(
+                            icon = Icons.Rounded.Person,
+                            label = stringResource(R.string.chat_action_whois, message.senderNick),
+                            onClick = onWhois,
+                        )
+                    }
                     ContextActionRow(
                         icon = Icons.Rounded.Code,
                         label = stringResource(R.string.chat_action_raw),
                         onClick = onInspectRaw,
                     )
                 }
+            }
+
+            // Compact IRCv3 Telemetry Strip below context menu
+            val shortMsgId = message.msgId.takeIf { it.isNotBlank() }?.let { id ->
+                if (id.length > 12) "${id.take(5)}…${id.takeLast(4)}" else id
+            }
+            val telemetryText = if (shortMsgId != null) {
+                "msgid: $shortMsgId · ${formatMsgTimeWithSeconds(message.timestampEpochMs)}"
+            } else {
+                formatMsgTimeWithSeconds(message.timestampEpochMs)
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+            ) {
+                Text(
+                    text = telemetryText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
             }
         }
     }
@@ -2133,26 +2639,34 @@ private fun ContextActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(19.dp),
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 private val MSG_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val MSG_TIME_SECONDS_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 private fun formatMsgTime(epochMs: Long): String =
     Instant.ofEpochMilli(epochMs)
         .atZone(ZoneId.systemDefault())
         .format(MSG_TIME_FORMATTER)
+
+private fun formatMsgTimeWithSeconds(epochMs: Long): String =
+    Instant.ofEpochMilli(epochMs)
+        .atZone(ZoneId.systemDefault())
+        .format(MSG_TIME_SECONDS_FORMATTER)

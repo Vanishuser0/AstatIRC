@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>AstatIRC — Whois Sora</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#93000a",
+            "secondary": "#bbc7dc",
+            "on-background": "#e1e2ed",
+            "on-tertiary-fixed": "#341100",
+            "surface-dim": "#11131b",
+            "surface-container": "#1d1f27",
+            "outline-variant": "#424654",
+            "inverse-surface": "#e1e2ed",
+            "surface-container-lowest": "#0c0e15",
+            "on-secondary-fixed": "#101c2c",
+            "surface-variant": "#32343d",
+            "primary-container": "#2f6fed",
+            "signal-emerald": "#22C55E",
+            "tertiary-fixed-dim": "#ffb691",
+            "on-surface": "#e1e2ed",
+            "surface-container-highest": "#32343d",
+            "alert-crimson": "#EF4444",
+            "midnight-harbor-surface": "#131D2A",
+            "secondary-container": "#3c4759",
+            "primary": "#b1c5ff",
+            "on-surface-variant": "#c2c6d7",
+            "error": "#ffb4ab",
+            "on-tertiary-fixed-variant": "#793100",
+            "incoming-bubble-slate": "#162230",
+            "on-secondary-fixed-variant": "#3c4759",
+            "whisper-divider": "#1D2B3B",
+            "tertiary-fixed": "#ffdbcb",
+            "primary-fixed-dim": "#b1c5ff",
+            "inverse-on-surface": "#2e3038",
+            "surface-bright": "#373941",
+            "on-error-container": "#ffdad6",
+            "inverse-primary": "#0056d0",
+            "surface": "#11131b",
+            "secondary-fixed": "#d7e3f9",
+            "background": "#11131b",
+            "steel-slate-muted": "#8BA0B8",
+            "outline": "#8c90a0",
+            "cobalt-highlight-text": "#EBF2FF",
+            "secondary-fixed-dim": "#bbc7dc",
+            "tertiary-container": "#c45400",
+            "surface-container-high": "#272a32",
+            "on-tertiary-container": "#ffffff",
+            "elevated-slate-glass": "#182434",
+            "mention-amber": "#F59E0B",
+            "surface-container-low": "#191b23",
+            "on-primary-container": "#ffffff",
+            "on-error": "#690005",
+            "on-primary-fixed-variant": "#0040a0",
+            "cobalt-signal-blue": "#2F6FED",
+            "on-secondary-container": "#aab6cb",
+            "on-tertiary": "#552000",
+            "surface-tint": "#b1c5ff",
+            "primary-fixed": "#dae2ff",
+            "crisp-frost-ink": "#F2F6FC",
+            "on-secondary": "#253142",
+            "on-primary": "#002c72",
+            "tertiary": "#ffb691",
+            "on-primary-fixed": "#001847",
+            "obsidian-slate-canvas": "#0B121B"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "16px",
+            "space-md": "12px",
+            "space-lg": "16px",
+            "gutter": "12px",
+            "space-xs": "3px",
+            "space-xl": "24px",
+            "space-sm": "6px"
+          },
+          "fontFamily": {
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["JetBrains Mono"],
+            "label-md": ["JetBrains Mono"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "headline-md": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "headline-lg": ["Space Grotesk"],
+            "headline-sm": ["Space Grotesk"]
+          },
+          "fontSize": {
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .glass-specular {
+      box-shadow: inset 0 0.5px 0 0 rgba(255, 255, 255, 0.22), 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md min-h-screen flex justify-center selection:bg-cobalt-signal-blue/30 selection:text-cobalt-highlight-text overflow-hidden">
+<!-- Mobile Viewport Frame -->
+<div class="relative w-full max-w-md min-h-screen bg-obsidian-slate-canvas overflow-hidden flex flex-col">
+<!-- 1. Dimmed Background Channel Context (#ircv3-spec on Libera.Chat) -->
+<div aria-hidden="true" class="absolute inset-0 flex flex-col pointer-events-none select-none opacity-65">
+<!-- Top Floating Glass Island (TopAppBar) -->
+<header class="mx-4 mt-3 px-4 py-3 rounded-lg bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg flex items-center justify-between glass-specular">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-[22px]">terminal</span>
+<div>
+<div class="font-headline-sm text-headline-sm text-crisp-frost-ink leading-tight">#ircv3-spec</div>
+<div class="font-label-sm text-label-sm text-steel-slate-muted">Libera.Chat · 142 users</div>
+</div>
+</div>
+<span class="material-symbols-outlined text-signal-emerald text-[20px]">done_all</span>
+</header>
+<!-- Underlying Channel Message Stream -->
+<div class="px-4 pt-5 space-y-3">
+<div class="flex items-start gap-3">
+<div class="w-8 h-8 rounded-full bg-incoming-bubble-slate flex items-center justify-center font-label-md text-label-md text-primary shrink-0">S</div>
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-body-sm text-body-sm font-semibold text-crisp-frost-ink">Sora</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:08</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Updated the <span class="font-label-sm text-label-sm text-primary">draft/multiline</span> batching notes for mobile clients.</p>
+</div>
+</div>
+<div class="flex items-start gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center font-label-md text-label-md text-secondary shrink-0">K</div>
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-body-sm text-body-sm font-semibold text-crisp-frost-ink">kyle_m</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:10</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Looks clean. Does SASL EXTERNAL still negotiate before CAP END?</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Soft Dark Translucent Dim Scrim -->
+<div class="fixed inset-0 max-w-md mx-auto bg-obsidian-slate-canvas/65 backdrop-blur-[2px] z-20 transition-opacity duration-200" id="modal-scrim"></div>
+<!-- 2. Whois User Inspection Glass Sheet (Anchored Bottom Modal Card) -->
+<section aria-labelledby="whois-nickname" aria-modal="true" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-30 bg-elevated-slate-glass/85 backdrop-blur-xl rounded-t-lg glass-specular flex flex-col transition-transform duration-300 ease-out" id="whois-sheet" role="dialog">
+<!-- Centered Drag Handle Bar -->
+<div class="w-full flex justify-center pt-3 pb-2">
+<div class="w-10 h-1 rounded-full bg-steel-slate-muted/40"></div>
+</div>
+<div class="px-4 pb-6 space-y-4">
+<!-- Identity Header Row -->
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3 min-w-0">
+<!-- Circular User Avatar + Inline Live Availability Dot -->
+<div class="relative shrink-0">
+<img class="w-14 h-14 rounded-full object-cover ring-1 ring-whisper-divider" data-alt="A crisp, modern digital portrait of a technical software engineer in a dimly lit minimalist workspace, illuminated by cool cobalt blue and soft slate monitor glow. The aesthetic is sleek, dark-mode, and futuristic with clean glassmorphism reflections, deep obsidian shadows, and subtle cyan highlights, matching a high-precision dark-slate technical messaging interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAG2bTsUoqXqfxQ5wpTBTfPbE42P5FD3i10CMxA9ELY79nMZR_xx7mVlPHaojQxFmoLQrxEifk_4EyMQYuXCypNxfjNkfvwCc59vFsSqJq-cpxOjOG-O31WpTHfgWBCYIB5bNO5qINzQiV6jptVnOu2adCkzwvGpLmPRw2RAywXTSvDiLgXaN8V7hiCb0YMz16gLT_kkG9QUSFYxJlkuTt-NxebT3vIYe_E1IZtt6Jr5196LTz-vyaZK4yg2_nVTw"/>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-signal-emerald ring-2 ring-elevated-slate-glass" title="Online"></span>
+</div>
+<!-- Nickname, @op Badge, IRCv3 Account Tag & Hostmask -->
+<div class="min-w-0 pt-0.5">
+<div class="flex items-center gap-2 flex-wrap">
+<h1 class="font-headline-md text-headline-md text-crisp-frost-ink" id="whois-nickname">Sora</h1>
+<span class="px-2 py-0.5 rounded-full bg-cobalt-signal-blue/20 text-cobalt-highlight-text font-label-sm text-label-sm">@op</span>
+<span class="px-2 py-0.5 rounded-full bg-midnight-harbor-surface text-steel-slate-muted font-label-sm text-label-sm">account: sora-dev</span>
+</div>
+<p class="mt-1 font-label-md text-label-md text-steel-slate-muted select-all truncate" id="hostmask-text">
+                sora!~sora@libera/staff/sora-dev
+              </p>
+</div>
+</div>
+<!-- Trailing Close Icon Button -->
+<button aria-label="Close Whois sheet" class="w-10 h-10 -mr-1 -mt-1 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200 shrink-0" id="close-sheet-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Primary Quick-Action Strip -->
+<div class="grid grid-cols-3 gap-2">
+<button class="min-h-[44px] px-3 rounded-full bg-cobalt-signal-blue text-on-primary-container font-body-sm text-body-sm font-medium flex items-center justify-center gap-1.5 hover:opacity-95 active:scale-95 transition-all duration-200" data-action="Direct Message" type="button">
+<span class="material-symbols-outlined text-[17px]">chat_bubble</span>
+<span class="truncate">Direct Message</span>
+</button>
+<button class="min-h-[44px] px-3 rounded-full bg-midnight-harbor-surface text-crisp-frost-ink font-body-sm text-body-sm font-medium flex items-center justify-center gap-1.5 hover:bg-surface-container-high active:scale-95 transition-all duration-200" data-action="Mention @Sora" type="button">
+<span class="material-symbols-outlined text-[17px] text-primary">alternate_email</span>
+<span class="truncate">Mention @Sora</span>
+</button>
+<button class="min-h-[44px] px-3 rounded-full bg-midnight-harbor-surface text-crisp-frost-ink font-body-sm text-body-sm font-medium flex items-center justify-center gap-1.5 hover:bg-surface-container-high active:scale-95 transition-all duration-200" id="copy-hostmask-btn" type="button">
+<span class="material-symbols-outlined text-[17px] text-steel-slate-muted">content_copy</span>
+<span class="truncate" id="copy-hostmask-label">Copy Hostmask</span>
+</button>
+</div>
+<!-- Protocol Telemetry Grid (Grouped Secondary Surface) -->
+<div class="rounded-DEFAULT bg-midnight-harbor-surface overflow-hidden divide-y divide-whisper-divider">
+<div class="px-3.5 py-2.5 flex items-center justify-between gap-4">
+<span class="font-label-md text-label-md text-steel-slate-muted shrink-0">Server</span>
+<span class="font-label-md text-label-md text-crisp-frost-ink text-right truncate">calcium.libera.chat (TLS 1.3)</span>
+</div>
+<div class="px-3.5 py-2.5 flex items-center justify-between gap-4">
+<span class="font-label-md text-label-md text-steel-slate-muted shrink-0">Idle / Sign-on</span>
+<span class="font-label-md text-label-md text-crisp-frost-ink text-right truncate" id="idle-value">4m 18s · Signed on 09:12 UTC</span>
+</div>
+<div class="px-3.5 py-2.5 flex items-center justify-between gap-4">
+<span class="font-label-md text-label-md text-steel-slate-muted shrink-0">Realname</span>
+<span class="font-body-sm text-body-sm text-crisp-frost-ink text-right truncate">Sora Takahashi · IRCv3 Maintainer</span>
+</div>
+<div class="px-3.5 py-2.5 flex items-center justify-between gap-4">
+<span class="font-label-md text-label-md text-steel-slate-muted shrink-0">Status</span>
+<span class="font-body-sm text-body-sm text-signal-emerald text-right truncate flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px]">verified_user</span>
+<span>Connected via secure SASL EXTERNAL</span>
+</span>
+</div>
+</div>
+<!-- Shared Channels Section -->
+<div class="space-y-2">
+<div class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider">CHANNELS (4)</div>
+<div class="flex flex-wrap gap-2">
+<button class="px-3 py-1.5 rounded-full bg-cobalt-signal-blue/15 text-cobalt-highlight-text font-label-md text-label-md hover:bg-cobalt-signal-blue/25 active:scale-95 transition-all duration-200" data-channel="@#ircv3-spec" type="button">
+              @#ircv3-spec
+            </button>
+<button class="px-3 py-1.5 rounded-full bg-midnight-harbor-surface text-crisp-frost-ink font-label-md text-label-md hover:bg-surface-container-high active:scale-95 transition-all duration-200" data-channel="+#libera" type="button">
+              +#libera
+            </button>
+<button class="px-3 py-1.5 rounded-full bg-midnight-harbor-surface text-steel-slate-muted font-label-md text-label-md hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" data-channel="#kotlin-lang" type="button">
+              #kotlin-lang
+            </button>
+<button class="px-3 py-1.5 rounded-full bg-midnight-harbor-surface text-steel-slate-muted font-label-md text-label-md hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" data-channel="#android-dev" type="button">
+              #android-dev
+            </button>
+</div>
+</div>
+<!-- Secondary Utility Footer Row -->
+<div class="pt-1 pb-2 flex items-center justify-between border-t border-whisper-divider">
+<button class="min-h-[44px] px-2 -ml-2 rounded-lg text-alert-crimson font-body-sm text-body-sm font-medium flex items-center gap-1.5 hover:bg-alert-crimson/10 active:scale-95 transition-all duration-200" data-action="Ignore User" type="button">
+<span class="material-symbols-outlined text-[18px]">block</span>
+<span>Ignore User</span>
+</button>
+<button class="min-h-[44px] px-2 -mr-2 rounded-lg text-steel-slate-muted font-body-sm text-body-sm font-medium flex items-center gap-1.5 hover:text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all duration-200" id="refresh-whois-btn" type="button">
+<span class="material-symbols-outlined text-[18px] transition-transform duration-500" id="refresh-icon">refresh</span>
+<span>Refresh WHOIS</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Subtle Feedback Toast -->
+<div class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-midnight-harbor-surface/95 text-crisp-frost-ink font-label-md text-label-md shadow-lg opacity-0 pointer-events-none transition-opacity duration-200" id="toast"></div>
+</div>
+<script>
+    const toastEl = document.getElementById('toast');
+    let toastTimer;
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove('opacity-0');
+      toastEl.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('opacity-100');
+        toastEl.classList.add('opacity-0');
+      }, 2000);
+    }
+
+    document.getElementById('copy-hostmask-btn').addEventListener('click', () => {
+      const hostmask = document.getElementById('hostmask-text').textContent.trim();
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(hostmask).catch(() => {});
+      }
+      const label = document.getElementById('copy-hostmask-label');
+      label.textContent = 'Copied!';
+      showToast('Hostmask copied to clipboard');
+      setTimeout(() => {
+        label.textContent = 'Copy Hostmask';
+      }, 1800);
+    });
+
+    document.getElementById('refresh-whois-btn').addEventListener('click', () => {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('rotate-180');
+      setTimeout(() => {
+        icon.classList.remove('rotate-180');
+        document.getElementById('idle-value').textContent = '4m 19s · Signed on 09:12 UTC';
+        showToast('WHOIS telemetry refreshed');
+      }, 450);
+    });
+
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        showToast(btn.getAttribute('data-action') + ' selected');
+      });
+    });
+
+    document.querySelectorAll('[data-channel]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        showToast('Switching to ' + chip.getAttribute('data-channel'));
+      });
+    });
+
+    document.getElementById('close-sheet-btn').addEventListener('click', () => {
+      const sheet = document.getElementById('whois-sheet');
+      const scrim = document.getElementById('modal-scrim');
+      sheet.classList.add('translate-y-full');
+      scrim.classList.add('opacity-0');
+      setTimeout(() => {
+        sheet.classList.remove('translate-y-full');
+        scrim.classList.remove('opacity-0');
+      }, 1200);
+    });
+  </script>
+</body></html>
