@@ -42,7 +42,7 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val astatColors = LocalAstatColors.current
-    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val glassBase = astatColors.glassTint
     val canUseRealtimeBlur = hazeState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val rimBrush = Brush.verticalGradient(
@@ -52,26 +52,34 @@ fun GlassSurface(
         ),
     )
 
+    val sheenBrush = Brush.verticalGradient(
+        colors = if (astatColors.isDark) {
+            listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)
+        } else {
+            listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)
+        },
+    )
+
     val tintAlpha = when {
-        useThickMaterial && astatColors.isDark -> 0.86f
-        useThickMaterial && !astatColors.isDark -> 0.90f
-        astatColors.isDark -> 0.76f
-        else -> 0.82f
+        useThickMaterial && astatColors.isDark -> 0.84f
+        useThickMaterial && !astatColors.isDark -> 0.88f
+        astatColors.isDark -> 0.72f
+        else -> 0.78f
     }
 
     val hazeStyle = HazeDefaults.style(
-        backgroundColor = surfaceColor,
-        tint = HazeTint(surfaceColor.copy(alpha = tintAlpha)),
-        blurRadius = 22.dp,
-        noiseFactor = 0.08f,
+        backgroundColor = glassBase,
+        tint = HazeTint(glassBase.copy(alpha = tintAlpha)),
+        blurRadius = 26.dp,
+        noiseFactor = 0.04f,
     )
 
     val surfaceModifier = modifier
         .shadow(
             elevation = elevation,
             shape = shape,
-            ambientColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.14f),
-            spotColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.18f),
+            ambientColor = MaterialTheme.colorScheme.scrim.copy(alpha = if (astatColors.isDark) 0.28f else 0.10f),
+            spotColor = MaterialTheme.colorScheme.scrim.copy(alpha = if (astatColors.isDark) 0.34f else 0.14f),
         )
         .clip(shape)
         .then(
@@ -84,7 +92,8 @@ fun GlassSurface(
                 Modifier.background(astatColors.fallbackGlassTint)
             },
         )
-        .border(BorderStroke(1.dp, rimBrush), shape)
+        .background(sheenBrush)
+        .border(BorderStroke(0.85.dp, rimBrush), shape)
 
     Box(modifier = surfaceModifier) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {

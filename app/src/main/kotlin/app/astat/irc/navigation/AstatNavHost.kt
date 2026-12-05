@@ -2,7 +2,6 @@ package app.astat.irc.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.feature.chat.ChatRoute
@@ -29,8 +29,6 @@ data object HomeRouteDestination
 
 @Serializable
 data class ChatRouteDestination(val channelId: String)
-
-private val PushEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 fun AstatNavHost(
@@ -50,12 +48,17 @@ fun AstatNavHost(
         onConsumedChannelId()
     }
 
-    val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(
-        durationMillis = if (reduceMotion) 0 else 280,
-        easing = PushEasing,
+    val enterSlideSpec = tween<androidx.compose.ui.unit.IntOffset>(
+        durationMillis = if (reduceMotion) 0 else 240,
+        easing = AstatMotion.EaseOut,
+    )
+    val exitSlideSpec = tween<androidx.compose.ui.unit.IntOffset>(
+        durationMillis = if (reduceMotion) 0 else 200,
+        easing = AstatMotion.EaseOut,
     )
     val fadeSpec = tween<Float>(
-        durationMillis = if (reduceMotion) 0 else 220,
+        durationMillis = if (reduceMotion) 0 else 180,
+        easing = AstatMotion.EaseOut,
     )
 
     Surface(
@@ -70,32 +73,32 @@ fun AstatNavHost(
                 if (reduceMotion) {
                     EnterTransition.None
                 } else {
-                    slideInHorizontally(slideSpec) { fullWidth -> fullWidth } +
-                        fadeIn(tween(180))
+                    slideInHorizontally(enterSlideSpec) { fullWidth -> fullWidth } +
+                        fadeIn(tween(160, easing = AstatMotion.EaseOut))
                 }
             },
             exitTransition = {
                 if (reduceMotion) {
                     ExitTransition.None
                 } else {
-                    slideOutHorizontally(slideSpec) { fullWidth -> -(fullWidth * 0.22f).toInt() } +
-                        fadeOut(fadeSpec, targetAlpha = 0.55f)
+                    slideOutHorizontally(enterSlideSpec) { fullWidth -> -(fullWidth * 0.20f).toInt() } +
+                        fadeOut(fadeSpec, targetAlpha = 0.65f)
                 }
             },
             popEnterTransition = {
                 if (reduceMotion) {
                     EnterTransition.None
                 } else {
-                    slideInHorizontally(slideSpec) { fullWidth -> -(fullWidth * 0.22f).toInt() } +
-                        fadeIn(fadeSpec, initialAlpha = 0.55f)
+                    slideInHorizontally(exitSlideSpec) { fullWidth -> -(fullWidth * 0.20f).toInt() } +
+                        fadeIn(fadeSpec, initialAlpha = 0.65f)
                 }
             },
             popExitTransition = {
                 if (reduceMotion) {
                     ExitTransition.None
                 } else {
-                    slideOutHorizontally(slideSpec) { fullWidth -> fullWidth } +
-                        fadeOut(tween(200))
+                    slideOutHorizontally(exitSlideSpec) { fullWidth -> fullWidth } +
+                        fadeOut(tween(160, easing = AstatMotion.EaseOut))
                 }
             },
         ) {

@@ -34,7 +34,9 @@ import app.astat.irc.core.model.ThemeMode
 @Immutable
 data class AstatExtendedColors(
     val isDark: Boolean,
+    val canvasSurface: Color,
     val outgoingBubble: Color,
+    val outgoingBubbleTop: Color,
     val outgoingOnBubble: Color,
     val outgoingSecondary: Color,
     val incomingBubble: Color,
@@ -48,6 +50,7 @@ data class AstatExtendedColors(
     val onlineGreen: Color,
     val connectingAmber: Color,
     val errorRose: Color,
+    val glassTint: Color,
     val glassRimTop: Color,
     val glassRimBottom: Color,
     val fallbackGlassTint: Color,
@@ -97,12 +100,14 @@ private val AstatTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelSmall = TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontFamily = FontFamily.Default,
+        fontFeatureSettings = "tnum",
     ),
 )
 
@@ -164,39 +169,39 @@ private fun presetColorScheme(preset: AccentPreset, isDark: Boolean): ColorSchem
     }
     return if (isDark) {
         darkColorScheme(
-            primary = primary.copy(alpha = 0.94f),
+            primary = primary.copy(alpha = 0.96f),
             onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = primary.copy(alpha = 0.24f),
+            primaryContainer = primary.copy(alpha = 0.22f),
             onPrimaryContainer = Color(0xFFEAF0FF),
             secondary = secondary,
-            background = Color(0xFF0E1621),
-            surface = Color(0xFF17212B),
-            surfaceContainerLowest = Color(0xFF0A1018),
-            surfaceContainerLow = Color(0xFF17212B),
-            surfaceContainer = Color(0xFF1D2936),
-            surfaceContainerHigh = Color(0xFF233242),
-            surfaceContainerHighest = Color(0xFF2B3C4E),
+            background = Color(0xFF0A111A),
+            surface = Color(0xFF0E1621),
+            surfaceContainerLowest = Color(0xFF080E15),
+            surfaceContainerLow = Color(0xFF131D2A),
+            surfaceContainer = Color(0xFF182433),
+            surfaceContainerHigh = Color(0xFF1F2E40),
+            surfaceContainerHighest = Color(0xFF27394F),
             onSurface = Color(0xFFF3F6FC),
             onSurfaceVariant = Color(0xFF8CA0B8),
-            outlineVariant = Color(0xFF243446),
+            outlineVariant = Color(0xFF233346),
         )
     } else {
         lightColorScheme(
             primary = primary,
             onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = primary.copy(alpha = 0.14f),
+            primaryContainer = primary.copy(alpha = 0.13f),
             onPrimaryContainer = primary.copy(alpha = 0.95f),
             secondary = secondary,
-            background = Color(0xFFEFF3F8),
+            background = Color(0xFFF3F6FA),
             surface = Color(0xFFFFFFFF),
             surfaceContainerLowest = Color(0xFFFFFFFF),
             surfaceContainerLow = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFF3F6FA),
-            surfaceContainerHigh = Color(0xFFE8EEF6),
-            surfaceContainerHighest = Color(0xFFDAE3EF),
-            onSurface = Color(0xFF121822),
-            onSurfaceVariant = Color(0xFF5D6C80),
-            outlineVariant = Color(0xFFD5DFEC),
+            surfaceContainer = Color(0xFFF4F7FB),
+            surfaceContainerHigh = Color(0xFFE9EFF6),
+            surfaceContainerHighest = Color(0xFFDBE4F0),
+            onSurface = Color(0xFF111722),
+            onSurfaceVariant = Color(0xFF5C6B7F),
+            outlineVariant = Color(0xFFD6E0ED),
         )
     }
 }
@@ -205,48 +210,54 @@ private fun lightExtendedColors(primary: Color): AstatExtendedColors {
     val safeBubbleBg = if (primary.luminance() > 0.34f) lerp(primary, Color(0xFF0F172A), 0.26f) else primary
     return AstatExtendedColors(
         isDark = false,
+        canvasSurface = Color(0xFFFFFFFF),
         outgoingBubble = safeBubbleBg,
+        outgoingBubbleTop = lerp(safeBubbleBg, Color.White, 0.10f),
         outgoingOnBubble = Color.White,
         outgoingSecondary = lerp(safeBubbleBg, Color.White, 0.72f),
         incomingBubble = Color(0xFFFFFFFF),
-        incomingOnBubble = Color(0xFF121822),
+        incomingOnBubble = Color(0xFF111722),
         bubbleBorder = Color(0x140F172A),
-        subtleDivider = Color(0x140F172A),
-        mentionContainer = Color(0xFFFFF5E8),
+        subtleDivider = Color(0x120F172A),
+        mentionContainer = Color(0xFFFFF6EA),
         mentionAccent = Color(0xFFD97706),
         codeBackground = Color(0xFFF1F5FA),
         codeBorder = Color(0xFFD5DFEC),
         onlineGreen = Color(0xFF16A34A),
         connectingAmber = Color(0xFFD97706),
         errorRose = Color(0xFFDC2626),
-        glassRimTop = Color.White.copy(alpha = 0.78f),
-        glassRimBottom = Color(0xFF94A3B8).copy(alpha = 0.18f),
-        fallbackGlassTint = Color(0xFFF9FBFE).copy(alpha = 0.95f),
+        glassTint = Color(0xFFFCFDFF),
+        glassRimTop = Color.White.copy(alpha = 0.94f),
+        glassRimBottom = Color(0xFF94A3B8).copy(alpha = 0.16f),
+        fallbackGlassTint = Color(0xFFFCFDFF).copy(alpha = 0.96f),
     )
 }
 
 private fun darkExtendedColors(primary: Color): AstatExtendedColors {
     val blendFraction = if (primary.luminance() > 0.34f) 0.58f else 0.30f
-    val bubbleBg = lerp(primary, Color(0xFF132234), blendFraction)
+    val bubbleBg = lerp(primary, Color(0xFF122234), blendFraction)
     return AstatExtendedColors(
         isDark = true,
+        canvasSurface = Color(0xFF0E1621),
         outgoingBubble = bubbleBg,
+        outgoingBubbleTop = lerp(bubbleBg, Color.White, 0.08f),
         outgoingOnBubble = Color.White,
         outgoingSecondary = lerp(bubbleBg, Color.White, 0.68f),
-        incomingBubble = Color(0xFF182533),
+        incomingBubble = Color(0xFF162230),
         incomingOnBubble = Color(0xFFF1F5FB),
-        bubbleBorder = Color(0xFF223244),
-        subtleDivider = Color(0xFF202F40),
-        mentionContainer = Color(0xFF312413),
+        bubbleBorder = Color(0xFF213245),
+        subtleDivider = Color(0xFF1C2A3A),
+        mentionContainer = Color(0xFF2D2112),
         mentionAccent = Color(0xFFF59E0B),
-        codeBackground = Color(0xFF0E1722),
-        codeBorder = Color(0xFF243548),
+        codeBackground = Color(0xFF0B131D),
+        codeBorder = Color(0xFF233447),
         onlineGreen = Color(0xFF22C55E),
         connectingAmber = Color(0xFFF59E0B),
         errorRose = Color(0xFFEF4444),
-        glassRimTop = Color.White.copy(alpha = 0.20f),
+        glassTint = Color(0xFF162230),
+        glassRimTop = Color.White.copy(alpha = 0.24f),
         glassRimBottom = Color.White.copy(alpha = 0.05f),
-        fallbackGlassTint = Color(0xFF17212B).copy(alpha = 0.94f),
+        fallbackGlassTint = Color(0xFF15202E).copy(alpha = 0.95f),
     )
 }
 

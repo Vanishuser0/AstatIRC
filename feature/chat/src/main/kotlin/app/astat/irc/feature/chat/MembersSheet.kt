@@ -11,13 +11,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.astat.irc.core.designsystem.component.AstatAvatarBadge
+import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.model.ChannelMember
 
@@ -72,30 +74,30 @@ fun MembersSheet(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     if (ops.isNotEmpty()) {
                         item(key = "header_ops") {
                             MemberSectionHeader(stringResource(R.string.chat_role_ops), ops.size)
                         }
-                        items(ops, key = { "op_${it.nick}" }) { member ->
-                            MemberRow(member, onStartDirectMessage)
+                        itemsIndexed(ops, key = { _, m -> "op_${m.nick}" }) { idx, member ->
+                            MemberRow(member, showDivider = idx < ops.lastIndex, onStartDirectMessage)
                         }
                     }
                     if (voiced.isNotEmpty()) {
                         item(key = "header_voice") {
                             MemberSectionHeader(stringResource(R.string.chat_role_voice), voiced.size)
                         }
-                        items(voiced, key = { "voice_${it.nick}" }) { member ->
-                            MemberRow(member, onStartDirectMessage)
+                        itemsIndexed(voiced, key = { _, m -> "voice_${m.nick}" }) { idx, member ->
+                            MemberRow(member, showDivider = idx < voiced.lastIndex, onStartDirectMessage)
                         }
                     }
                     if (regular.isNotEmpty()) {
                         item(key = "header_regular") {
                             MemberSectionHeader(stringResource(R.string.chat_role_members), regular.size)
                         }
-                        items(regular, key = { "reg_${it.nick}" }) { member ->
-                            MemberRow(member, onStartDirectMessage)
+                        itemsIndexed(regular, key = { _, m -> "reg_${m.nick}" }) { idx, member ->
+                            MemberRow(member, showDivider = idx < regular.lastIndex, onStartDirectMessage)
                         }
                     }
                 }
@@ -110,30 +112,28 @@ private fun MemberSectionHeader(title: String, count: Int) {
         text = "$title · $count",
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
     )
 }
 
 @Composable
 private fun MemberRow(
     member: ChannelMember,
+    showDivider: Boolean,
     onStartDirectMessage: (String) -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    val astatColors = LocalAstatColors.current
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AstatAvatarBadge(
                 label = member.nick,
                 colorSeed = IrcTextFormatter.nickColorSeed(member.nick),
-                size = 38.dp,
+                size = 40.dp,
                 showOnlineDot = !member.isAway,
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -152,14 +152,21 @@ private fun MemberRow(
             }
             FilledTonalButton(
                 onClick = { onStartDirectMessage(member.nick) },
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.chat_member_start_dm),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = astatColors.subtleDivider,
+                modifier = Modifier.padding(start = 52.dp),
+            )
         }
     }
 }

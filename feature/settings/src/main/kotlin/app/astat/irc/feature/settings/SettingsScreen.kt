@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -115,9 +116,15 @@ fun SettingsContent(
     ) {
         item(key = "profile_hero") {
             val hasActiveConnection = uiState.servers.any { it.connectionState is ConnectionState.Connected }
+            val heroGradient = Brush.linearGradient(
+                colors = listOf(
+                    MaterialTheme.colorScheme.primary.copy(alpha = if (astatColors.isDark) 0.16f else 0.08f),
+                    MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            )
             Surface(
                 onClick = { showEditNicknameDialog = true },
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
                 modifier = Modifier.fillMaxWidth(),
@@ -125,7 +132,8 @@ fun SettingsContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .background(heroGradient)
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -134,11 +142,11 @@ fun SettingsContent(
                         colorSeed = remember(prefs.defaultNickname) { prefs.defaultNickname.hashCode() },
                         isChannel = false,
                         showOnlineDot = hasActiveConnection,
-                        size = 56.dp,
+                        size = 60.dp,
                     )
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = prefs.defaultNickname,
@@ -303,8 +311,8 @@ fun SettingsContent(
                 AnimatedContent(
                     targetState = prefs.messageLayoutMode,
                     transitionSpec = {
-                        fadeIn(AstatMotion.effectsSpring(reduceMotion)) togetherWith
-                            fadeOut(AstatMotion.effectsSpring(reduceMotion))
+                        fadeIn(AstatMotion.enterTween(reduceMotion, 160)) togetherWith
+                            fadeOut(AstatMotion.exitTween(reduceMotion, 110))
                     },
                     label = "layout_preview",
                 ) { mode ->
@@ -463,8 +471,9 @@ fun SettingsContent(
             }
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateItem(placementSpec = AstatMotion.spatialSpring(reduceMotion)),
@@ -661,6 +670,7 @@ fun SettingsContent(
             .collectAsStateWithLifecycle(initialValue = persistentListOf())
         AlertDialog(
             onDismissRequest = { logsServerId = null },
+            shape = RoundedCornerShape(26.dp),
             title = { Text(stringResource(R.string.settings_server_logs)) },
             text = {
                 if (logs.isEmpty()) {
@@ -692,6 +702,7 @@ fun SettingsContent(
         var nickDraft by remember(prefs.defaultNickname) { mutableStateOf(prefs.defaultNickname) }
         AlertDialog(
             onDismissRequest = { showEditNicknameDialog = false },
+            shape = RoundedCornerShape(26.dp),
             title = { Text(stringResource(R.string.settings_profile_edit_title)) },
             text = {
                 OutlinedTextField(

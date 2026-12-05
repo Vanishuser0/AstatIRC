@@ -53,8 +53,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -181,12 +179,16 @@ fun HomeRoute(
         DockDestination("settings", stringResource(R.string.dock_settings), Icons.Rounded.Settings),
     )
 
+    val astatColors = LocalAstatColors.current
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(
+                if (selectedTab == 3) MaterialTheme.colorScheme.background else astatColors.canvasSurface,
+            ),
     ) {
-        // Content layer captured by Haze
+        // Full-bleed content plane captured by Haze for refractive floating islands
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -195,8 +197,8 @@ fun HomeRoute(
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
-                    fadeIn(AstatMotion.effectsSpring(reduceMotion)) togetherWith
-                        fadeOut(AstatMotion.effectsSpring(reduceMotion))
+                    fadeIn(AstatMotion.enterTween(reduceMotion, 160)) togetherWith
+                        fadeOut(AstatMotion.exitTween(reduceMotion, 110))
                 },
                 label = "home_tab_transition",
             ) { tab ->
@@ -206,8 +208,6 @@ fun HomeRoute(
                         contentPadding = PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
-                            start = 16.dp,
-                            end = 16.dp,
                         ),
                         onOpenChannel = onOpenChannel,
                         onLongClickChannel = { actionChannel = it },
@@ -217,8 +217,6 @@ fun HomeRoute(
                         contentPadding = PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
-                            start = 16.dp,
-                            end = 16.dp,
                         ),
                         onOpenMention = { item ->
                             onOpenChannel(ChannelSummary.channelId(item.serverId, item.target))
@@ -231,8 +229,6 @@ fun HomeRoute(
                         contentPadding = PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
-                            start = 16.dp,
-                            end = 16.dp,
                         ),
                         onJoinChannel = { serverId, channelName ->
                             val normalized = ChannelSummary.normalizeChannelName(channelName)
@@ -256,30 +252,30 @@ fun HomeRoute(
             }
         }
 
-        // Floating glass top chrome
+        // Unified Top Floating Glass Island (Title + Search + Integrated Network Tabs)
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(top = statusBarTop + 8.dp)
+                .padding(top = statusBarTop + 8.dp, start = 12.dp, end = 12.dp)
                 .onSizeChanged { topChromeHeightPx = it.height },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp),
+            GlassSurface(
+                hazeState = hazeState,
+                shape = RoundedCornerShape(26.dp),
+                elevation = 10.dp,
             ) {
-                GlassSurface(
-                    hazeState = hazeState,
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = 8.dp,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp),
+                                .heightIn(min = 46.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -326,8 +322,10 @@ fun HomeRoute(
 
                         AnimatedVisibility(
                             visible = searchExpanded && selectedTab != 3,
-                            enter = expandVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeIn(),
-                            exit = shrinkVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeOut(),
+                            enter = expandVertically(AstatMotion.enterTween(reduceMotion, 200)) +
+                                fadeIn(AstatMotion.enterTween(reduceMotion, 160)),
+                            exit = shrinkVertically(AstatMotion.exitTween(reduceMotion, 150)) +
+                                fadeOut(AstatMotion.exitTween(reduceMotion, 110)),
                         ) {
                             OutlinedTextField(
                                 value = uiState.searchQuery,
@@ -337,33 +335,36 @@ fun HomeRoute(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 6.dp, bottom = 4.dp),
+                                    .padding(top = 4.dp, bottom = 6.dp),
+                            )
+                        }
+                    }
+
+                    if (selectedTab != 3 && uiState.servers.isNotEmpty()) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = astatColors.subtleDivider,
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                        )
+                        Box(modifier = Modifier.padding(vertical = 7.dp)) {
+                            ServerFilterRow(
+                                servers = uiState.servers,
+                                selectedServerId = uiState.selectedServerId,
+                                onSelectServer = viewModel::selectServer,
+                                onLongClickServer = { actionServer = it },
                             )
                         }
                     }
                 }
             }
 
-            if (selectedTab != 3 && uiState.servers.isNotEmpty()) {
-                ServerFilterRow(
-                    servers = uiState.servers,
-                    selectedServerId = uiState.selectedServerId,
-                    onSelectServer = viewModel::selectServer,
-                    onLongClickServer = { actionServer = it },
-                )
-
+            if (selectedTab != 3) {
                 focusedErrorServer?.let { errServer ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        ConnectionIssueBanner(
-                            server = errServer,
-                            onRetry = { viewModel.reconnectServer(errServer.config.id) },
-                            onEdit = { editingServer = errServer.config },
-                        )
-                    }
+                    ConnectionIssueBanner(
+                        server = errServer,
+                        onRetry = { viewModel.reconnectServer(errServer.config.id) },
+                        onEdit = { editingServer = errServer.config },
+                    )
                 }
             }
         }
@@ -376,7 +377,7 @@ fun HomeRoute(
             hazeState = hazeState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = navBarBottom + 14.dp, start = 18.dp, end = 18.dp)
+                .padding(bottom = navBarBottom + 14.dp, start = 16.dp, end = 16.dp)
                 .fillMaxWidth(),
         )
     }
@@ -402,6 +403,7 @@ fun HomeRoute(
         val isChan = targetChannel.type == ChannelType.CHANNEL
         AlertDialog(
             onDismissRequest = { actionChannel = null },
+            shape = RoundedCornerShape(26.dp),
             title = { Text(targetChannel.target) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -443,6 +445,7 @@ fun HomeRoute(
         val connected = srv.connectionState is ConnectionState.Connected
         AlertDialog(
             onDismissRequest = { actionServer = null },
+            shape = RoundedCornerShape(26.dp),
             title = { Text(srv.config.name) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -498,6 +501,7 @@ fun HomeRoute(
             .collectAsStateWithLifecycle(initialValue = persistentListOf())
         AlertDialog(
             onDismissRequest = { consoleServerId = null },
+            shape = RoundedCornerShape(26.dp),
             title = { Text(stringResource(R.string.home_server_console)) },
             text = {
                 if (logs.isEmpty()) {
@@ -578,8 +582,8 @@ private fun ServerFilterRow(
     val astatColors = LocalAstatColors.current
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         item(key = "all") {
             ServerPill(
@@ -630,30 +634,20 @@ private fun ServerPill(
     val haptics = LocalHapticFeedback.current
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
-        },
-        animationSpec = AstatMotion.effectsSpring(reduceMotion),
-        label = "server_pill_bg",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
         } else {
             Color.Transparent
         },
-        animationSpec = AstatMotion.effectsSpring(reduceMotion),
-        label = "server_pill_border",
+        animationSpec = AstatMotion.enterTween(reduceMotion, 160),
+        label = "server_pill_bg",
     )
 
     Surface(
         shape = CircleShape,
         color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
         tonalElevation = 0.dp,
         modifier = Modifier
-            .heightIn(min = 34.dp)
+            .heightIn(min = 32.dp)
             .widthIn(max = 200.dp)
             .clip(CircleShape)
             .combinedClickable(
@@ -669,11 +663,11 @@ private fun ServerPill(
             )
             .statusAuroraBackground(
                 enabled = isHandshakeActive,
-                cornerRadius = 18.dp,
+                cornerRadius = 16.dp,
             ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -727,7 +721,6 @@ private fun ChatsTabList(
         itemsIndexed(channels, key = { _, ch -> ch.id }) { index, channel ->
             ChannelSummaryRow(
                 channel = channel,
-                isFirst = index == 0,
                 isLast = index == channels.lastIndex,
                 onClick = { onOpenChannel(channel.id) },
                 onLongClick = { onLongClickChannel(channel) },
@@ -740,7 +733,6 @@ private fun ChatsTabList(
 @Composable
 private fun ChannelSummaryRow(
     channel: ChannelSummary,
-    isFirst: Boolean,
     isLast: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
@@ -748,19 +740,11 @@ private fun ChannelSummaryRow(
     val haptics = LocalHapticFeedback.current
     val seed = remember(channel.id) { IrcTextFormatter.nickColorSeed(channel.target) }
     val astatColors = LocalAstatColors.current
-
-    val shape = RoundedCornerShape(
-        topStart = if (isFirst) 22.dp else 0.dp,
-        topEnd = if (isFirst) 22.dp else 0.dp,
-        bottomStart = if (isLast) 22.dp else 0.dp,
-        bottomEnd = if (isLast) 22.dp else 0.dp,
-    )
     val hasAlert = channel.mentionCount > 0 || channel.unreadCount > 0
 
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
@@ -768,145 +752,140 @@ private fun ChannelSummaryRow(
                     onLongClick()
                 },
             ),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp,
     ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AstatAvatarBadge(
-                    label = channel.target,
-                    colorSeed = seed,
-                    isChannel = channel.type == ChannelType.CHANNEL,
-                    showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
-                    size = 50.dp,
-                )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AstatAvatarBadge(
+                label = channel.target,
+                colorSeed = seed,
+                isChannel = channel.type == ChannelType.CHANNEL,
+                showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
+                size = 52.dp,
+            )
 
-                Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = channel.target,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = if (hasAlert) FontWeight.Bold else FontWeight.SemiBold,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (channel.lastTimestampEpochMs > 0L) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = channel.target,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = if (hasAlert) FontWeight.Bold else FontWeight.SemiBold,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            text = formatClockTime(channel.lastTimestampEpochMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when {
+                                channel.mentionCount > 0 -> astatColors.mentionAccent
+                                channel.unreadCount > 0 -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
-                        if (channel.lastTimestampEpochMs > 0L) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = formatClockTime(channel.lastTimestampEpochMs),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = when {
-                                    channel.mentionCount > 0 -> astatColors.mentionAccent
-                                    channel.unreadCount > 0 -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(3.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val onSurface = MaterialTheme.colorScheme.onSurface
+                    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+                    val previewAnnotated = remember(
+                        channel.lastMessagePreview,
+                        channel.lastSenderNick,
+                        channel.serverName,
+                        onSurface,
+                        onSurfaceVariant,
                     ) {
-                        val onSurface = MaterialTheme.colorScheme.onSurface
-                        val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-                        val previewAnnotated = remember(
-                            channel.lastMessagePreview,
-                            channel.lastSenderNick,
-                            channel.serverName,
-                            onSurface,
-                            onSurfaceVariant,
-                        ) {
-                            val cleanPreview = IrcTextFormatter.plainPreview(channel.lastMessagePreview)
-                            buildAnnotatedString {
-                                when {
-                                    cleanPreview.isBlank() -> withStyle(SpanStyle(color = onSurfaceVariant)) {
-                                        append(channel.serverName)
+                        val cleanPreview = IrcTextFormatter.plainPreview(channel.lastMessagePreview)
+                        buildAnnotatedString {
+                            when {
+                                cleanPreview.isBlank() -> withStyle(SpanStyle(color = onSurfaceVariant)) {
+                                    append(channel.serverName)
+                                }
+                                channel.lastSenderNick.isNotBlank() -> {
+                                    withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) {
+                                        append(channel.lastSenderNick)
+                                        append(": ")
                                     }
-                                    channel.lastSenderNick.isNotBlank() -> {
-                                        withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) {
-                                            append(channel.lastSenderNick)
-                                            append(": ")
-                                        }
-                                        withStyle(SpanStyle(color = onSurfaceVariant)) {
-                                            append(cleanPreview)
-                                        }
-                                    }
-                                    else -> withStyle(SpanStyle(color = onSurfaceVariant)) {
+                                    withStyle(SpanStyle(color = onSurfaceVariant)) {
                                         append(cleanPreview)
                                     }
                                 }
+                                else -> withStyle(SpanStyle(color = onSurfaceVariant)) {
+                                    append(cleanPreview)
+                                }
                             }
                         }
-                        Text(
-                            text = previewAnnotated,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                    }
+                    Text(
+                        text = previewAnnotated,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
 
-                        if (channel.mentionCount > 0) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                                    .clip(CircleShape)
-                                    .background(astatColors.mentionAccent)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "@${channel.mentionCount}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFF1A1100),
-                                    maxLines = 1,
-                                )
-                            }
-                        } else if (channel.unreadCount > 0) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = channel.unreadCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    maxLines = 1,
-                                )
-                            }
+                    if (channel.mentionCount > 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                                .clip(CircleShape)
+                                .background(astatColors.mentionAccent)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "@${channel.mentionCount}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF1A1100),
+                                maxLines = 1,
+                            )
+                        }
+                    } else if (channel.unreadCount > 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = channel.unreadCount.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
             }
+        }
 
-            if (!isLast) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = astatColors.subtleDivider,
-                    modifier = Modifier.padding(start = 76.dp, end = 14.dp),
-                )
-            }
+        if (!isLast) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = astatColors.subtleDivider,
+                modifier = Modifier.padding(start = 82.dp, end = 16.dp),
+            )
         }
     }
 }
@@ -930,29 +909,35 @@ private fun MentionsTabList(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        items(mentions, key = { it.messageId }) { item ->
+        itemsIndexed(mentions, key = { _, item -> item.messageId }) { index, item ->
             val senderSeed = remember(item.senderNick) { IrcTextFormatter.nickColorSeed(item.senderNick) }
-            Surface(
-                onClick = { onOpenMention(item) },
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenMention(item) },
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .width(3.dp)
+                            .height(36.dp)
+                            .clip(CircleShape)
+                            .background(astatColors.mentionAccent),
+                    )
                     AstatAvatarBadge(
                         label = item.senderNick,
                         colorSeed = senderSeed,
                         isChannel = false,
-                        size = 42.dp,
+                        size = 44.dp,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
@@ -1009,6 +994,13 @@ private fun MentionsTabList(
                         )
                     }
                 }
+                if (index < mentions.lastIndex) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = astatColors.subtleDivider,
+                        modifier = Modifier.padding(start = 86.dp, end = 16.dp),
+                    )
+                }
             }
         }
     }
@@ -1026,17 +1018,24 @@ private fun ExploreTabContent(
 ) {
     var quickJoinText by rememberSaveable { mutableStateOf("") }
     val targetServer = servers.firstOrNull { it.config.id == selectedServerId } ?: servers.firstOrNull()
+    val astatColors = LocalAstatColors.current
+    val dedupedDirectory = remember(directory) {
+        directory.distinctBy { ChannelSummary.channelId(it.serverId, it.channelName) }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         item(key = "quick_join") {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -1076,7 +1075,7 @@ private fun ExploreTabContent(
                             },
                             enabled = targetServer != null &&
                                 ChannelSummary.normalizeChannelName(quickJoinText).isNotEmpty(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = CircleShape,
                         ) {
                             Text(stringResource(R.string.explore_join_action))
                         }
@@ -1087,12 +1086,15 @@ private fun ExploreTabContent(
 
         item(key = "directory_header") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.explore_directory_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onRefresh) {
@@ -1104,17 +1106,25 @@ private fun ExploreTabContent(
             }
         }
 
-        items(
-            items = directory.distinctBy { ChannelSummary.channelId(it.serverId, it.channelName) },
-            key = { ChannelSummary.channelId(it.serverId, it.channelName) },
-        ) { entry ->
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
+        itemsIndexed(
+            items = dedupedDirectory,
+            key = { _, entry -> ChannelSummary.channelId(entry.serverId, entry.channelName) },
+        ) { index, entry ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        if (entry.isJoined) {
+                            onOpenChannel(ChannelSummary.channelId(entry.serverId, entry.channelName))
+                        } else {
+                            onJoinChannel(entry.serverId, entry.channelName)
+                        }
+                    },
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -1138,7 +1148,7 @@ private fun ExploreTabContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     FilledTonalButton(
                         onClick = {
                             if (entry.isJoined) {
@@ -1147,7 +1157,7 @@ private fun ExploreTabContent(
                                 onJoinChannel(entry.serverId, entry.channelName)
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CircleShape,
                     ) {
                         Text(
                             stringResource(
@@ -1155,6 +1165,13 @@ private fun ExploreTabContent(
                             ),
                         )
                     }
+                }
+                if (index < dedupedDirectory.lastIndex) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = astatColors.subtleDivider,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
                 }
             }
         }

@@ -349,8 +349,10 @@ fun ServerConfigSheet(
 
                 AnimatedVisibility(
                     visible = showAdvanced,
-                    enter = expandVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeIn(),
-                    exit = shrinkVertically(AstatMotion.spatialSpring(reduceMotion)) + fadeOut(),
+                    enter = expandVertically(AstatMotion.enterTween(reduceMotion, 200)) +
+                        fadeIn(AstatMotion.enterTween(reduceMotion, 160)),
+                    exit = shrinkVertically(AstatMotion.exitTween(reduceMotion, 150)) +
+                        fadeOut(AstatMotion.exitTween(reduceMotion, 110)),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(

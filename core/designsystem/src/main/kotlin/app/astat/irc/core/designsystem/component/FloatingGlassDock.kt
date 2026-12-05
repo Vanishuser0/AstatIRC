@@ -68,15 +68,15 @@ fun FloatingGlassDock(
 
     GlassSurface(
         modifier = modifier
-            .height(58.dp),
+            .height(56.dp),
         hazeState = hazeState,
-        shape = RoundedCornerShape(29.dp),
-        elevation = 14.dp,
+        shape = RoundedCornerShape(28.dp),
+        elevation = 12.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(5.dp),
+                .padding(4.dp),
         ) {
             val count = destinations.size.coerceAtLeast(1)
             val tabWidth = maxWidth / count
@@ -93,7 +93,7 @@ fun FloatingGlassDock(
                     .width(tabWidth)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
             )
 
             Row(
@@ -106,12 +106,8 @@ fun FloatingGlassDock(
                     val pressed by interactionSource.collectIsPressedAsState()
 
                     val scale by animateFloatAsState(
-                        targetValue = when {
-                            pressed -> 0.92f
-                            selected -> 1.02f
-                            else -> 1f
-                        },
-                        animationSpec = AstatMotion.snappySpring(reduceMotion),
+                        targetValue = if (pressed) 0.97f else 1f,
+                        animationSpec = AstatMotion.pressTween(reduceMotion),
                         label = "dock_item_scale_$index",
                     )
 
@@ -121,7 +117,7 @@ fun FloatingGlassDock(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = AstatMotion.effectsSpring(reduceMotion),
+                        animationSpec = AstatMotion.enterTween(reduceMotion, 160),
                         label = "dock_item_color_$index",
                     )
 
@@ -156,8 +152,14 @@ fun FloatingGlassDock(
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = item.badgeCount > 0,
-                                enter = scaleIn(AstatMotion.bouncySpring(reduceMotion)) + fadeIn(),
-                                exit = scaleOut() + fadeOut(),
+                                enter = scaleIn(
+                                    animationSpec = AstatMotion.enterTween(reduceMotion, 180),
+                                    initialScale = 0.88f,
+                                ) + fadeIn(AstatMotion.enterTween(reduceMotion, 160)),
+                                exit = scaleOut(
+                                    animationSpec = AstatMotion.exitTween(reduceMotion, 130),
+                                    targetScale = 0.88f,
+                                ) + fadeOut(AstatMotion.exitTween(reduceMotion, 120)),
                                 modifier = Modifier.offset(x = 12.dp, y = (-8).dp),
                             ) {
                                 val badgeText = if (item.badgeCount > 99) "99+" else item.badgeCount.toString()
