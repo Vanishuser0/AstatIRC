@@ -28,7 +28,7 @@ import dev.chrisbanes.haze.hazeEffect
 /**
  * Progressive glassmorphism container:
  * - API 31+/32+ uses GPU Haze real-time frosted blur + tonal tint
- * - API 28-30 gracefully degrades to high-contrast translucent tonal surface + specular rim border
+ * - API 27-30 gracefully degrades to high-contrast translucent tonal surface + specular rim border
  * Always provides MaterialTheme.colorScheme.onSurface as LocalContentColor so child Text/Icon never fall back to black.
  */
 @Composable

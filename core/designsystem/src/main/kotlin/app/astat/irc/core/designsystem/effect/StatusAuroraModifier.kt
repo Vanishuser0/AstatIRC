@@ -41,7 +41,7 @@ half4 main(float2 fragCoord) {
 /**
  * Subtle ambient aurora highlight for active connection handshakes and @mention badges.
  * - Android 13+ (API 33+): GPU AGSL RuntimeShader
- * - Android 9-12 (API 28-32): smooth linear gradient sweep fallback
+ * - Android 8.1-12 (API 27-32): smooth linear gradient sweep fallback
  */
 @Composable
 fun Modifier.statusAuroraBackground(

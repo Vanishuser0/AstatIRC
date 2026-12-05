@@ -10,9 +10,9 @@ A modern, physics-driven native Android IRC & IRCv3 client built with **Kotlin**
   - Unified interruptible spring physics (`AstatMotion`) across navigation, gesture velocity inheritance, and micro-interactions.
   - **Shared Element Transitions** (`SharedTransitionLayout`) smoothly morphing channel avatars & titles from the home list into the chat top bar, paired with Android **Predictive Back** support.
   - **120Hz Keyboard Following** (`imePadding()` + Edge-to-Edge) keeping the floating frosted composer anchored frame-by-frame to the rising IME.
-- **Progressive Visual Craft (`minSdk 28` → `API 36`)**
+- **Progressive Visual Craft (`minSdk 27` → `API 36`)**
   - **Android 12+ / 13+**: Real-time GPU frosted glass (`Haze` / `RenderEffect`) on floating docks, top bars, and composers, plus subtle **AGSL (`RuntimeShader`)** status aurora highlights and Material You dynamic color.
-  - **Android 9–11**: Automatic graceful degradation to high-contrast translucent tonal layers with `1dp` specular rim borders—zero dropped frames on backup devices.
+  - **Android 8.1–11**: Automatic graceful degradation to high-contrast translucent tonal layers with `1dp` specular rim borders—zero dropped frames on backup devices.
 - **Dual-Mode Chat & Gesture Ergonomics**
   - **Modern Bubbles** (default, automatic corner morphing for consecutive messages) and **Community Stream** (Discord-style high-density layout), switchable anytime with a live preview.
   - **Rubber-Band Swipe-to-Reply** with logarithmic damping, threshold haptic feedback, and animated reply banner.
@@ -31,7 +31,7 @@ A modern, physics-driven native Android IRC & IRCv3 client built with **Kotlin**
 **AstatIRC**（包名：`app.astat.irc`）是一款原生 Android 现代化 IRC / IRCv3 客户端，旨在将传统 IRC 协议转化为媲美 Telegram / Discord 的即时通讯与流畅物理交互体验：
 
 - **融合导航与共享元素转场**：首页采用「服务器过滤胶囊 + 会话列表 + **底部悬浮毛玻璃胶囊栏（会话 / @提及 / 探索 / 设置）**」，点击频道通过 `SharedTransitionLayout` 无缝飞入聊天页顶栏，完整适配系统边缘**预测性返回手势**。
-- **渐进式毛玻璃与微光美学（兼容 `minSdk 28`）**：Android 12+ 自动开启实时 GPU 毛玻璃透射与 Material You 动态取色，Android 13+ 为连接握手和 `@提及` 点缀轻量 **AGSL 着色器微光**；Android 9–11 自动回退为高对比半透明叠层材质 + 1dp 高光描边。
+- **渐进式毛玻璃与微光美学（兼容 `minSdk 27`）**：Android 12+ 自动开启实时 GPU 毛玻璃透射与 Material You 动态取色，Android 13+ 为连接握手和 `@提及` 点缀轻量 **AGSL 着色器微光**；Android 8.1–11 自动回退为高对比半透明叠层材质 + 1dp 高光描边。
 - **双模排版与跟手微交互**：支持**现代分组气泡**（连续消息自动融合圆角）与**全宽社区流**一键切换；支持非线性橡皮筋**左滑引用回复**（配振动反馈）、长按**景深虚化快捷表情回应**、软键盘逐帧跟随、双指缩放看图与 mIRC / Markdown 代码块高亮。
 - **纯 Kotlin IRCv3 引擎与隐私保护**：原生支持 TLS 1.3、SASL、CAP 302、`chathistory` 历史补齐与正在输入状态广播；内置**离线交互演示沙盒**；支持智能双模后台保活（IRCv3 省电回溯 / 可选前台常驻服务 / UnifiedPush 预留）与防 IP 探针外链拦截。
 

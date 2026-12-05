@@ -39,10 +39,10 @@ android {
 
     defaultConfig {
         applicationId = "app.astat.irc"
-        minSdk = 28
+        minSdk = 27
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.0-alpha06"
+        versionCode = 7
+        versionName = "1.0.0-alpha07"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

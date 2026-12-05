@@ -94,11 +94,16 @@ class ChatNotificationHelper @Inject constructor(
             putExtra(EXTRA_CHANNEL_ID, channelId)
             putExtra(NotificationActionReceiver.EXTRA_MY_NICK, myNickname)
         }
+        val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
         val replyPendingIntent = PendingIntent.getBroadcast(
             context,
             reqCode + 1,
             replyIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            replyFlags,
         )
         val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_TEXT_REPLY)
             .setLabel(context.getString(R.string.msg_notif_reply_hint))
