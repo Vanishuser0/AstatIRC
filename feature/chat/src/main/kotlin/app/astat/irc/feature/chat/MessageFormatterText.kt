@@ -2,7 +2,6 @@ package app.astat.irc.feature.chat
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,23 +25,116 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.model.FormattedSpan
 import kotlinx.collections.immutable.ImmutableList
+import kotlin.math.ceil
+
+fun canInlineTimestampInFormattedContent(spans: ImmutableList<FormattedSpan>): Boolean =
+    spans.isNotEmpty() && spans.last() !is FormattedSpan.CodeBlock
+
+/**
+ * Single-pass Telegram-style text + bottom-right timestamp layout (`ChatMessageCell.calcBackgroundWidth`):
+ * - Measures text lines once via `rememberTextMeasurer()` with zero recomposition flicker.
+ * - If `lastLineWidth + gap + timeWidth <= maxWidth`, places timestamp on the last line's baseline
+ *   pinned flush to the bubble's bottom-right corner (`x = contentWidth - timeWidth`), adding zero height.
+ * - Otherwise wraps timestamp cleanly onto a compact bottom-right line (`+2.dp`).
+ */
+@Composable
+fun InlineTimestampTextLayout(
+    text: AnnotatedString,
+    textStyle: TextStyle,
+    modifier: Modifier = Modifier,
+    timestamp: @Composable () -> Unit,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val gapPx = with(density) { 8.dp.roundToPx() }
+    val newLineGapPx = with(density) { 2.dp.roundToPx() }
+    val baselineAdjustPx = with(density) { 1.dp.roundToPx() }
+
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(text = text, style = textStyle)
+            timestamp()
+        },
+    ) { measurables, constraints ->
+        val maxWidth = constraints.maxWidth
+        val timePlaceable = measurables[1].measure(
+            constraints.copy(minWidth = 0, minHeight = 0),
+        )
+        val textLayout = textMeasurer.measure(
+            text = text,
+            style = textStyle,
+            constraints = Constraints(maxWidth = maxWidth),
+        )
+        val lineCount = textLayout.lineCount.coerceAtLeast(1)
+        var longestLineWidth = 0
+        for (i in 0 until lineCount) {
+            val lineW = ceil(textLayout.getLineRight(i) - textLayout.getLineLeft(i)).toInt()
+            if (lineW > longestLineWidth) longestLineWidth = lineW
+        }
+        val lastLineIndex = lineCount - 1
+        val lastLineWidth = ceil(
+            textLayout.getLineRight(lastLineIndex) - textLayout.getLineLeft(lastLineIndex),
+        ).toInt()
+
+        val fitsOnLastLine = lastLineWidth + gapPx + timePlaceable.width <= maxWidth
+        val textMaxWidth = longestLineWidth.coerceAtLeast(1).coerceAtMost(maxWidth)
+        val textPlaceable = measurables[0].measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = textMaxWidth,
+                minHeight = 0,
+                maxHeight = constraints.maxHeight,
+            ),
+        )
+
+        val naturalWidth = if (fitsOnLastLine) {
+            maxOf(longestLineWidth, lastLineWidth + gapPx + timePlaceable.width)
+        } else {
+            maxOf(longestLineWidth, timePlaceable.width)
+        }
+        val contentWidth = naturalWidth.coerceIn(constraints.minWidth, maxWidth)
+
+        val totalHeight = if (fitsOnLastLine) {
+            maxOf(textPlaceable.height, timePlaceable.height)
+        } else {
+            textPlaceable.height + newLineGapPx + timePlaceable.height
+        }.coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(contentWidth, totalHeight) {
+            textPlaceable.placeRelative(0, 0)
+            val timeX = (contentWidth - timePlaceable.width).coerceAtLeast(0)
+            val timeY = if (fitsOnLastLine) {
+                (totalHeight - timePlaceable.height - baselineAdjustPx).coerceAtLeast(0)
+            } else {
+                textPlaceable.height + newLineGapPx
+            }
+            timePlaceable.placeRelative(timeX, timeY)
+        }
+    }
+}
 
 @Composable
 fun MessageFormattedContent(
@@ -51,6 +143,7 @@ fun MessageFormattedContent(
     isOutgoingBubble: Boolean,
     modifier: Modifier = Modifier,
     onChannelClick: (String) -> Unit = {},
+    inlineTrailingTimestamp: (@Composable () -> Unit)? = null,
 ) {
     val relayColors = LocalAstatColors.current
     val uriHandler = LocalUriHandler.current
@@ -58,11 +151,48 @@ fun MessageFormattedContent(
 
     val segments = remember(spans) { groupInlineAndBlockSpans(spans) }
 
+    // Fast path for single inline text run with inline timestamp: avoid an intermediate Column
+    // so CompactBubbleColumn's minWidth propagates directly into InlineTimestampTextLayout
+    // and pins the timestamp flush to the bubble's bottom-right corner.
+    val singleInlineRun = segments.singleOrNull() as? SpanSegment.InlineRun
+    if (singleInlineRun != null && inlineTrailingTimestamp != null) {
+        val linkColor = if (isOutgoingBubble) {
+            Color.White.copy(alpha = 0.96f)
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+        val inlineCodeBg = if (isOutgoingBubble) {
+            Color.White.copy(alpha = 0.18f)
+        } else {
+            relayColors.codeBackground
+        }
+        val annotated = remember(singleInlineRun.items, textColor, linkColor, inlineCodeBg, onChannelClick) {
+            buildFormattedAnnotatedString(
+                items = singleInlineRun.items,
+                textColor = textColor,
+                linkColor = linkColor,
+                inlineCodeBg = inlineCodeBg,
+                onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                onChannelClick = onChannelClick,
+            )
+        }
+        if (annotated.isNotEmpty()) {
+            InlineTimestampTextLayout(
+                text = annotated,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = textColor),
+                modifier = modifier,
+                timestamp = inlineTrailingTimestamp,
+            )
+        }
+        return
+    }
+
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        segments.forEach { segment ->
+        segments.forEachIndexed { segIndex, segment ->
+            val isLastSegment = segIndex == segments.lastIndex
             when (segment) {
                 is SpanSegment.InlineRun -> {
                     val linkColor = if (isOutgoingBubble) {
@@ -77,95 +207,30 @@ fun MessageFormattedContent(
                     }
 
                     val annotated = remember(segment.items, textColor, linkColor, inlineCodeBg, onChannelClick) {
-                        buildAnnotatedString {
-                            for (item in segment.items) {
-                                when (item) {
-                                    is FormattedSpan.StyledText -> {
-                                        val decor = when {
-                                            item.underline && item.strikethrough ->
-                                                TextDecoration.combine(
-                                                    listOf(TextDecoration.Underline, TextDecoration.LineThrough),
-                                                )
-                                            item.underline -> TextDecoration.Underline
-                                            item.strikethrough -> TextDecoration.LineThrough
-                                            else -> null
-                                        }
-                                        val fg = item.fgColorIndex?.let { mircColorOrNull(it) } ?: textColor
-                                        val bg = item.bgColorIndex?.let { mircColorOrNull(it) } ?: Color.Unspecified
-                                        pushStyle(
-                                            SpanStyle(
-                                                color = fg,
-                                                background = bg,
-                                                fontWeight = if (item.bold) FontWeight.Bold else null,
-                                                fontStyle = if (item.italic) FontStyle.Italic else null,
-                                                fontFamily = if (item.monospace) FontFamily.Monospace else null,
-                                                textDecoration = decor,
-                                            ),
-                                        )
-                                        append(item.text)
-                                        pop()
-                                    }
-                                    is FormattedSpan.InlineCode -> {
-                                        pushStyle(
-                                            SpanStyle(
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 13.5.sp,
-                                                background = inlineCodeBg,
-                                                color = textColor,
-                                            ),
-                                        )
-                                        append(" ${item.text} ")
-                                        pop()
-                                    }
-                                    is FormattedSpan.Link -> {
-                                        pushLink(
-                                            LinkAnnotation.Url(
-                                                url = item.url,
-                                                styles = TextLinkStyles(
-                                                    style = SpanStyle(
-                                                        color = linkColor,
-                                                        textDecoration = TextDecoration.Underline,
-                                                        fontWeight = FontWeight.Medium,
-                                                    ),
-                                                ),
-                                                linkInteractionListener = {
-                                                    runCatching { uriHandler.openUri(item.url) }
-                                                },
-                                            ),
-                                        )
-                                        append(item.text)
-                                        pop()
-                                    }
-                                    is FormattedSpan.ChannelLink -> {
-                                        pushLink(
-                                            LinkAnnotation.Clickable(
-                                                tag = "channel",
-                                                styles = TextLinkStyles(
-                                                    style = SpanStyle(
-                                                        color = linkColor,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        textDecoration = TextDecoration.Underline,
-                                                    ),
-                                                ),
-                                                linkInteractionListener = {
-                                                    onChannelClick(item.channelName)
-                                                },
-                                            ),
-                                        )
-                                        append(item.text)
-                                        pop()
-                                    }
-                                    is FormattedSpan.CodeBlock -> Unit
-                                }
-                            }
-                        }
+                        buildFormattedAnnotatedString(
+                            items = segment.items,
+                            textColor = textColor,
+                            linkColor = linkColor,
+                            inlineCodeBg = inlineCodeBg,
+                            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                            onChannelClick = onChannelClick,
+                        )
                     }
 
                     if (annotated.isNotEmpty()) {
-                        Text(
-                            text = annotated,
-                            style = MaterialTheme.typography.bodyLarge.copy(color = textColor),
-                        )
+                        val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = textColor)
+                        if (isLastSegment && inlineTrailingTimestamp != null) {
+                            InlineTimestampTextLayout(
+                                text = annotated,
+                                textStyle = bodyStyle,
+                                timestamp = inlineTrailingTimestamp,
+                            )
+                        } else {
+                            Text(
+                                text = annotated,
+                                style = bodyStyle,
+                            )
+                        }
                     }
                 }
                 is SpanSegment.CodeBlockItem -> {
@@ -224,6 +289,92 @@ fun MessageFormattedContent(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun buildFormattedAnnotatedString(
+    items: List<FormattedSpan>,
+    textColor: Color,
+    linkColor: Color,
+    inlineCodeBg: Color,
+    onOpenUrl: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+): AnnotatedString = buildAnnotatedString {
+    for (item in items) {
+        when (item) {
+            is FormattedSpan.StyledText -> {
+                val decor = when {
+                    item.underline && item.strikethrough ->
+                        TextDecoration.combine(
+                            listOf(TextDecoration.Underline, TextDecoration.LineThrough),
+                        )
+                    item.underline -> TextDecoration.Underline
+                    item.strikethrough -> TextDecoration.LineThrough
+                    else -> null
+                }
+                val fg = item.fgColorIndex?.let { mircColorOrNull(it) } ?: textColor
+                val bg = item.bgColorIndex?.let { mircColorOrNull(it) } ?: Color.Unspecified
+                pushStyle(
+                    SpanStyle(
+                        color = fg,
+                        background = bg,
+                        fontWeight = if (item.bold) FontWeight.Bold else null,
+                        fontStyle = if (item.italic) FontStyle.Italic else null,
+                        fontFamily = if (item.monospace) FontFamily.Monospace else null,
+                        textDecoration = decor,
+                    ),
+                )
+                append(item.text)
+                pop()
+            }
+            is FormattedSpan.InlineCode -> {
+                pushStyle(
+                    SpanStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 13.5.sp,
+                        background = inlineCodeBg,
+                        color = textColor,
+                    ),
+                )
+                append(" ${item.text} ")
+                pop()
+            }
+            is FormattedSpan.Link -> {
+                pushLink(
+                    LinkAnnotation.Url(
+                        url = item.url,
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                textDecoration = TextDecoration.Underline,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        ),
+                        linkInteractionListener = { onOpenUrl(item.url) },
+                    ),
+                )
+                append(item.text)
+                pop()
+            }
+            is FormattedSpan.ChannelLink -> {
+                pushLink(
+                    LinkAnnotation.Clickable(
+                        tag = "channel",
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                fontWeight = FontWeight.SemiBold,
+                                textDecoration = TextDecoration.Underline,
+                            ),
+                        ),
+                        linkInteractionListener = { onChannelClick(item.channelName) },
+                    ),
+                )
+                append(item.text)
+                pop()
+            }
+            is FormattedSpan.CodeBlock -> Unit
         }
     }
 }

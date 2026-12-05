@@ -105,6 +105,28 @@ interface AstatDao {
     )
     suspend fun getOldestMessageTimestamp(serverId: String, targetNormalized: String): Long?
 
+    @Query("SELECT MAX(timestampEpochMs) FROM messages WHERE serverId = :serverId")
+    suspend fun getLatestServerMessageTimestamp(serverId: String): Long?
+
+    @Query(
+        "SELECT EXISTS(" +
+            "SELECT 1 FROM messages " +
+            "WHERE serverId = :serverId " +
+            "AND targetNormalized = :targetNormalized " +
+            "AND LOWER(senderNick) = LOWER(:senderNick) " +
+            "AND rawContent = :rawContent " +
+            "AND timestampEpochMs BETWEEN :minTimestampMs AND :maxTimestampMs" +
+            ")",
+    )
+    suspend fun hasSimilarMessage(
+        serverId: String,
+        targetNormalized: String,
+        senderNick: String,
+        rawContent: String,
+        minTimestampMs: Long,
+        maxTimestampMs: Long,
+    ): Boolean
+
     @Query(
         "SELECT * FROM messages WHERE serverId = :serverId AND targetNormalized = :targetNormalized " +
             "AND rawContent LIKE '%' || :query || '%' ORDER BY timestampEpochMs DESC LIMIT 100",

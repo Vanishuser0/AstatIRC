@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>AstatIRC — #ircv3-spec</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed-dim": "#bbc7dc",
+            "cobalt-signal-blue": "#2F6FED",
+            "inverse-surface": "#e1e2ed",
+            "primary-fixed-dim": "#b1c5ff",
+            "on-primary-fixed": "#001847",
+            "elevated-slate-glass": "#182434",
+            "on-secondary-fixed": "#101c2c",
+            "on-primary": "#002c72",
+            "on-secondary-fixed-variant": "#3c4759",
+            "surface-tint": "#b1c5ff",
+            "on-primary-fixed-variant": "#0040a0",
+            "midnight-harbor-surface": "#131D2A",
+            "on-surface-variant": "#c2c6d7",
+            "on-error-container": "#ffdad6",
+            "on-primary-container": "#ffffff",
+            "secondary-fixed": "#d7e3f9",
+            "error-container": "#93000a",
+            "incoming-bubble-slate": "#162230",
+            "outline": "#8c90a0",
+            "primary-fixed": "#dae2ff",
+            "on-secondary-container": "#aab6cb",
+            "tertiary": "#ffb691",
+            "primary-container": "#2f6fed",
+            "cobalt-highlight-text": "#EBF2FF",
+            "on-error": "#690005",
+            "tertiary-fixed-dim": "#ffb691",
+            "surface-variant": "#32343d",
+            "crisp-frost-ink": "#F2F6FC",
+            "whisper-divider": "#1D2B3B",
+            "on-secondary": "#253142",
+            "background": "#11131b",
+            "outline-variant": "#424654",
+            "surface-container-lowest": "#0c0e15",
+            "surface-dim": "#11131b",
+            "tertiary-fixed": "#ffdbcb",
+            "surface": "#11131b",
+            "steel-slate-muted": "#8BA0B8",
+            "on-tertiary-fixed": "#341100",
+            "on-tertiary-fixed-variant": "#793100",
+            "secondary": "#bbc7dc",
+            "on-surface": "#e1e2ed",
+            "tertiary-container": "#c45400",
+            "obsidian-slate-canvas": "#0B121B",
+            "on-tertiary": "#552000",
+            "surface-container": "#1d1f27",
+            "surface-container-low": "#191b23",
+            "surface-bright": "#373941",
+            "secondary-container": "#3c4759",
+            "surface-container-high": "#272a32",
+            "on-background": "#e1e2ed",
+            "error": "#ffb4ab",
+            "on-tertiary-container": "#ffffff",
+            "primary": "#b1c5ff",
+            "inverse-primary": "#0056d0",
+            "signal-emerald": "#22C55E",
+            "mention-amber": "#F59E0B",
+            "surface-container-highest": "#32343d",
+            "alert-crimson": "#EF4444",
+            "inverse-on-surface": "#2e3038"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "3px",
+            "space-lg": "16px",
+            "gutter": "12px",
+            "space-xl": "24px",
+            "margin": "16px",
+            "space-sm": "6px",
+            "space-md": "12px"
+          },
+          "fontFamily": {
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "label-sm": ["JetBrains Mono"],
+            "headline-md": ["Space Grotesk"],
+            "headline-lg": ["Space Grotesk"],
+            "headline-sm": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "label-md": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .glass-specular {
+      box-shadow: inset 0 0.5px 0 0 rgba(255, 255, 255, 0.22), 0 12px 32px -8px rgba(0, 0, 0, 0.65);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased selection:bg-cobalt-signal-blue/30 selection:text-cobalt-highlight-text overflow-x-hidden">
+<div class="relative min-h-screen w-full max-w-md mx-auto bg-obsidian-slate-canvas flex flex-col">
+<!-- 1. Floating Top Glass Header Island -->
+<header class="fixed top-0 left-0 right-0 max-w-md mx-auto z-50 px-4 pt-2 pointer-events-none">
+<div class="pointer-events-auto bg-elevated-slate-glass/80 backdrop-blur-md rounded-lg glass-specular overflow-hidden transition-all duration-200">
+<!-- Main Header Row -->
+<div class="flex items-center justify-between px-3 py-2.5 gap-2">
+<!-- Left: Back + Monogram + Channel Info -->
+<div class="flex items-center gap-2.5 min-w-0">
+<button aria-label="Back" class="w-9 h-9 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200 shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<!-- Upgraded #ircv3-spec Squircle Monogram Avatar -->
+<div class="relative w-9 h-9 rounded-[12px] bg-cobalt-signal-blue/20 flex items-center justify-center shrink-0 ring-1 ring-primary/25">
+<span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight">IS</span>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-elevated-slate-glass flex items-center justify-center ring-1 ring-whisper-divider">
+<span class="font-label-sm text-label-sm text-primary font-semibold leading-none">#</span>
+</span>
+</div>
+<!-- Channel Title & Network Subtitle -->
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h1 class="font-headline-sm text-headline-sm text-crisp-frost-ink font-bold truncate">#ircv3-spec</h1>
+<span class="w-2 h-2 rounded-full bg-signal-emerald shrink-0" title="Connected"></span>
+</div>
+<p class="font-label-sm text-label-sm text-steel-slate-muted truncate">Libera.Chat · ZNC</p>
+</div>
+</div>
+<!-- Right: Layout Toggle, Member Pill, Overflow -->
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Toggle compact layout" class="w-8 h-8 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[18px]">view_agenda</span>
+</button>
+<button class="h-7 px-2.5 rounded-full bg-midnight-harbor-surface/90 text-steel-slate-muted hover:text-crisp-frost-ink flex items-center gap-1 active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[14px]">group</span>
+<span class="font-label-sm text-label-sm">48</span>
+</button>
+<button aria-label="More options" class="w-8 h-8 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Integrated Single-Line Collapsible Topic Bar -->
+<div class="border-t-[0.5px] border-whisper-divider px-3.5 py-1.5 flex items-center justify-between gap-2 bg-midnight-harbor-surface/40">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-label-sm text-label-sm text-primary shrink-0">Topic</span>
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate" id="topic-text">IRCv3.3 draft specs: CHATHISTORY, labeled-response, and znc.in/playback</p>
+</div>
+<button aria-label="Expand topic" class="text-steel-slate-muted hover:text-crisp-frost-ink shrink-0 flex items-center justify-center" id="topic-toggle" type="button">
+<span class="material-symbols-outlined text-[16px] transition-transform duration-200" id="topic-chevron">expand_more</span>
+</button>
+</div>
+</div>
+</header>
+<!-- 2. Compact Channel Message Stream -->
+<main class="flex-1 px-4 pt-[114px] pb-[92px] flex flex-col gap-3 overflow-y-auto no-scrollbar">
+<!-- Subtle Centered System Notice Pill (ZNC *buffextras) -->
+<div class="flex justify-center my-1">
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-midnight-harbor-surface/90 ring-1 ring-whisper-divider">
+<span class="w-1.5 h-1.5 rounded-full bg-steel-slate-muted/70"></span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">Elena joined · Mina set mode +v Sora</span>
+</div>
+</div>
+<!-- Short Incoming Single-Line Bubble (Sora) -->
+<div class="flex flex-col items-start">
+<div class="w-fit max-w-[85%] bg-incoming-bubble-slate rounded-[18px] rounded-tl-[6px] px-3.5 py-2 ring-1 ring-whisper-divider/70" style="width: fit-content; padding: 7px 11px;">
+<div class="font-label-sm text-label-sm text-primary font-semibold mb-0.5">Sora</div>
+<div class="flex items-baseline gap-2.5">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Sounds good!</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">23:30</span>
+</div>
+</div>
+</div>
+<!-- Short Outgoing Single-Line Bubble (Right-Aligned) -->
+<div class="flex flex-col items-end">
+<div class="w-fit max-w-[85%] bg-cobalt-signal-blue text-on-primary-container rounded-[18px] rounded-tr-[6px] px-3.5 py-2" style="width: fit-content; padding: 7px 11px;">
+<div class="flex items-baseline gap-2">
+<span class="font-body-md text-body-md text-on-primary-container">Testing ZNC playback now</span>
+<span class="inline-flex items-center gap-0.5 font-label-sm text-label-sm text-cobalt-highlight-text/80 shrink-0 translate-y-[1px]">
+<span>23:31</span>
+<span class="material-symbols-outlined text-[14px]">done_all</span>
+</span>
+</div>
+</div>
+</div>
+<!-- Multi-Line Incoming Bubble with Inline Trailing Timestamp (Elena) -->
+<div class="flex flex-col items-start">
+<div class="w-fit max-w-[86%] bg-incoming-bubble-slate rounded-[18px] rounded-tl-[6px] px-3.5 py-2 ring-1 ring-whisper-divider/70" style="width: fit-content; padding: 7px 11px;">
+<div class="font-label-sm text-label-sm text-tertiary font-semibold mb-1">Elena</div>
+<!-- Compact Quoted Reply Strip hugging content width -->
+<div class="w-fit max-w-full bg-midnight-harbor-surface/90 border-l-2 border-primary rounded-r-[8px] px-2.5 py-1 mb-1.5">
+<span class="font-label-sm text-label-sm text-primary font-semibold">Sora:</span>
+<span class="font-body-sm text-body-sm text-steel-slate-muted ml-1">Sounds good!</span>
+</div>
+<!-- 3-line message with timestamp tucked inline at end of 3rd line -->
+<p class="font-body-md text-body-md text-crisp-frost-ink">Batching the playback frames with labeled-response keeps the timeline ordered and works cleanly across reconnects.<span class="font-label-sm text-label-sm text-steel-slate-muted ml-2 align-baseline" style="float: right; margin-top: 3px;">23:32</span></p>
+</div>
+</div>
+<!-- Full-Width Outgoing Multi-Line Bubble (Right-Aligned) -->
+<div class="flex flex-col items-end">
+<div class="max-w-[86%] bg-cobalt-signal-blue text-on-primary-container rounded-[18px] rounded-tr-[6px] px-3.5 py-2" style="width: fit-content; padding: 7px 11px;">
+<p class="font-body-md text-body-md text-on-primary-container">
+            Deterministic hash IDs stop ZNC duplicate replay completely
+          </p>
+<div class="flex items-center justify-end gap-0.5 font-label-sm text-label-sm text-cobalt-highlight-text/80 mt-0.5">
+<span>23:34</span>
+<span class="material-symbols-outlined text-[14px]">done_all</span>
+</div>
+</div>
+</div>
+<!-- Incoming Bubble with Reactions and Inline Bottom-Right Timestamp (Sora) -->
+<div class="flex flex-col items-start">
+<div class="w-fit max-w-[86%] bg-incoming-bubble-slate rounded-[18px] rounded-tl-[6px] px-3.5 py-2 ring-1 ring-whisper-divider/70" style="width: fit-content; padding: 7px 11px;">
+<div class="font-label-sm text-label-sm text-primary font-semibold mb-0.5">Sora</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink mb-2">
+            CHATHISTORY and znc.in/playback both verified!
+          </p>
+<div class="flex items-center justify-between gap-4">
+<div class="flex items-center gap-1.5">
+<button class="px-2 py-0.5 rounded-full bg-cobalt-signal-blue/20 ring-1 ring-primary/30 font-label-sm text-label-sm text-cobalt-highlight-text flex items-center gap-1 active:scale-95 transition-transform" type="button">
+<span>👍</span>
+<span>4</span>
+</button>
+<button class="px-2 py-0.5 rounded-full bg-midnight-harbor-surface ring-1 ring-whisper-divider font-label-sm text-label-sm text-steel-slate-muted flex items-center gap-1 hover:text-crisp-frost-ink active:scale-95 transition-transform" type="button">
+<span>🚀</span>
+<span>2</span>
+</button>
+</div>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">23:35</span>
+</div>
+</div>
+</div>
+</main>
+<!-- 3. Bottom Floating Glass Composer Island -->
+<footer class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-50 px-4 pb-4 pointer-events-none">
+<form class="pointer-events-auto bg-elevated-slate-glass/80 backdrop-blur-md rounded-full glass-specular px-2 py-1.5 flex items-center gap-2" id="composer-form">
+<button aria-label="Slash commands" class="w-9 h-9 rounded-full bg-midnight-harbor-surface/80 text-primary hover:bg-surface-container-high flex items-center justify-center shrink-0 active:scale-95 transition-all duration-200" type="button">
+<span class="font-label-lg text-label-lg font-semibold">/</span>
+</button>
+<input autocomplete="off" class="flex-1 bg-transparent border-0 focus:ring-0 p-0 font-body-md text-body-md text-crisp-frost-ink placeholder:text-steel-slate-muted min-w-0" id="message-input" placeholder="Message #ircv3-spec" type="text"/>
+<button aria-label="Send message" class="w-9 h-9 rounded-full bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center shrink-0 active:scale-95 transition-all duration-200" type="submit">
+<span class="material-symbols-outlined text-[18px]">arrow_upward</span>
+</button>
+</form>
+</footer>
+</div>
+<script>
+    const topicToggle = document.getElementById('topic-toggle');
+    const topicText = document.getElementById('topic-text');
+    const topicChevron = document.getElementById('topic-chevron');
+
+    topicToggle?.addEventListener('click', () => {
+      const expanded = topicText.classList.toggle('truncate');
+      topicChevron.style.transform = expanded ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+
+    const composerForm = document.getElementById('composer-form');
+    const messageInput = document.getElementById('message-input');
+    composerForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (messageInput.value.trim()) {
+        messageInput.value = '';
+      }
+    });
+  </script>
+</body></html>

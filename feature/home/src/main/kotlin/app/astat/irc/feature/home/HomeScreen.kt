@@ -784,11 +784,14 @@ private fun ChannelSummaryRow(
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val isZncModule = channel.type == ChannelType.DIRECT_MESSAGE &&
+                channel.target.startsWith("*") && channel.target.length > 1
             AstatAvatarBadge(
                 label = channel.target,
                 colorSeed = seed,
                 isChannel = channel.type == ChannelType.CHANNEL,
-                showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE,
+                showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE && !isZncModule,
+                isSystemModule = isZncModule,
                 size = 52.dp,
             )
 
@@ -799,15 +802,39 @@ private fun ChannelSummaryRow(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = channel.target,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = if (hasAlert) FontWeight.Bold else FontWeight.SemiBold,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
                         modifier = Modifier.weight(1f),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = channel.target,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = if (hasAlert) FontWeight.Bold else FontWeight.SemiBold,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (isZncModule) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                            ) {
+                                Text(
+                                    text = "ZNC",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                    }
                     if (channel.lastTimestampEpochMs > 0L) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(

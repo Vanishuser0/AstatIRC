@@ -460,7 +460,9 @@ class AstatRepositoryImpl @Inject constructor(
         val channel = dao.getChannelOnce(channelId) ?: return
         val oldestMs = dao.getOldestMessageTimestamp(channel.serverId, channel.targetNormalized) ?: return
         val iso = Instant.ofEpochMilli(oldestMs).toString()
-        sessions[channel.serverId]?.requestChatHistoryBefore(channel.target, iso, limit = 60)
+        val session = sessions[channel.serverId]
+        session?.requestChatHistoryBefore(channel.target, iso, limit = 60)
+        session?.requestZncPlayback(channel.target, fromEpochMs = null, toEpochMs = (oldestMs - 1L).coerceAtLeast(0L))
     }
 
     override suspend fun searchMessages(channelId: String, query: String): ImmutableList<ChatMessage> {
@@ -646,7 +648,12 @@ class AstatRepositoryImpl @Inject constructor(
         val session: IrcSession = if (config.isSandboxDemo) {
             DemoSandboxIrcSession(config, repoScope)
         } else {
-            TlsIrcSession(config, repoScope, clientCertificateProvider)
+            TlsIrcSession(
+                config = config,
+                parentScope = repoScope,
+                clientCertificateProvider = clientCertificateProvider,
+                latestMessageTimestampProvider = { dao.getLatestServerMessageTimestamp(config.id) },
+            )
         }
         sessions[config.id] = session
 
@@ -847,7 +854,24 @@ class AstatRepositoryImpl @Inject constructor(
         val channelId = ChannelSummary.channelId(server.id, target)
         val existingChannel = ensureChannelExists(server, target)
 
-        val entities = messages.map { msg ->
+        val targetNormalized = target.lowercase()
+        val dedupedInput = mutableListOf<ChatMessage>()
+        for (msg in messages) {
+            val isDuplicate = dao.hasSimilarMessage(
+                serverId = server.id,
+                targetNormalized = targetNormalized,
+                senderNick = msg.senderNick,
+                rawContent = msg.rawContent,
+                minTimestampMs = msg.timestampEpochMs - 2_000L,
+                maxTimestampMs = msg.timestampEpochMs + 2_000L,
+            )
+            if (!isDuplicate) {
+                dedupedInput += msg
+            }
+        }
+        if (dedupedInput.isEmpty()) return
+
+        val entities = dedupedInput.map { msg ->
             var replyNick = msg.replyTo?.senderNick
             var replyExcerpt = msg.replyTo?.excerpt
             if (!msg.replyTo?.messageId.isNullOrBlank() && replyExcerpt.isNullOrBlank()) {
@@ -860,7 +884,7 @@ class AstatRepositoryImpl @Inject constructor(
             MessageEntity(
                 id = msg.id,
                 serverId = server.id,
-                targetNormalized = target.lowercase(),
+                targetNormalized = targetNormalized,
                 targetDisplay = target,
                 msgId = msg.msgId,
                 senderNick = msg.senderNick,
@@ -876,21 +900,32 @@ class AstatRepositoryImpl @Inject constructor(
             )
         }
         val insertResults = dao.insertMessagesIgnore(entities)
-        val newlyInserted = messages.filterIndexed { index, _ ->
+        val newlyInserted = dedupedInput.filterIndexed { index, _ ->
             insertResults.getOrElse(index) { -1L } != -1L
         }
         if (newlyInserted.isEmpty()) return
 
         val latest = newlyInserted.maxByOrNull { it.timestampEpochMs } ?: return
         val isCurrentlyViewing = appInForeground.value && activeChannelId.value == channelId
+        // Only messages strictly newer than the channel's existing read/seen watermark count as new unreads/mentions
+        val existingWatermarkMs = existingChannel.lastTimestampEpochMs
+        val freshAfterWatermark = if (existingWatermarkMs > 0L && existingChannel.lastMessagePreview.isNotBlank()) {
+            newlyInserted.filter { it.timestampEpochMs > existingWatermarkMs }
+        } else {
+            newlyInserted
+        }
         val unreadDelta = if (isCurrentlyViewing) {
             0
         } else if (isHistoryBatch) {
-            newlyInserted.count { !it.isMine && it.kind != MessageKind.SYSTEM }.coerceAtMost(9)
+            freshAfterWatermark.count { !it.isMine && it.kind != MessageKind.SYSTEM }.coerceAtMost(9)
         } else {
-            newlyInserted.count { !it.isMine && it.kind != MessageKind.SYSTEM }
+            freshAfterWatermark.count { !it.isMine && it.kind != MessageKind.SYSTEM }
         }
-        val mentionDelta = if (isCurrentlyViewing) 0 else newlyInserted.count { it.isMention }
+        val mentionDelta = if (isCurrentlyViewing) {
+            0
+        } else {
+            freshAfterWatermark.count { it.isMention }
+        }
 
         val latestExcerpt = IrcTextFormatter.plainPreview(latest.rawContent).take(100)
 
@@ -909,7 +944,7 @@ class AstatRepositoryImpl @Inject constructor(
 
         if (!isCurrentlyViewing && !isHistoryBatch) {
             val isDirectMessage = updatedChannel.type == ChannelType.DIRECT_MESSAGE.name
-            val alerts = newlyInserted.filter { msg ->
+            val alerts = freshAfterWatermark.filter { msg ->
                 !msg.isMine &&
                     msg.kind != MessageKind.SYSTEM &&
                     (isDirectMessage || msg.isMention)

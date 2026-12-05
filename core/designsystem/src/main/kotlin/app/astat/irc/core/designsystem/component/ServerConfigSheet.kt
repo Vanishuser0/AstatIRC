@@ -11,6 +11,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,18 +22,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -52,15 +58,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.astat.irc.core.designsystem.R
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
+import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.SaslMechanism
 import app.astat.irc.core.model.ServerTemplateId
+import app.astat.irc.core.model.ZncCredentials
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
 
@@ -77,10 +87,15 @@ fun ServerConfigSheet(
     val context = LocalContext.current
     val isEditing = initialConfig != null
 
+    val initialZncCreds = remember(initialConfig?.serverPassword) {
+        initialConfig?.serverPassword?.let(ZncCredentials::parsePass)
+    }
+
     var template by remember {
         mutableStateOf(
             when {
                 initialConfig?.isSandboxDemo == true -> ServerTemplateId.SANDBOX_DEMO
+                initialZncCreds != null -> ServerTemplateId.ZNC
                 initialConfig != null -> ServerTemplateId.CUSTOM
                 else -> ServerTemplateId.LIBERA_CHAT
             },
@@ -100,6 +115,13 @@ fun ServerConfigSheet(
         )
     }
     var serverPassword by remember { mutableStateOf(initialConfig?.serverPassword ?: "") }
+    var zncUser by remember { mutableStateOf(initialZncCreds?.username ?: defaultNickname.lowercase()) }
+    var zncNetwork by remember { mutableStateOf(initialZncCreds?.network ?: "") }
+    var zncClientId by remember {
+        mutableStateOf(initialZncCreds?.clientId?.ifBlank { "astatirc" } ?: "astatirc")
+    }
+    var zncPassword by remember { mutableStateOf(initialZncCreds?.password ?: "") }
+    var showZncPassword by remember { mutableStateOf(false) }
     var acceptInvalidCerts by remember { mutableStateOf(initialConfig?.acceptInvalidCerts ?: false) }
     var clientCertAlias by remember { mutableStateOf(initialConfig?.clientCertAlias ?: "") }
     var saslMechanism by remember { mutableStateOf(initialConfig?.saslMechanism ?: SaslMechanism.NONE) }
@@ -109,7 +131,7 @@ fun ServerConfigSheet(
 
     var showAdvanced by remember {
         mutableStateOf(
-            initialConfig != null && (
+            initialConfig != null && initialZncCreds == null && (
                 initialConfig.serverPassword.isNotBlank() ||
                     initialConfig.acceptInvalidCerts ||
                     initialConfig.clientCertAlias.isNotBlank() ||
@@ -142,13 +164,24 @@ fun ServerConfigSheet(
                 serverPassword = ""
                 acceptInvalidCerts = false
             }
-            ServerTemplateId.BOUNCER_ZNC_SOJU -> {
-                name = "Bouncer (Soju / ZNC)"
+            ServerTemplateId.ZNC -> {
+                name = "My ZNC"
                 host = ""
                 portText = "6697"
                 useTls = true
                 channelsCsv = ""
                 saslMechanism = SaslMechanism.NONE
+                if (zncUser.isBlank()) zncUser = nickname.lowercase()
+                if (zncClientId.isBlank()) zncClientId = "astatirc"
+                showAdvanced = false
+            }
+            ServerTemplateId.BOUNCER_ZNC_SOJU -> {
+                name = "Soju Bouncer"
+                host = ""
+                portText = "6697"
+                useTls = true
+                channelsCsv = ""
+                saslMechanism = SaslMechanism.PLAIN
                 showAdvanced = true
             }
             ServerTemplateId.SANDBOX_DEMO -> {
@@ -234,6 +267,7 @@ fun ServerConfigSheet(
                     listOf(
                         ServerTemplateId.LIBERA_CHAT to R.string.template_libera,
                         ServerTemplateId.OFTC to R.string.template_oftc,
+                        ServerTemplateId.ZNC to R.string.template_znc,
                         ServerTemplateId.BOUNCER_ZNC_SOJU to R.string.template_bouncer,
                         ServerTemplateId.SANDBOX_DEMO to R.string.template_sandbox,
                         ServerTemplateId.CUSTOM to R.string.template_custom,
@@ -281,23 +315,28 @@ fun ServerConfigSheet(
                 )
             }
 
-            OutlinedTextField(
-                value = nickname,
-                onValueChange = { nickname = it.replace(" ", "") },
-                label = { Text(stringResource(R.string.field_nickname)) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val isZncMode = template == ServerTemplateId.ZNC
+            val astatColors = LocalAstatColors.current
 
-            OutlinedTextField(
-                value = channelsCsv,
-                onValueChange = { channelsCsv = it },
-                label = { Text(stringResource(R.string.field_channels)) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (!isZncMode) {
+                OutlinedTextField(
+                    value = nickname,
+                    onValueChange = { nickname = it.replace(" ", "") },
+                    label = { Text(stringResource(R.string.field_nickname)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = channelsCsv,
+                    onValueChange = { channelsCsv = it },
+                    label = { Text(stringResource(R.string.field_channels)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -316,6 +355,174 @@ fun ServerConfigSheet(
                         if (portText == "6667" && it) portText = "6697"
                     },
                 )
+            }
+
+            if (isZncMode) {
+                if (useTls) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.field_accept_self_signed),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.field_accept_self_signed_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = acceptInvalidCerts,
+                            onCheckedChange = { acceptInvalidCerts = it },
+                        )
+                    }
+                }
+
+                // Structured ZNC Authentication Card (matches Stitch server-config-znc)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.znc_credentials_title),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.znc_credentials_subtitle),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = zncUser,
+                                onValueChange = { zncUser = it.replace(" ", "") },
+                                label = { Text(stringResource(R.string.field_znc_username)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = zncNetwork,
+                                onValueChange = { zncNetwork = it.replace(" ", "") },
+                                label = { Text(stringResource(R.string.field_znc_network)) },
+                                placeholder = { Text("libera") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = zncClientId,
+                                onValueChange = { zncClientId = it.filter { c -> c.isLetterOrDigit() || c == '-' || c == '_' } },
+                                label = { Text(stringResource(R.string.field_znc_client_id)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = nickname,
+                                onValueChange = { nickname = it.replace(" ", "") },
+                                label = { Text(stringResource(R.string.field_nickname)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = zncPassword,
+                            onValueChange = { zncPassword = it },
+                            label = { Text(stringResource(R.string.field_znc_password)) },
+                            singleLine = true,
+                            visualTransformation = if (showZncPassword) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showZncPassword = !showZncPassword }) {
+                                    Icon(
+                                        imageVector = if (showZncPassword) {
+                                            Icons.Rounded.VisibilityOff
+                                        } else {
+                                            Icons.Rounded.Visibility
+                                        },
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        val previewUser = zncUser.trim().ifBlank { nickname.trim().lowercase() }
+                        val previewPass = ZncCredentials(
+                            username = previewUser,
+                            clientId = zncClientId,
+                            network = zncNetwork,
+                            password = if (zncPassword.isNotBlank()) "••••••" else "",
+                        ).formatPass()
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = astatColors.canvasSurface,
+                            border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "PASS $previewPass",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.znc_playback_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
 
             if (template != ServerTemplateId.SANDBOX_DEMO) {
@@ -569,6 +776,18 @@ fun ServerConfigSheet(
                             .map { if (it.startsWith("#") || it.startsWith("&")) it else "#$it" }
                             .distinctBy { it.lowercase() }
                             .toImmutableList()
+                        val effectiveServerPass = if (template == ServerTemplateId.ZNC &&
+                            (zncUser.isNotBlank() || zncPassword.isNotBlank())
+                        ) {
+                            ZncCredentials(
+                                username = zncUser.trim().ifBlank { nickname.trim().lowercase() },
+                                clientId = zncClientId,
+                                network = zncNetwork,
+                                password = zncPassword,
+                            ).formatPass()
+                        } else {
+                            serverPassword
+                        }
                         val config = IrcServerConfig(
                             id = initialConfig?.id ?: UUID.randomUUID().toString(),
                             name = name.trim().ifBlank { sanitizedHost },
@@ -576,10 +795,14 @@ fun ServerConfigSheet(
                             port = parsedPort ?: 6697,
                             useTls = useTls,
                             nickname = nickname.trim().ifBlank { "AstatUser" },
-                            username = username.trim().ifBlank { nickname.trim().lowercase().ifBlank { "astat" } },
+                            username = if (template == ServerTemplateId.ZNC && zncUser.isNotBlank()) {
+                                zncUser.trim()
+                            } else {
+                                username.trim().ifBlank { nickname.trim().lowercase().ifBlank { "astat" } }
+                            },
                             realname = realname.trim().ifBlank { "AstatIRC User" },
                             altNickname = altNickname.trim(),
-                            serverPassword = serverPassword,
+                            serverPassword = effectiveServerPass,
                             acceptInvalidCerts = acceptInvalidCerts,
                             clientCertAlias = clientCertAlias.trim(),
                             saslMechanism = saslMechanism,
@@ -598,7 +821,15 @@ fun ServerConfigSheet(
                     modifier = Modifier.weight(1.4f),
                     shape = RoundedCornerShape(18.dp),
                 ) {
-                    Text(stringResource(R.string.action_save_connect))
+                    Text(
+                        stringResource(
+                            if (template == ServerTemplateId.ZNC) {
+                                R.string.action_connect_znc
+                            } else {
+                                R.string.action_save_connect
+                            },
+                        ),
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

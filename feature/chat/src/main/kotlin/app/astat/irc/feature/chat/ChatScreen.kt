@@ -124,6 +124,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
@@ -137,6 +138,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -586,11 +588,13 @@ fun ChatRoute(
                                     )
                                 }
 
+                                val isZncModuleTarget = !isChannel && channelTarget.startsWith("*") && channelTarget.length > 1
                                 AstatAvatarBadge(
                                     label = channelTarget,
                                     colorSeed = avatarSeed,
                                     isChannel = isChannel,
-                                    showOnlineDot = !isChannel,
+                                    showOnlineDot = !isChannel && !isZncModuleTarget,
+                                    isSystemModule = isZncModuleTarget,
                                     size = 38.dp,
                                 )
 
@@ -1443,9 +1447,13 @@ private fun ModernBubbleRow(
                         onLongClick = onLongPress,
                     ),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                val canInlineTime = message.mediaAttachments.isEmpty() &&
+                    message.reactions.isEmpty() &&
+                    (message.kind == MessageKind.ACTION || canInlineTimestampInFormattedContent(message.formattedSpans))
+
+                CompactBubbleColumn(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalSpacingPx = with(LocalDensity.current) { 4.dp.roundToPx() },
                 ) {
                     if (!message.isMine && !isGroupedWithPrev) {
                         Text(
@@ -1465,17 +1473,48 @@ private fun ModernBubbleRow(
                     }
 
                     if (message.kind == MessageKind.ACTION) {
-                        Text(
-                            text = "* ${message.senderNick} ${message.rawContent}",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                        val actionAnnotated = remember(message.senderNick, message.rawContent) {
+                            AnnotatedString("* ${message.senderNick} ${message.rawContent}")
+                        }
+                        val actionStyle = MaterialTheme.typography.bodyLarge.copy(
+                            fontStyle = FontStyle.Italic,
                             color = textColor,
                         )
+                        if (canInlineTime) {
+                            InlineTimestampTextLayout(
+                                text = actionAnnotated,
+                                textStyle = actionStyle,
+                                timestamp = {
+                                    BubbleTimestampMeta(
+                                        epochMs = message.timestampEpochMs,
+                                        isOutgoing = message.isMine,
+                                        color = metaColor,
+                                    )
+                                },
+                            )
+                        } else {
+                            Text(
+                                text = actionAnnotated,
+                                style = actionStyle,
+                            )
+                        }
                     } else {
                         MessageFormattedContent(
                             spans = message.formattedSpans,
                             textColor = textColor,
                             isOutgoingBubble = message.isMine,
                             onChannelClick = onChannelClick,
+                            inlineTrailingTimestamp = if (canInlineTime) {
+                                {
+                                    BubbleTimestampMeta(
+                                        epochMs = message.timestampEpochMs,
+                                        isOutgoing = message.isMine,
+                                        color = metaColor,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
 
@@ -1489,34 +1528,35 @@ private fun ModernBubbleRow(
                         )
                     }
 
-                    if (message.reactions.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            ReactionChipRow(
-                                reactions = message.reactions,
-                                isOutgoingBubble = message.isMine,
-                                onToggle = onToggleReaction,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            BubbleTimestampMeta(
-                                epochMs = message.timestampEpochMs,
-                                isOutgoing = message.isMine,
-                                color = metaColor,
-                            )
+                    if (!canInlineTime) {
+                        if (message.reactions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.padding(top = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                ReactionChipRow(
+                                    reactions = message.reactions,
+                                    isOutgoingBubble = message.isMine,
+                                    onToggle = onToggleReaction,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                BubbleTimestampMeta(
+                                    epochMs = message.timestampEpochMs,
+                                    isOutgoing = message.isMine,
+                                    color = metaColor,
+                                )
+                            }
+                        } else {
+                            Box(contentAlignment = Alignment.CenterEnd) {
+                                BubbleTimestampMeta(
+                                    epochMs = message.timestampEpochMs,
+                                    isOutgoing = message.isMine,
+                                    color = metaColor,
+                                )
+                            }
                         }
-                    } else {
-                        BubbleTimestampMeta(
-                            epochMs = message.timestampEpochMs,
-                            isOutgoing = message.isMine,
-                            color = metaColor,
-                            modifier = Modifier.align(Alignment.End),
-                        )
                     }
                 }
             }
@@ -1646,6 +1686,62 @@ private fun CommunityStreamRow(
                     reactions = message.reactions,
                     onToggle = onToggleReaction,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactBubbleColumn(
+    verticalSpacingPx: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = modifier,
+        content = content,
+    ) { measurables, constraints ->
+        if (measurables.isEmpty()) {
+            return@Layout layout(0, 0) {}
+        }
+        val childConstraints = Constraints(
+            minWidth = 0,
+            maxWidth = constraints.maxWidth,
+            minHeight = 0,
+            maxHeight = constraints.maxHeight,
+        )
+        val placeables = ArrayList<androidx.compose.ui.layout.Placeable>(measurables.size)
+        var maxChildWidth = 0
+        for (i in 0 until measurables.lastIndex) {
+            val p = measurables[i].measure(childConstraints)
+            placeables.add(p)
+            if (p.width > maxChildWidth) maxChildWidth = p.width
+        }
+        // Pass the widest preceding child (e.g., senderNick or ReplyQuoteStrip) as minWidth
+        // to the final child (InlineTimestampTextLayout / footer) so timestamps always pin
+        // flush to the exact bottom-right corner of the bubble without ever stretching to maxWidth.
+        val lastPlaceable = measurables.last().measure(
+            Constraints(
+                minWidth = maxChildWidth.coerceAtMost(constraints.maxWidth),
+                maxWidth = constraints.maxWidth,
+                minHeight = 0,
+                maxHeight = constraints.maxHeight,
+            ),
+        )
+        placeables.add(lastPlaceable)
+        if (lastPlaceable.width > maxChildWidth) maxChildWidth = lastPlaceable.width
+
+        val totalWidth = maxChildWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val totalHeight = (
+            placeables.sumOf { it.height } +
+                verticalSpacingPx * (placeables.size - 1).coerceAtLeast(0)
+            ).coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(totalWidth, totalHeight) {
+            var y = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(0, y)
+                y += placeable.height + verticalSpacingPx
             }
         }
     }
@@ -2022,10 +2118,9 @@ private fun ReplyQuoteStrip(
 
     Row(
         modifier = Modifier
-            .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

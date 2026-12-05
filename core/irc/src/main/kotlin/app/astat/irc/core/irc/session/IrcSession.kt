@@ -156,5 +156,6 @@ interface IrcSession {
     suspend fun markRead(target: String, timestampIso: String?)
     suspend fun requestChatHistory(target: String, afterIsoTimestamp: String? = null, limit: Int = 80)
     suspend fun requestChatHistoryBefore(target: String, beforeIsoTimestamp: String, limit: Int = 60)
+    suspend fun requestZncPlayback(target: String, fromEpochMs: Long? = null, toEpochMs: Long? = null) = Unit
     suspend fun requestChannelList()
 }

@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>AstatIRC — Active Channels &amp; Inbox</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "elevated-slate-glass": "#182434",
+            "surface-container": "#1d1f27",
+            "on-primary-fixed-variant": "#0040a0",
+            "secondary": "#bbc7dc",
+            "on-tertiary-fixed-variant": "#793100",
+            "surface-dim": "#11131b",
+            "primary": "#b1c5ff",
+            "on-secondary-container": "#aab6cb",
+            "on-primary": "#002c72",
+            "cobalt-signal-blue": "#2F6FED",
+            "steel-slate-muted": "#8BA0B8",
+            "on-primary-container": "#ffffff",
+            "surface-container-highest": "#32343d",
+            "outline-variant": "#424654",
+            "cobalt-highlight-text": "#EBF2FF",
+            "background": "#11131b",
+            "obsidian-slate-canvas": "#0B121B",
+            "incoming-bubble-slate": "#162230",
+            "tertiary-fixed-dim": "#ffb691",
+            "on-secondary-fixed": "#101c2c",
+            "secondary-fixed": "#d7e3f9",
+            "crisp-frost-ink": "#F2F6FC",
+            "inverse-surface": "#e1e2ed",
+            "on-surface": "#e1e2ed",
+            "inverse-primary": "#0056d0",
+            "on-background": "#e1e2ed",
+            "alert-crimson": "#EF4444",
+            "midnight-harbor-surface": "#131D2A",
+            "secondary-fixed-dim": "#bbc7dc",
+            "tertiary-container": "#c45400",
+            "error": "#ffb4ab",
+            "error-container": "#93000a",
+            "on-error": "#690005",
+            "secondary-container": "#3c4759",
+            "on-tertiary": "#552000",
+            "surface-container-high": "#272a32",
+            "inverse-on-surface": "#2e3038",
+            "on-surface-variant": "#c2c6d7",
+            "tertiary": "#ffb691",
+            "on-error-container": "#ffdad6",
+            "on-primary-fixed": "#001847",
+            "surface-bright": "#373941",
+            "whisper-divider": "#1D2B3B",
+            "primary-fixed-dim": "#b1c5ff",
+            "surface-variant": "#32343d",
+            "primary-container": "#2f6fed",
+            "mention-amber": "#F59E0B",
+            "on-secondary": "#253142",
+            "on-tertiary-container": "#ffffff",
+            "on-tertiary-fixed": "#341100",
+            "primary-fixed": "#dae2ff",
+            "on-secondary-fixed-variant": "#3c4759",
+            "surface-container-lowest": "#0c0e15",
+            "tertiary-fixed": "#ffdbcb",
+            "signal-emerald": "#22C55E",
+            "surface-tint": "#b1c5ff",
+            "outline": "#8c90a0",
+            "surface": "#11131b",
+            "surface-container-low": "#191b23"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "16px",
+            "space-xl": "24px",
+            "gutter": "12px",
+            "space-xs": "3px",
+            "space-sm": "6px",
+            "space-md": "12px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "headline-md": ["Space Grotesk"],
+            "headline-lg": ["Space Grotesk"],
+            "body-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["JetBrains Mono"],
+            "label-md": ["JetBrains Mono"],
+            "body-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md antialiased selection:bg-cobalt-signal-blue selection:text-on-primary-container min-h-screen flex flex-col">
+<header class="fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-4 py-3 mt-2 mx-4 rounded-lg bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg dark:shadow-lg ring-1 ring-inset ring-crisp-frost-ink/10">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-9 h-9 rounded-xl bg-cobalt-signal-blue/15 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[20px]">terminal</span>
+</div>
+<div class="flex flex-col min-w-0">
+<h1 class="font-headline-md text-headline-md font-bold tracking-tight text-crisp-frost-ink dark:text-crisp-frost-ink truncate">AstatIRC</h1>
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald shrink-0"></span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted truncate">Libera.Chat · ZNC Connected</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Search channels and messages" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[21px]">search</span>
+</button>
+<button aria-label="Add server or channel" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]">add</span>
+</button>
+</div>
+</header>
+<main class="flex-1 pt-[84px] pb-[104px] w-full max-w-2xl mx-auto">
+<section aria-label="Channel filters" class="px-4 py-2.5 overflow-x-auto no-scrollbar">
+<div class="flex items-center gap-2 w-max" id="filter-strip">
+<button class="filter-pill px-4 py-1.5 rounded-full font-label-md text-label-md bg-cobalt-signal-blue text-on-primary-container transition-all duration-200 active:scale-95" data-filter="all" type="button">All</button>
+<button class="filter-pill px-4 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-all duration-200 active:scale-95" data-filter="unread" type="button">Unread</button>
+<button class="filter-pill px-4 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-all duration-200 active:scale-95" data-filter="mentions" type="button">Mentions</button>
+<button class="filter-pill px-4 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-all duration-200 active:scale-95" data-filter="znc" type="button">ZNC · Libera</button>
+</div>
+</section>
+<section aria-label="Active channels and inbox" class="mt-1">
+<ul class="flex flex-col" id="conversation-list">
+<li class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/70 active:bg-incoming-bubble-slate/80 transition-colors duration-150 cursor-pointer" data-category="all unread znc">
+<div class="relative shrink-0">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cobalt-signal-blue/35 to-primary/15 flex items-center justify-center ring-1 ring-inset ring-primary/25">
+<span class="font-headline-sm text-headline-sm font-bold text-cobalt-highlight-text tracking-tight">IS</span>
+</div>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-obsidian-slate-canvas flex items-center justify-center ring-1 ring-whisper-divider">
+<span class="font-label-sm text-label-sm font-bold text-primary leading-none">#</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink truncate">#ircv3-spec</span>
+<span class="font-label-sm text-label-sm text-primary tabular-nums shrink-0">23:35</span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-0.5">
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">
+<span class="text-crisp-frost-ink/90 font-medium">Sora:</span> CHATHISTORY LATEST #ircv3-spec * 50
+              </p>
+<span class="px-2 py-0.5 rounded-full bg-cobalt-signal-blue text-on-primary-container font-label-sm text-label-sm tabular-nums shrink-0">4</span>
+</div>
+</div>
+<div class="absolute bottom-0 right-4 left-[78px] h-[0.5px] bg-whisper-divider"></div>
+</li>
+<li class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/70 active:bg-incoming-bubble-slate/80 transition-colors duration-150 cursor-pointer" data-category="all unread mentions znc">
+<div class="relative shrink-0">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-signal-emerald/30 to-primary/15 flex items-center justify-center ring-1 ring-inset ring-signal-emerald/25">
+<span class="font-headline-sm text-headline-sm font-bold text-crisp-frost-ink tracking-tight">AD</span>
+</div>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-obsidian-slate-canvas flex items-center justify-center ring-1 ring-whisper-divider">
+<span class="font-label-sm text-label-sm font-bold text-signal-emerald leading-none">#</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink truncate">#android-dev</span>
+<span class="font-label-sm text-label-sm text-mention-amber tabular-nums shrink-0">23:18</span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-0.5">
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">
+<span class="text-crisp-frost-ink/90 font-medium">Elena:</span> <span class="text-mention-amber font-medium">@you</span> Compose Layout fixed the bubble gap!
+              </p>
+<span class="px-2 py-0.5 rounded-full bg-mention-amber text-on-tertiary-fixed font-label-sm text-label-sm font-semibold tabular-nums shrink-0">@1</span>
+</div>
+</div>
+<div class="absolute bottom-0 right-4 left-[78px] h-[0.5px] bg-whisper-divider"></div>
+</li>
+<li class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/70 active:bg-incoming-bubble-slate/80 transition-colors duration-150 cursor-pointer" data-category="all znc">
+<div class="relative shrink-0">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/30 to-secondary-container/40 flex items-center justify-center ring-1 ring-inset ring-primary/20">
+<span class="font-headline-sm text-headline-sm font-bold text-primary-fixed tracking-tight">LI</span>
+</div>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-obsidian-slate-canvas flex items-center justify-center ring-1 ring-whisper-divider">
+<span class="font-label-sm text-label-sm font-bold text-primary leading-none">#</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink truncate">#libera</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted tabular-nums shrink-0">22:40</span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-0.5">
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">
+<span class="text-on-surface-variant font-medium">Mina:</span> ZNC playback batch synced cleanly
+              </p>
+</div>
+</div>
+<div class="absolute bottom-0 right-4 left-[78px] h-[0.5px] bg-whisper-divider"></div>
+</li>
+<li class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/70 active:bg-incoming-bubble-slate/80 transition-colors duration-150 cursor-pointer" data-category="all znc">
+<div class="relative shrink-0">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-signal-emerald/25 to-elevated-slate-glass flex items-center justify-center ring-1 ring-inset ring-signal-emerald/25">
+<span class="font-headline-sm text-headline-sm font-bold text-crisp-frost-ink">中</span>
+</div>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-obsidian-slate-canvas flex items-center justify-center ring-1 ring-whisper-divider">
+<span class="font-label-sm text-label-sm font-bold text-signal-emerald leading-none">#</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink truncate">#中文技术交流</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted tabular-nums shrink-0">21:12</span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-0.5">
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">
+<span class="text-on-surface-variant font-medium">Kaze:</span> 频道缩写头像一眼就能区分了
+              </p>
+</div>
+</div>
+<div class="absolute bottom-0 right-4 left-[78px] h-[0.5px] bg-whisper-divider"></div>
+</li>
+<li class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/70 active:bg-incoming-bubble-slate/80 transition-colors duration-150 cursor-pointer" data-category="all">
+<div class="relative shrink-0">
+<div class="w-12 h-12 rounded-full bg-incoming-bubble-slate flex items-center justify-center ring-1 ring-inset ring-outline-variant/40">
+<span class="font-headline-sm text-headline-sm font-bold text-crisp-frost-ink">S</span>
+</div>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-signal-emerald ring-2 ring-obsidian-slate-canvas"></span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink truncate">Sora</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted tabular-nums shrink-0">20:55</span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-0.5">
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">Synced via ZNC self-message</p>
+</div>
+</div>
+<div class="absolute bottom-0 right-4 left-[78px] h-[0.5px] bg-whisper-divider"></div>
+</li>
+<li class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/70 active:bg-incoming-bubble-slate/80 transition-colors duration-150 cursor-pointer" data-category="all znc">
+<div class="relative shrink-0">
+<div class="w-12 h-12 rounded-2xl bg-midnight-harbor-surface flex items-center justify-center ring-1 ring-inset ring-steel-slate-muted/25">
+<span class="material-symbols-outlined text-[22px] text-steel-slate-muted">terminal</span>
+</div>
+<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-obsidian-slate-canvas flex items-center justify-center ring-1 ring-whisper-divider">
+<span class="font-label-sm text-label-sm font-bold text-steel-slate-muted leading-none">*</span>
+</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink truncate">*status</span>
+<span class="px-1.5 py-0.5 rounded-md bg-elevated-slate-glass text-steel-slate-muted font-label-sm text-label-sm shrink-0">ZNC</span>
+</div>
+<span class="font-label-sm text-label-sm text-steel-slate-muted tabular-nums shrink-0">19:04</span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-0.5">
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">Attached to Libera.Chat (client: astatirc)</p>
+</div>
+</div>
+</li>
+</ul>
+</section>
+</main>
+<nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center px-2 py-2 mx-4 mb-4 rounded-full bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg dark:shadow-lg ring-1 ring-inset ring-crisp-frost-ink/10">
+<a class="flex flex-col items-center justify-center bg-primary-container dark:bg-primary-container text-on-primary-container dark:text-on-primary-container rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#chats">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">chat_bubble</span>
+<span class="font-label-sm text-label-sm mt-0.5">Chats</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#mentions">
+<span class="material-symbols-outlined text-[20px]">alternate_email</span>
+<span class="font-label-sm text-label-sm mt-0.5">Mentions</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#explore">
+<span class="material-symbols-outlined text-[20px]">explore</span>
+<span class="font-label-sm text-label-sm mt-0.5">Explore</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-sm text-label-sm mt-0.5">Settings</span>
+</a>
+</nav>
+<script>
+    (function () {
+      const pills = document.querySelectorAll('.filter-pill');
+      const rows = document.querySelectorAll('.conversation-row');
+
+      pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const filter = pill.getAttribute('data-filter');
+
+          pills.forEach((p) => {
+            p.classList.remove('bg-cobalt-signal-blue', 'text-on-primary-container');
+            p.classList.add('bg-midnight-harbor-surface', 'text-steel-slate-muted');
+          });
+          pill.classList.remove('bg-midnight-harbor-surface', 'text-steel-slate-muted');
+          pill.classList.add('bg-cobalt-signal-blue', 'text-on-primary-container');
+
+          rows.forEach((row) => {
+            const categories = row.getAttribute('data-category') || '';
+            if (filter === 'all' || categories.includes(filter)) {
+              row.classList.remove('hidden');
+            } else {
+              row.classList.add('hidden');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+</body></html>

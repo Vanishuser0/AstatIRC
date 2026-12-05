@@ -74,6 +74,30 @@
       "deviceType": "MOBILE",
       "width": 780,
       "height": 1768
+    },
+    {
+      "slug": "home-chats-monograms",
+      "screenId": "589c128d8d4e4dcf850a405710c2ac06",
+      "title": "AstatIRC Inbox & Multi-Tier Avatars",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "active-chat-compact-bubbles",
+      "screenId": "8f11b287fe274baca7d86f7585c70224",
+      "title": "AstatIRC #ircv3-spec Compact Chat",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "server-config-znc",
+      "screenId": "d0b005dcb49b4fe5890504c92abf0718",
+      "title": "AstatIRC Add IRC Server (ZNC Wizard)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
     }
   ]
 }

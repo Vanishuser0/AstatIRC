@@ -4,6 +4,8 @@ import app.astat.irc.core.irc.auth.ScramSha256Authenticator
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.irc.protocol.IrcMessageParser
 import app.astat.irc.core.irc.protocol.RawIrcFrame
+import app.astat.irc.core.irc.protocol.ZncPlaybackMarker
+import app.astat.irc.core.irc.protocol.ZncProtocolHelper
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelMember
 import app.astat.irc.core.model.ChannelSummary
@@ -61,6 +63,7 @@ class TlsIrcSession(
     override val config: IrcServerConfig,
     private val parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clientCertificateProvider: ClientCertificateProvider = NoOpClientCertificateProvider,
+    private val latestMessageTimestampProvider: suspend () -> Long? = { null },
 ) : IrcSession {
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -75,7 +78,9 @@ class TlsIrcSession(
         "sasl",
         "message-tags",
         "server-time",
+        "znc.in/server-time-iso",
         "batch",
+        "znc.in/batch",
         "echo-message",
         "labeled-response",
         "chathistory",
@@ -86,6 +91,7 @@ class TlsIrcSession(
         "draft/read-marker",
         "multi-prefix",
         "znc.in/playback",
+        "znc.in/self-message",
         "soju.im/bouncer-networks",
     )
 
@@ -112,7 +118,9 @@ class TlsIrcSession(
     private val channelListBuffer = mutableListOf<ChannelDirectoryEntry>()
     private val whoisBuffers = ConcurrentHashMap<String, MutableList<String>>()
     private val activeBatches = ConcurrentHashMap<String, BatchAccumulator>()
+    private val implicitPlaybackBuffers = ConcurrentHashMap<String, MutableList<ChatMessage>>()
     private var lastTypingSentMs = 0L
+    private var registeredAtEpochMs = 0L
 
     override suspend fun connect() {
         if (connectionJob?.isActive == true) return
@@ -358,6 +366,18 @@ class TlsIrcSession(
         sendRaw("CHATHISTORY BEFORE $target timestamp=$beforeIsoTimestamp $limit")
     }
 
+    override suspend fun requestZncPlayback(target: String, fromEpochMs: Long?, toEpochMs: Long?) {
+        if ("znc.in/playback" !in enabledCaps) return
+        val fromStr = ZncProtocolHelper.formatPlaybackFromSeconds(fromEpochMs)
+        val cmd = if (toEpochMs != null && toEpochMs > 0L) {
+            "PRIVMSG *playback :PLAY $target $fromStr ${ZncProtocolHelper.formatPlaybackToSeconds(toEpochMs)}"
+        } else {
+            "PRIVMSG *playback :PLAY $target $fromStr"
+        }
+        sendRaw(cmd)
+        emitLog("-> ZNC playback request: $target from=$fromStr")
+    }
+
     override suspend fun requestChannelList() {
         channelListBuffer.clear()
         sendRaw("LIST")
@@ -554,6 +574,7 @@ class TlsIrcSession(
             }
             "001" -> {
                 registered = true
+                registeredAtEpochMs = System.currentTimeMillis()
                 capNegotiating = false
                 currentNick = frame.params.firstOrNull() ?: currentNick
                 val serverName = frame.prefix?.raw ?: config.host
@@ -567,6 +588,10 @@ class TlsIrcSession(
                 )
                 if (config.saslMechanism == SaslMechanism.NICKSERV && config.saslPassword.isNotBlank()) {
                     sendRaw("PRIVMSG NickServ :IDENTIFY ${config.saslPassword}", redactInLog = true)
+                }
+                if ("znc.in/playback" in enabledCaps) {
+                    val lastKnownMs = runCatching { latestMessageTimestampProvider() }.getOrNull()
+                    requestZncPlayback(target = "*", fromEpochMs = lastKnownMs)
                 }
                 for (ch in config.autoJoinChannels.distinctBy { it.lowercase() }) {
                     joinChannel(ch)
@@ -963,20 +988,27 @@ class TlsIrcSession(
             val type = frame.params.getOrNull(1).orEmpty()
             val target = frame.params.getOrNull(2).orEmpty()
             activeBatches[batchId] = BatchAccumulator(type = type, target = target)
-            if (type.equals("chathistory", ignoreCase = true)) {
+            if (ZncProtocolHelper.isPlaybackBatchType(type)) {
                 updateState(ConnectionState.SyncingHistory)
             }
         } else if (ref.startsWith("-")) {
             val batchId = ref.substring(1)
             val batch = activeBatches.remove(batchId) ?: return
-            if (batch.target.isNotBlank() && batch.messages.isNotEmpty()) {
-                _events.emit(
-                    IrcEvent.HistoryBatchReceived(
-                        serverId = config.id,
-                        target = batch.target,
-                        messages = batch.messages.sortedBy { it.timestampEpochMs },
-                    ),
-                )
+            if (batch.messages.isNotEmpty()) {
+                val grouped = if (batch.target.isNotBlank()) {
+                    mapOf(batch.target to batch.messages)
+                } else {
+                    batch.messages.groupBy { it.target }
+                }
+                for ((groupTarget, msgs) in grouped) {
+                    _events.emit(
+                        IrcEvent.HistoryBatchReceived(
+                            serverId = config.id,
+                            target = groupTarget,
+                            messages = msgs.sortedBy { it.timestampEpochMs },
+                        ),
+                    )
+                }
             }
             if (activeBatches.isEmpty() && registered) {
                 updateState(
@@ -1026,34 +1058,93 @@ class TlsIrcSession(
         }
 
         val isAction = rawText.startsWith("\u0001ACTION ") && rawText.endsWith("\u0001")
-        val cleanText = if (isAction) {
+        val rawCleanText = if (isAction) {
             rawText.removePrefix("\u0001ACTION ").removeSuffix("\u0001")
         } else {
             rawText
         }
+
+        if (frame.command == "NOTICE" && rawTarget == "*") {
+            emitLog("<- NOTICE *: $rawCleanText")
+            return
+        }
+
+        // Suppress ZNC *playback control responses from creating a noisy DM window
+        if (senderNick.equals("*playback", ignoreCase = true) && !isChannelTarget(rawTarget)) {
+            emitLog("<- [*playback] $rawCleanText")
+            return
+        }
+
+        // Handle traditional ZNC "*** Buffer Playback..." / "*** Playback Complete." boundaries
+        val playbackKey = target.lowercase()
+        when (ZncProtocolHelper.playbackMarker(senderNick, rawCleanText)) {
+            ZncPlaybackMarker.START -> {
+                implicitPlaybackBuffers[playbackKey] = mutableListOf()
+                emitLog("<- ZNC buffer playback started for $target")
+                return
+            }
+            ZncPlaybackMarker.END -> {
+                val buffered = implicitPlaybackBuffers.remove(playbackKey).orEmpty()
+                if (buffered.isNotEmpty()) {
+                    _events.emit(
+                        IrcEvent.HistoryBatchReceived(
+                            serverId = config.id,
+                            target = target,
+                            messages = buffered.sortedBy { it.timestampEpochMs },
+                        ),
+                    )
+                }
+                emitLog("<- ZNC buffer playback completed for $target (${buffered.size} lines)")
+                return
+            }
+            ZncPlaybackMarker.NONE -> Unit
+        }
+
+        val isBuffExtras = ZncProtocolHelper.isBuffExtrasMessage(
+            senderNick = senderNick,
+            host = frame.prefix?.host,
+            isChannelTarget = isChannelTarget(rawTarget),
+        )
+        val cleanText = if (isBuffExtras) {
+            ZncProtocolHelper.cleanBuffExtrasText(rawCleanText)
+        } else {
+            rawCleanText
+        }
         val kind = when {
+            isBuffExtras -> MessageKind.SYSTEM
             isAction -> MessageKind.ACTION
             frame.command == "NOTICE" -> MessageKind.NOTICE
             else -> MessageKind.CHAT
         }
-
-        if (frame.command == "NOTICE" && rawTarget == "*") {
-            emitLog("<- NOTICE *: $cleanText")
-            return
-        }
+        val effectiveSender = if (isBuffExtras) "*" else senderNick
 
         val parsed = IrcTextFormatter.format(cleanText)
-        val timestamp = IrcMessageParser.parseServerTimeMillis(frame.serverTimeIso)
-            ?: System.currentTimeMillis()
-        val msgId = frame.msgId ?: "irc-${UUID.randomUUID()}"
+        val serverTimeMs = IrcMessageParser.parseServerTimeMillis(frame.serverTimeIso)
+        val timestamp = serverTimeMs ?: System.currentTimeMillis()
+        val batchId = frame.batchId
+        val inActiveBatch = batchId != null && activeBatches.containsKey(batchId)
+        val inImplicitPlayback = implicitPlaybackBuffers.containsKey(playbackKey)
+        val msgId = frame.msgId ?: if (serverTimeMs != null || inActiveBatch || inImplicitPlayback) {
+            ZncProtocolHelper.deterministicFallbackMsgId(
+                target = target,
+                senderNick = effectiveSender,
+                timestampEpochMs = timestamp,
+                kind = kind,
+                cleanContent = cleanText,
+            )
+        } else {
+            "irc-${UUID.randomUUID()}"
+        }
 
+        val isZncModule = ZncProtocolHelper.isZncModuleNick(senderNick) || ZncProtocolHelper.isZncModuleNick(target)
+        val isDirectMessage = !isChannelTarget(rawTarget)
         val message = ChatMessage(
             id = "${config.id}::$msgId",
             serverId = config.id,
             target = target,
             msgId = msgId,
-            senderNick = senderNick,
-            senderColorSeed = IrcTextFormatter.nickColorSeed(senderNick),
+            senderNick = effectiveSender,
+            senderColorSeed = IrcTextFormatter.nickColorSeed(effectiveSender),
             timestampEpochMs = timestamp,
             rawContent = cleanText,
             formattedSpans = parsed.spans,
@@ -1061,18 +1152,28 @@ class TlsIrcSession(
             replyTo = frame.replyToMsgId?.let { ReplyPreview(it, "", "") },
             kind = kind,
             isMine = isMine,
-            isMention = !isMine && (
-                !rawTarget.startsWith("#") && !rawTarget.startsWith("&") ||
-                    IrcTextFormatter.containsMention(cleanText, currentNick)
+            isMention = !isMine && !isBuffExtras && !isZncModule && (
+                isDirectMessage || IrcTextFormatter.containsMention(cleanText, currentNick)
                 ),
             rawIrcLine = frame.rawLine,
         )
 
-        val batchId = frame.batchId
-        if (batchId != null && activeBatches.containsKey(batchId)) {
-            activeBatches[batchId]?.messages?.add(message)
-        } else {
-            _events.emit(IrcEvent.MessageReceived(config.id, message))
+        // Treat messages whose server-time precedes our registration moment as historical playback
+        val isPreConnectReplay = serverTimeMs != null &&
+            registeredAtEpochMs > 0L &&
+            serverTimeMs < registeredAtEpochMs - 3_000L
+
+        when {
+            inActiveBatch -> activeBatches[batchId]?.messages?.add(message)
+            inImplicitPlayback -> implicitPlaybackBuffers[playbackKey]?.add(message)
+            isPreConnectReplay -> _events.emit(
+                IrcEvent.HistoryBatchReceived(
+                    serverId = config.id,
+                    target = target,
+                    messages = listOf(message),
+                ),
+            )
+            else -> _events.emit(IrcEvent.MessageReceived(config.id, message))
         }
     }
 
@@ -1227,6 +1328,7 @@ class TlsIrcSession(
         scramAuth = null
         scramStep = 0
         registered = false
+        registeredAtEpochMs = 0L
         negotiatedServerName = null
         channelTypes = "#&"
         pingSentAtMs = 0L
@@ -1235,6 +1337,7 @@ class TlsIrcSession(
         channelListBuffer.clear()
         whoisBuffers.clear()
         activeBatches.clear()
+        implicitPlaybackBuffers.clear()
     }
 
     private suspend fun updateState(state: ConnectionState) {

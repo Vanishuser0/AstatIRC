@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.astat.irc.core.designsystem.component.AstatAvatarBadge
+import app.astat.irc.core.designsystem.component.AstatSegmentedControl
 import app.astat.irc.core.designsystem.component.ServerConfigSheet
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
@@ -184,50 +185,15 @@ fun SettingsContent(
                     text = stringResource(R.string.settings_theme_mode),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = astatColors.canvasSurface,
-                    border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf(
-                            ThemeMode.SYSTEM to R.string.settings_theme_system,
-                            ThemeMode.LIGHT to R.string.settings_theme_light,
-                            ThemeMode.DARK to R.string.settings_theme_dark,
-                        ).forEach { (mode, labelRes) ->
-                            val selected = prefs.themeMode == mode
-                            Surface(
-                                onClick = { viewModel.setThemeMode(mode) },
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+                AstatSegmentedControl(
+                    options = listOf(
+                        ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
+                        ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                        ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
+                    ),
+                    selectedOption = prefs.themeMode,
+                    onSelect = viewModel::setThemeMode,
+                )
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     HorizontalDivider(thickness = 0.5.dp, color = astatColors.subtleDivider)
@@ -343,49 +309,14 @@ fun SettingsContent(
                     text = stringResource(R.string.settings_chat_layout),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = astatColors.canvasSurface,
-                    border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf(
-                            MessageLayoutMode.MODERN_BUBBLE to R.string.settings_layout_bubble,
-                            MessageLayoutMode.COMMUNITY_STREAM to R.string.settings_layout_stream,
-                        ).forEach { (mode, labelRes) ->
-                            val selected = prefs.messageLayoutMode == mode
-                            Surface(
-                                onClick = { viewModel.setMessageLayoutMode(mode) },
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+                AstatSegmentedControl(
+                    options = listOf(
+                        MessageLayoutMode.MODERN_BUBBLE to stringResource(R.string.settings_layout_bubble),
+                        MessageLayoutMode.COMMUNITY_STREAM to stringResource(R.string.settings_layout_stream),
+                    ),
+                    selectedOption = prefs.messageLayoutMode,
+                    onSelect = viewModel::setMessageLayoutMode,
+                )
 
                 AnimatedContent(
                     targetState = prefs.messageLayoutMode,

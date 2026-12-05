@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>AstatIRC — Add IRC Server (ZNC)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "steel-slate-muted": "#8BA0B8",
+            "surface-container-low": "#191b23",
+            "outline-variant": "#424654",
+            "alert-crimson": "#EF4444",
+            "elevated-slate-glass": "#182434",
+            "secondary-fixed": "#d7e3f9",
+            "surface-container-highest": "#32343d",
+            "on-surface": "#e1e2ed",
+            "surface-variant": "#32343d",
+            "on-primary": "#002c72",
+            "primary-fixed": "#dae2ff",
+            "surface-tint": "#b1c5ff",
+            "on-error": "#690005",
+            "on-surface-variant": "#c2c6d7",
+            "crisp-frost-ink": "#F2F6FC",
+            "on-secondary": "#253142",
+            "on-primary-container": "#ffffff",
+            "on-tertiary-fixed": "#341100",
+            "tertiary-fixed": "#ffdbcb",
+            "inverse-surface": "#e1e2ed",
+            "primary-container": "#2f6fed",
+            "tertiary": "#ffb691",
+            "tertiary-fixed-dim": "#ffb691",
+            "outline": "#8c90a0",
+            "mention-amber": "#F59E0B",
+            "inverse-primary": "#0056d0",
+            "on-tertiary-fixed-variant": "#793100",
+            "on-background": "#e1e2ed",
+            "error": "#ffb4ab",
+            "primary": "#b1c5ff",
+            "secondary-container": "#3c4759",
+            "on-secondary-fixed": "#101c2c",
+            "surface-container-high": "#272a32",
+            "signal-emerald": "#22C55E",
+            "surface-bright": "#373941",
+            "tertiary-container": "#c45400",
+            "secondary-fixed-dim": "#bbc7dc",
+            "secondary": "#bbc7dc",
+            "cobalt-highlight-text": "#EBF2FF",
+            "surface-container-lowest": "#0c0e15",
+            "on-primary-fixed": "#001847",
+            "error-container": "#93000a",
+            "primary-fixed-dim": "#b1c5ff",
+            "on-tertiary-container": "#ffffff",
+            "surface-container": "#1d1f27",
+            "surface": "#11131b",
+            "incoming-bubble-slate": "#162230",
+            "whisper-divider": "#1D2B3B",
+            "obsidian-slate-canvas": "#0B121B",
+            "midnight-harbor-surface": "#131D2A",
+            "cobalt-signal-blue": "#2F6FED",
+            "on-secondary-container": "#aab6cb",
+            "on-error-container": "#ffdad6",
+            "surface-dim": "#11131b",
+            "on-primary-fixed-variant": "#0040a0",
+            "inverse-on-surface": "#2e3038",
+            "background": "#11131b",
+            "on-tertiary": "#552000",
+            "on-secondary-fixed-variant": "#3c4759"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "3px",
+            "space-sm": "6px",
+            "gutter": "12px",
+            "margin": "16px",
+            "space-xl": "24px",
+            "space-lg": "16px",
+            "space-md": "12px"
+          },
+          "fontFamily": {
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["JetBrains Mono"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-lg": ["JetBrains Mono"],
+            "headline-lg": ["Space Grotesk"],
+            "label-md": ["JetBrains Mono"],
+            "headline-md": ["Space Grotesk"],
+            "headline-sm": ["Space Grotesk"]
+          },
+          "fontSize": {
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased min-h-screen flex flex-col justify-end overflow-hidden select-none">
+<!-- 1. Dimmed Background Context: AstatIRC Settings / Configured Networks -->
+<div aria-hidden="true" class="fixed inset-0 z-0 flex flex-col bg-obsidian-slate-canvas pointer-events-none">
+<!-- Dimmed TopAppBar -->
+<div class="mx-4 mt-2 px-4 py-3 rounded-lg bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg flex justify-between items-center opacity-50">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">terminal</span>
+<span class="font-headline-md text-headline-md text-crisp-frost-ink font-bold tracking-tight">AstatIRC</span>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted">done_all</span>
+</div>
+<!-- Dimmed Configured Networks List Preview -->
+<div class="px-4 pt-6 space-y-4 opacity-40">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-crisp-frost-ink">Configured Networks</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">2 ACTIVE</span>
+</div>
+<div class="py-3 border-b border-whisper-divider flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-midnight-harbor-surface flex items-center justify-center">
+<span class="w-2.5 h-2.5 rounded-full bg-signal-emerald"></span>
+</div>
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink font-medium">Libera.Chat</p>
+<p class="font-label-sm text-label-sm text-steel-slate-muted">irc.libera.chat:6697 · TLS</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted text-lg">chevron_right</span>
+</div>
+</div>
+<!-- Dark Translucent Dim Scrim -->
+<div class="absolute inset-0 bg-obsidian-slate-canvas/65 backdrop-blur-[2px]"></div>
+</div>
+<!-- 2. Modal Bottom Sheet Container -->
+<main aria-labelledby="modal-title" aria-modal="true" class="relative z-10 w-full max-w-md mx-auto bg-elevated-slate-glass/95 backdrop-blur-xl rounded-t-lg shadow-2xl border-t border-crisp-frost-ink/20 flex flex-col max-h-[804px]" role="dialog">
+<!-- Drag Handle & Header -->
+<div class="pt-3 pb-2 px-4 shrink-0">
+<div class="w-10 h-1 rounded-full bg-steel-slate-muted/40 mx-auto mb-3"></div>
+<div class="flex items-center justify-between">
+<h1 class="font-headline-md text-headline-md text-crisp-frost-ink tracking-tight" id="modal-title">Add IRC Server</h1>
+<button aria-label="Close modal" class="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-full text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+</div>
+<!-- Scrollable Form Body -->
+<div class="overflow-y-auto no-scrollbar px-4 pb-4 space-y-5">
+<!-- 3. Template Selector Chip Row -->
+<section aria-label="Server Templates">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+<button class="template-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted border border-whisper-divider hover:text-crisp-frost-ink transition-colors" type="button">
+            Libera.Chat
+          </button>
+<button class="template-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted border border-whisper-divider hover:text-crisp-frost-ink transition-colors" type="button">
+            OFTC
+          </button>
+<button aria-pressed="true" class="template-chip shrink-0 px-4 py-1.5 rounded-full font-label-md text-label-md bg-cobalt-signal-blue text-on-primary-container font-semibold shadow-sm transition-colors" type="button">
+            ZNC
+          </button>
+<button class="template-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted border border-whisper-divider hover:text-crisp-frost-ink transition-colors" type="button">
+            Soju
+          </button>
+<button class="template-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-midnight-harbor-surface text-steel-slate-muted border border-whisper-divider hover:text-crisp-frost-ink transition-colors" type="button">
+            Custom
+          </button>
+</div>
+</section>
+<!-- 4. Connection Endpoint Section -->
+<section class="space-y-3">
+<!-- Server Name -->
+<div>
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1.5" for="server-name">Server Name</label>
+<input class="w-full h-11 px-3.5 rounded-DEFAULT bg-midnight-harbor-surface border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue focus:ring-1 focus:ring-cobalt-signal-blue transition-colors" id="server-name" type="text" value="My ZNC · Libera"/>
+</div>
+<!-- Host & Port Two-Column Row -->
+<div class="grid grid-cols-3 gap-3">
+<div class="col-span-2">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1.5" for="server-host">Host</label>
+<input class="w-full h-11 px-3.5 rounded-DEFAULT bg-midnight-harbor-surface border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue focus:ring-1 focus:ring-cobalt-signal-blue transition-colors" id="server-host" type="text" value="znc.example.org"/>
+</div>
+<div class="col-span-1">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1.5" for="server-port">Port</label>
+<input class="w-full h-11 px-3.5 rounded-DEFAULT bg-midnight-harbor-surface border border-whisper-divider text-crisp-frost-ink font-label-lg text-label-lg focus:outline-none focus:border-cobalt-signal-blue focus:ring-1 focus:ring-cobalt-signal-blue transition-colors" id="server-port" inputmode="numeric" type="text" value="6697"/>
+</div>
+</div>
+<!-- Compact Toggle Rows -->
+<div class="pt-1 divide-y divide-whisper-divider">
+<!-- Use TLS / SSL -->
+<div class="flex items-center justify-between py-2.5 min-h-[44px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Use TLS / SSL</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-cobalt-signal-blue" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary-container shadow transition duration-200 ease-in-out translate-x-5"></span>
+</button>
+</div>
+<!-- Accept self-signed certificate -->
+<div class="flex items-center justify-between py-2.5 min-h-[44px]">
+<div class="pr-3">
+<p class="font-body-md text-body-md text-crisp-frost-ink">Accept self-signed certificate</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Allow untrusted or local CA certificates</p>
+</div>
+<button aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-surface-container-high transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-cobalt-signal-blue" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-steel-slate-muted shadow transition duration-200 ease-in-out translate-x-0"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- 5. Structured ZNC Authentication Card -->
+<section class="bg-midnight-harbor-surface rounded-DEFAULT p-4 border border-whisper-divider space-y-3.5">
+<div class="flex items-baseline justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-crisp-frost-ink">ZNC Credentials</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">Per-client playback isolation</span>
+</div>
+<!-- ZNC Username & Network -->
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1" for="znc-user">ZNC Username</label>
+<input class="w-full h-10 px-3 rounded-DEFAULT bg-obsidian-slate-canvas/60 border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue transition-colors" id="znc-user" oninput="updatePassPreview()" type="text" value="alice"/>
+</div>
+<div>
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1" for="znc-network">Network</label>
+<input class="w-full h-10 px-3 rounded-DEFAULT bg-obsidian-slate-canvas/60 border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue transition-colors" id="znc-network" oninput="updatePassPreview()" type="text" value="libera"/>
+</div>
+</div>
+<!-- Client ID & Nickname -->
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1" for="znc-client">Client ID</label>
+<input class="w-full h-10 px-3 rounded-DEFAULT bg-obsidian-slate-canvas/60 border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue transition-colors" id="znc-client" oninput="updatePassPreview()" type="text" value="astatirc"/>
+</div>
+<div>
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1" for="znc-nick">Nickname</label>
+<input class="w-full h-10 px-3 rounded-DEFAULT bg-obsidian-slate-canvas/60 border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue transition-colors" id="znc-nick" type="text" value="alice"/>
+</div>
+</div>
+<!-- Password Field with Visibility Eye Icon -->
+<div>
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1" for="znc-pass">Password</label>
+<div class="relative flex items-center">
+<input class="w-full h-10 pl-3 pr-11 rounded-DEFAULT bg-obsidian-slate-canvas/60 border border-whisper-divider text-crisp-frost-ink font-body-md text-body-md focus:outline-none focus:border-cobalt-signal-blue transition-colors" id="znc-pass" type="password" value="correcthorsebatterystaple"/>
+<button aria-label="Toggle password visibility" class="absolute right-0 w-10 h-10 flex items-center justify-center text-steel-slate-muted hover:text-crisp-frost-ink" onclick="togglePasswordVisibility()" type="button">
+<span class="material-symbols-outlined text-[20px]" id="pass-eye-icon">visibility</span>
+</button>
+</div>
+</div>
+<!-- Compact Monospace Preview Strip -->
+<div class="px-3 py-2 rounded-DEFAULT bg-obsidian-slate-canvas/80 border border-whisper-divider/80 flex items-center gap-2 overflow-x-auto no-scrollbar">
+<span class="material-symbols-outlined text-[16px] text-primary shrink-0">terminal</span>
+<code class="font-label-sm text-label-sm text-primary whitespace-nowrap" id="pass-preview">PASS alice@astatirc/libera:••••••</code>
+</div>
+</section>
+<!-- 6. Helpful ZNC Playback Note -->
+<div class="flex items-start gap-2.5 px-3 py-2.5 rounded-DEFAULT bg-incoming-bubble-slate/70 border border-whisper-divider/60">
+<span class="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">info</span>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">
+          ZNC automatically syncs your joined channels and <span class="font-label-sm text-label-sm text-cobalt-highlight-text">znc.in/playback</span> history — leave auto-join empty.
+        </p>
+</div>
+</div>
+<!-- 7. Bottom Action Footer -->
+<footer class="shrink-0 px-4 pt-3 pb-6 bg-elevated-slate-glass/95 border-t border-whisper-divider flex items-center gap-3">
+<button class="flex-1 min-h-[44px] rounded-full bg-surface-container-high text-crisp-frost-ink font-body-md text-body-md font-semibold hover:bg-surface-container-highest active:scale-95 transition-all duration-200" type="button">
+        Cancel
+      </button>
+<button class="flex-[1.35] min-h-[44px] rounded-full bg-cobalt-signal-blue text-on-primary-container font-body-md text-body-md font-semibold hover:opacity-95 active:scale-95 transition-all duration-200 shadow-md" type="button">
+        Connect ZNC
+      </button>
+</footer>
+</main>
+<script>
+    function toggleSwitch(btn) {
+      const isChecked = btn.getAttribute('aria-checked') === 'true';
+      const nextState = !isChecked;
+      btn.setAttribute('aria-checked', String(nextState));
+      const knob = btn.querySelector('span');
+      if (nextState) {
+        btn.classList.remove('bg-surface-container-high');
+        btn.classList.add('bg-cobalt-signal-blue');
+        knob.classList.remove('translate-x-0', 'bg-steel-slate-muted');
+        knob.classList.add('translate-x-5', 'bg-on-primary-container');
+      } else {
+        btn.classList.remove('bg-cobalt-signal-blue');
+        btn.classList.add('bg-surface-container-high');
+        knob.classList.remove('translate-x-5', 'bg-on-primary-container');
+        knob.classList.add('translate-x-0', 'bg-steel-slate-muted');
+      }
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('znc-pass');
+      const icon = document.getElementById('pass-eye-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+
+    function updatePassPreview() {
+      const user = document.getElementById('znc-user').value.trim() || 'user';
+      const client = document.getElementById('znc-client').value.trim() || 'client';
+      const network = document.getElementById('znc-network').value.trim() || 'network';
+      document.getElementById('pass-preview').textContent = `PASS ${user}@${client}/${network}:••••••`;
+    }
+  </script>
+</body></html>
