@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,6 +143,7 @@ fun SettingsContent(
                         colorSeed = remember(prefs.defaultNickname) { prefs.defaultNickname.hashCode() },
                         isChannel = false,
                         showOnlineDot = hasActiveConnection,
+                        highlightPrimary = true,
                         size = 60.dp,
                     )
                     Column(
@@ -182,24 +184,53 @@ fun SettingsContent(
                     text = stringResource(R.string.settings_theme_mode),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Row(
+                Surface(
+                    shape = CircleShape,
+                    color = astatColors.canvasSurface,
+                    border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(
-                        ThemeMode.SYSTEM to R.string.settings_theme_system,
-                        ThemeMode.LIGHT to R.string.settings_theme_light,
-                        ThemeMode.DARK to R.string.settings_theme_dark,
-                    ).forEach { (mode, labelRes) ->
-                        FilterChip(
-                            selected = prefs.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) },
-                            label = { Text(stringResource(labelRes)) },
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(
+                            ThemeMode.SYSTEM to R.string.settings_theme_system,
+                            ThemeMode.LIGHT to R.string.settings_theme_light,
+                            ThemeMode.DARK to R.string.settings_theme_dark,
+                        ).forEach { (mode, labelRes) ->
+                            val selected = prefs.themeMode == mode
+                            Surface(
+                                onClick = { viewModel.setThemeMode(mode) },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+                                )
+                            }
+                        }
                     }
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    HorizontalDivider(thickness = 0.5.dp, color = astatColors.subtleDivider)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -222,12 +253,28 @@ fun SettingsContent(
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.settings_accent_preset),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                HorizontalDivider(thickness = 0.5.dp, color = astatColors.subtleDivider)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_accent_preset),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(presetNameRes(prefs.accentPreset)),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AccentPreset.entries.forEach { preset ->
@@ -236,7 +283,7 @@ fun SettingsContent(
                             (!prefs.dynamicColorEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(color)
                                 .then(
@@ -266,6 +313,7 @@ fun SettingsContent(
                     }
                 }
 
+                HorizontalDivider(thickness = 0.5.dp, color = astatColors.subtleDivider)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -295,17 +343,48 @@ fun SettingsContent(
                     text = stringResource(R.string.settings_chat_layout),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = prefs.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE,
-                        onClick = { viewModel.setMessageLayoutMode(MessageLayoutMode.MODERN_BUBBLE) },
-                        label = { Text(stringResource(R.string.settings_layout_bubble)) },
-                    )
-                    FilterChip(
-                        selected = prefs.messageLayoutMode == MessageLayoutMode.COMMUNITY_STREAM,
-                        onClick = { viewModel.setMessageLayoutMode(MessageLayoutMode.COMMUNITY_STREAM) },
-                        label = { Text(stringResource(R.string.settings_layout_stream)) },
-                    )
+                Surface(
+                    shape = CircleShape,
+                    color = astatColors.canvasSurface,
+                    border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(
+                            MessageLayoutMode.MODERN_BUBBLE to R.string.settings_layout_bubble,
+                            MessageLayoutMode.COMMUNITY_STREAM to R.string.settings_layout_stream,
+                        ).forEach { (mode, labelRes) ->
+                            val selected = prefs.messageLayoutMode == mode
+                            Surface(
+                                onClick = { viewModel.setMessageLayoutMode(mode) },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 AnimatedContent(
@@ -489,11 +568,11 @@ fun SettingsContent(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
+                                    .size(9.dp)
                                     .clip(CircleShape)
                                     .background(stateColor),
                             )
@@ -508,32 +587,42 @@ fun SettingsContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = if (srv.config.isSandboxDemo) {
-                                        stringResource(R.string.settings_server_sandbox)
-                                    } else {
-                                        "${srv.config.host}:${srv.config.port}"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
                                     text = stateText,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                     color = stateColor,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Surface(
+                                shape = CircleShape,
+                                color = astatColors.canvasSurface,
+                                border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                            ) {
+                                Text(
+                                    text = if (srv.config.isSandboxDemo) {
+                                        stringResource(R.string.settings_server_sandbox)
+                                    } else {
+                                        "${srv.config.host}:${srv.config.port}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                )
+                            }
                             if (reorderServersMode) {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = CircleShape,
                                     color = MaterialTheme.colorScheme.secondaryContainer,
                                 ) {
                                     Text(
                                         text = "#${index + 1}",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace,
+                                        ),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     )
@@ -638,14 +727,15 @@ fun SettingsContent(
                         ) {
                             caps.forEach { cap ->
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = CircleShape,
+                                    color = astatColors.canvasSurface,
+                                    border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
                                 ) {
                                     Text(
                                         text = cap,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     )
                                 }
                             }
@@ -739,8 +829,8 @@ private fun LayoutPreviewMiniCard(mode: MessageLayoutMode) {
     val astatColors = LocalAstatColors.current
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = astatColors.canvasSurface,
+        border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (mode == MessageLayoutMode.MODERN_BUBBLE) {
@@ -806,10 +896,14 @@ private fun LayoutPreviewMiniCard(mode: MessageLayoutMode) {
 @Composable
 private fun SectionTitle(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.9.sp,
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 6.dp, top = 6.dp),
     )
 }
 
@@ -858,8 +952,16 @@ private fun RadioOptionRow(
     }
 }
 
+private fun presetNameRes(preset: AccentPreset): Int = when (preset) {
+    AccentPreset.OCEAN_INDIGO -> R.string.settings_preset_cobalt
+    AccentPreset.EMERALD_TEAL -> R.string.settings_preset_emerald
+    AccentPreset.CORAL_BLUSH -> R.string.settings_preset_coral
+    AccentPreset.AMBER_SUN -> R.string.settings_preset_amber
+    AccentPreset.MONO_SLATE -> R.string.settings_preset_slate
+}
+
 private fun presetSwatchColor(preset: AccentPreset): Color = when (preset) {
-    AccentPreset.OCEAN_INDIGO -> Color(0xFF425DF8)
+    AccentPreset.OCEAN_INDIGO -> Color(0xFF2F6FED)
     AccentPreset.EMERALD_TEAL -> Color(0xFF0E9F7F)
     AccentPreset.CORAL_BLUSH -> Color(0xFFE05263)
     AccentPreset.AMBER_SUN -> Color(0xFFD97706)

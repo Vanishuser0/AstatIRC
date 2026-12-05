@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -36,16 +37,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.motion.AstatMotion
+import app.astat.irc.core.designsystem.motion.LocalReduceMotion
+import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import dev.chrisbanes.haze.HazeState
 
 data class DockDestination(
@@ -65,18 +69,19 @@ fun FloatingGlassDock(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val haptics = LocalHapticFeedback.current
+    val astatColors = LocalAstatColors.current
 
     GlassSurface(
         modifier = modifier
-            .height(56.dp),
+            .height(64.dp),
         hazeState = hazeState,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(32.dp),
         elevation = 12.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
+                .padding(5.dp),
         ) {
             val count = destinations.size.coerceAtLeast(1)
             val tabWidth = maxWidth / count
@@ -86,14 +91,14 @@ fun FloatingGlassDock(
                 label = "dock_indicator_offset",
             )
 
-            // Fluid sliding pill behind active item
+            // Solid Cobalt pill sliding behind active destination
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffset)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .clip(RoundedCornerShape(27.dp))
+                    .background(MaterialTheme.colorScheme.primary),
             )
 
             Row(
@@ -113,7 +118,7 @@ fun FloatingGlassDock(
 
                     val contentColor by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onPrimary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -121,11 +126,11 @@ fun FloatingGlassDock(
                         label = "dock_item_color_$index",
                     )
 
-                    Row(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(26.dp))
+                            .clip(RoundedCornerShape(27.dp))
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -139,16 +144,16 @@ fun FloatingGlassDock(
                                     onSelect(index)
                                 }
                             }
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Box(contentAlignment = Alignment.TopEnd) {
                             Icon(
                                 imageVector = item.icon,
                                 contentDescription = item.label,
                                 tint = contentColor,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = item.badgeCount > 0,
@@ -160,14 +165,14 @@ fun FloatingGlassDock(
                                     animationSpec = AstatMotion.exitTween(reduceMotion, 130),
                                     targetScale = 0.88f,
                                 ) + fadeOut(AstatMotion.exitTween(reduceMotion, 120)),
-                                modifier = Modifier.offset(x = 12.dp, y = (-8).dp),
+                                modifier = Modifier.offset(x = 11.dp, y = (-5).dp),
                             ) {
                                 val badgeText = if (item.badgeCount > 99) "99+" else item.badgeCount.toString()
                                 Box(
                                     modifier = Modifier
-                                        .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                                        .defaultMinSize(minWidth = 17.dp, minHeight = 16.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.error)
+                                        .background(astatColors.mentionAccent)
                                         .padding(horizontal = 4.dp, vertical = 1.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -177,23 +182,25 @@ fun FloatingGlassDock(
                                             fontSize = 10.sp,
                                             lineHeight = 11.sp,
                                             fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace,
                                         ),
-                                        color = MaterialTheme.colorScheme.onError,
+                                        color = Color(0xFF1A1100),
                                         maxLines = 1,
                                     )
                                 }
                             }
                         }
-                        if (selected) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = item.label,
-                                color = contentColor,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = item.label,
+                            color = contentColor,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

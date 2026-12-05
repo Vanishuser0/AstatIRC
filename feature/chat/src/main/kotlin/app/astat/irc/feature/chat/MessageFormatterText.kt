@@ -71,7 +71,7 @@ fun MessageFormattedContent(
                         MaterialTheme.colorScheme.primary
                     }
                     val inlineCodeBg = if (isOutgoingBubble) {
-                        Color.Black.copy(alpha = 0.22f)
+                        Color.White.copy(alpha = 0.18f)
                     } else {
                         relayColors.codeBackground
                     }

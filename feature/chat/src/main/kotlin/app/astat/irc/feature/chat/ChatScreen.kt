@@ -556,18 +556,20 @@ fun ChatRoute(
                             if (isChannel) {
                                 Surface(
                                     onClick = { showMembersSheet = true },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(0.5.dp, topIslandColors.bubbleBorder),
                                     modifier = Modifier.padding(end = 2.dp),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Group,
                                             contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(15.dp),
                                         )
                                         Text(
@@ -575,7 +577,7 @@ fun ChatRoute(
                                                 R.string.chat_members_count,
                                                 uiState.members.size.coerceAtLeast(channel?.memberCount ?: 0),
                                             ),
-                                            style = MaterialTheme.typography.labelLarge,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
                                         )
                                     }
                                 }
@@ -674,6 +676,7 @@ fun ChatRoute(
                 }
 
                 if (autocompleteMembers.isNotEmpty() || autocompleteCommands.isNotEmpty()) {
+                    val autoColors = LocalAstatColors.current
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -684,14 +687,15 @@ fun ChatRoute(
                         items(autocompleteCommands, key = { "cmd_$it" }) { cmd ->
                             Surface(
                                 onClick = { draftText = cmd },
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(0.5.dp, autoColors.bubbleBorder),
                             ) {
                                 Text(
                                     text = cmd.trim(),
                                     style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 )
                             }
                         }
@@ -706,14 +710,15 @@ fun ChatRoute(
                                     }
                                     draftText = completed
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = CircleShape,
                                 color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
                             ) {
                                 Text(
                                     text = "${member.prefixSymbol}${member.nick}",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 )
                             }
                         }
@@ -1450,7 +1455,10 @@ private fun BubbleTimestampMeta(
     ) {
         Text(
             text = formatMsgTime(epochMs),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+            ),
             color = color,
         )
         if (isOutgoing) {
@@ -1467,6 +1475,7 @@ private fun BubbleTimestampMeta(
 @Composable
 private fun DateSeparatorPill(date: LocalDate) {
     val today = remember { LocalDate.now(ZoneId.systemDefault()) }
+    val astatColors = LocalAstatColors.current
     val label = when (date) {
         today -> stringResource(R.string.chat_date_today)
         today.minusDays(1) -> stringResource(R.string.chat_date_yesterday)
@@ -1480,12 +1489,15 @@ private fun DateSeparatorPill(date: LocalDate) {
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
@@ -1517,6 +1529,7 @@ private fun PinnedTopicStrip(
             text = stringResource(R.string.chat_topic_label),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
             ),
             color = MaterialTheme.colorScheme.primary,
         )
@@ -1533,6 +1546,7 @@ private fun PinnedTopicStrip(
 
 @Composable
 private fun SystemNoticePill(message: ChatMessage) {
+    val astatColors = LocalAstatColors.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1540,15 +1554,27 @@ private fun SystemNoticePill(message: ChatMessage) {
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+            border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
         ) {
-            Text(
-                text = message.rawContent,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = astatColors.onlineGreen,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = message.rawContent,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

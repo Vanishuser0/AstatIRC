@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — Explore &amp; Channel Directory</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "crisp-frost-ink": "#F2F6FC",
+            "surface-container-highest": "#32343d",
+            "whisper-divider": "#1D2B3B",
+            "surface-container": "#1d1f27",
+            "cobalt-highlight-text": "#EBF2FF",
+            "outline-variant": "#424654",
+            "tertiary": "#ffb691",
+            "on-surface": "#e1e2ed",
+            "inverse-surface": "#e1e2ed",
+            "primary-fixed": "#dae2ff",
+            "on-tertiary": "#552000",
+            "on-tertiary-fixed-variant": "#793100",
+            "primary-container": "#2f6fed",
+            "signal-emerald": "#22C55E",
+            "surface-variant": "#32343d",
+            "incoming-bubble-slate": "#162230",
+            "on-primary-fixed": "#001847",
+            "secondary-fixed-dim": "#bbc7dc",
+            "surface-tint": "#b1c5ff",
+            "background": "#11131b",
+            "error": "#ffb4ab",
+            "secondary-container": "#3c4759",
+            "surface-container-lowest": "#0c0e15",
+            "inverse-primary": "#0056d0",
+            "on-error": "#690005",
+            "obsidian-slate-canvas": "#0B121B",
+            "elevated-slate-glass": "#182434",
+            "on-primary-fixed-variant": "#0040a0",
+            "secondary": "#bbc7dc",
+            "inverse-on-surface": "#2e3038",
+            "secondary-fixed": "#d7e3f9",
+            "error-container": "#93000a",
+            "tertiary-fixed-dim": "#ffb691",
+            "tertiary-fixed": "#ffdbcb",
+            "surface-container-high": "#272a32",
+            "on-secondary-fixed-variant": "#3c4759",
+            "cobalt-signal-blue": "#2F6FED",
+            "on-tertiary-fixed": "#341100",
+            "on-secondary": "#253142",
+            "mention-amber": "#F59E0B",
+            "primary": "#b1c5ff",
+            "outline": "#8c90a0",
+            "on-surface-variant": "#c2c6d7",
+            "on-secondary-container": "#aab6cb",
+            "surface": "#11131b",
+            "surface-bright": "#373941",
+            "on-primary-container": "#ffffff",
+            "alert-crimson": "#EF4444",
+            "on-secondary-fixed": "#101c2c",
+            "on-tertiary-container": "#ffffff",
+            "on-error-container": "#ffdad6",
+            "steel-slate-muted": "#8BA0B8",
+            "on-background": "#e1e2ed",
+            "primary-fixed-dim": "#b1c5ff",
+            "surface-dim": "#11131b",
+            "on-primary": "#002c72",
+            "tertiary-container": "#c45400",
+            "surface-container-low": "#191b23",
+            "midnight-harbor-surface": "#131D2A"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "3px",
+            "margin": "16px",
+            "space-md": "12px",
+            "space-sm": "6px",
+            "space-xl": "24px",
+            "gutter": "12px",
+            "space-lg": "16px"
+          },
+          "fontFamily": {
+            "headline-lg": ["Space Grotesk"],
+            "headline-md": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "label-sm": ["JetBrains Mono"],
+            "headline-sm": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-md": ["JetBrains Mono"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .glass-specular {
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 10px 28px -6px rgba(0, 0, 0, 0.55);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased selection:bg-cobalt-signal-blue selection:text-on-primary-container min-h-screen">
+<!-- Unified Top Floating Glass Island -->
+<header class="fixed top-0 left-0 right-0 z-50 mt-2 mx-4 rounded-lg bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg dark:shadow-lg glass-specular">
+<!-- Upper Bar -->
+<div class="flex justify-between items-center px-4 py-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary dark:text-primary text-[22px]" data-icon="terminal">terminal</span>
+<h1 class="text-headline-md font-headline-md text-crisp-frost-ink dark:text-crisp-frost-ink font-bold tracking-tight">AstatIRC</h1>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Mark all read" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="done_all">done_all</span>
+</button>
+<button aria-label="Search channels" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="search">search</span>
+</button>
+<button aria-label="Add server" class="w-10 h-10 rounded-full flex items-center justify-center text-primary dark:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="add">add</span>
+</button>
+</div>
+</div>
+<!-- Subtle Hairline Divider -->
+<div class="h-[0.5px] bg-whisper-divider mx-4"></div>
+<!-- Lower Tier: Horizontally Scrollable Network Switcher Pills -->
+<div class="px-4 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar" id="network-pills">
+<button class="network-pill shrink-0 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-midnight-harbor-surface text-steel-slate-muted hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" data-network="All" type="button">
+        All
+      </button>
+<button class="network-pill shrink-0 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-primary-container text-on-primary-container flex items-center gap-2 active:scale-95 transition-all duration-200" data-network="Libera.Chat" type="button">
+<span class="w-2 h-2 rounded-full bg-signal-emerald"></span>
+<span>Libera.Chat</span>
+</button>
+<button class="network-pill shrink-0 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-midnight-harbor-surface text-steel-slate-muted hover:text-crisp-frost-ink flex items-center gap-2 active:scale-95 transition-all duration-200" data-network="OFTC" type="button">
+<span class="w-2 h-2 rounded-full bg-signal-emerald"></span>
+<span>OFTC</span>
+</button>
+<button class="network-pill shrink-0 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-midnight-harbor-surface text-steel-slate-muted hover:text-crisp-frost-ink flex items-center gap-2 active:scale-95 transition-all duration-200" data-network="Soju Bouncer" type="button">
+<span class="w-2 h-2 rounded-full bg-mention-amber"></span>
+<span>Soju Bouncer</span>
+</button>
+</div>
+</header>
+<!-- Primary Scrollable Directory Feed (Two-Plane Layout) -->
+<main class="pt-32 pb-28 w-full">
+<!-- Top Inline Quick-Join Panel -->
+<section class="px-4 pt-3 pb-5">
+<div class="bg-midnight-harbor-surface rounded-lg p-4">
+<div class="flex items-baseline justify-between mb-3">
+<h2 class="text-headline-sm font-headline-sm text-crisp-frost-ink">Join or create channel</h2>
+<span class="text-label-sm font-label-sm text-steel-slate-muted" id="quick-join-network">Network: Libera.Chat</span>
+</div>
+<form class="flex items-center gap-2.5" id="quick-join-form">
+<div class="flex-1 bg-elevated-slate-glass/80 rounded-full px-4 min-h-[44px] flex items-center focus-within:ring-1 focus-within:ring-cobalt-signal-blue transition-all">
+<input aria-label="Channel name" class="w-full bg-transparent border-none p-0 text-label-lg font-label-lg text-crisp-frost-ink placeholder:text-steel-slate-muted focus:ring-0 focus:outline-none" id="quick-join-input" placeholder="#channel" type="text"/>
+</div>
+<button class="min-h-[44px] px-6 rounded-full bg-cobalt-signal-blue text-on-primary-container text-label-lg font-label-lg font-medium hover:bg-primary-container active:scale-95 transition-all duration-200 shrink-0" type="submit">
+            Join
+          </button>
+</form>
+</div>
+</section>
+<!-- Directory Section Header Row -->
+<div class="px-4 py-2 flex items-center justify-between">
+<h2 class="text-headline-sm font-headline-sm text-crisp-frost-ink">Channel Directory</h2>
+<button aria-label="Refresh directory" class="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" id="refresh-directory-btn" type="button">
+<span class="material-symbols-outlined text-[20px] transition-transform duration-500" data-icon="refresh" id="refresh-icon">refresh</span>
+</button>
+</div>
+<!-- Full-Bleed Edge-to-Edge Directory Rows -->
+<section aria-label="Channel list" class="w-full">
+<!-- Row 1: #libera -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-midnight-harbor-surface/60 transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-full bg-incoming-bubble-slate flex items-center justify-center shrink-0 text-primary">
+<span class="font-label-lg text-label-lg font-semibold">#</span>
+</div>
+<div class="min-w-0">
+<p class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#libera</p>
+<p class="text-body-sm font-body-sm text-steel-slate-muted truncate">Main community hub · 1,420 online</p>
+</div>
+</div>
+<button class="directory-action-btn min-h-[36px] px-4 rounded-full bg-secondary-container text-cobalt-highlight-text text-label-md font-label-md shrink-0 hover:bg-surface-container-highest active:scale-95 transition-all duration-200" type="button">
+          Open
+        </button>
+</div>
+<div class="h-[0.5px] bg-whisper-divider ml-[74px] mr-4"></div>
+<!-- Row 2: #android-dev -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-midnight-harbor-surface/60 transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-full bg-incoming-bubble-slate flex items-center justify-center shrink-0 text-primary">
+<span class="font-label-lg text-label-lg font-semibold">#</span>
+</div>
+<div class="min-w-0">
+<p class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#android-dev</p>
+<p class="text-body-sm font-body-sm text-steel-slate-muted truncate">Kotlin, Jetpack Compose, and mobile systems · 312 online</p>
+</div>
+</div>
+<button class="directory-action-btn min-h-[36px] px-4 rounded-full bg-secondary-container text-cobalt-highlight-text text-label-md font-label-md shrink-0 hover:bg-surface-container-highest active:scale-95 transition-all duration-200" type="button">
+          Open
+        </button>
+</div>
+<div class="h-[0.5px] bg-whisper-divider ml-[74px] mr-4"></div>
+<!-- Row 3: #ircv3 -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-midnight-harbor-surface/60 transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-full bg-incoming-bubble-slate flex items-center justify-center shrink-0 text-primary">
+<span class="font-label-lg text-label-lg font-semibold">#</span>
+</div>
+<div class="min-w-0">
+<p class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#ircv3</p>
+<p class="text-body-sm font-body-sm text-steel-slate-muted truncate">Protocol working group · 184 online</p>
+</div>
+</div>
+<button class="directory-action-btn min-h-[36px] px-4 rounded-full bg-cobalt-signal-blue text-on-primary-container text-label-md font-label-md shrink-0 hover:bg-primary-container active:scale-95 transition-all duration-200" type="button">
+          Join
+        </button>
+</div>
+<div class="h-[0.5px] bg-whisper-divider ml-[74px] mr-4"></div>
+<!-- Row 4: #rust-lang -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-midnight-harbor-surface/60 transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-full bg-incoming-bubble-slate flex items-center justify-center shrink-0 text-primary">
+<span class="font-label-lg text-label-lg font-semibold">#</span>
+</div>
+<div class="min-w-0">
+<p class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#rust-lang</p>
+<p class="text-body-sm font-body-sm text-steel-slate-muted truncate">Systems programming community · 890 online</p>
+</div>
+</div>
+<button class="directory-action-btn min-h-[36px] px-4 rounded-full bg-cobalt-signal-blue text-on-primary-container text-label-md font-label-md shrink-0 hover:bg-primary-container active:scale-95 transition-all duration-200" type="button">
+          Join
+        </button>
+</div>
+<div class="h-[0.5px] bg-whisper-divider ml-[74px] mr-4"></div>
+<!-- Row 5: #design-systems -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-midnight-harbor-surface/60 transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-full bg-incoming-bubble-slate flex items-center justify-center shrink-0 text-primary">
+<span class="font-label-lg text-label-lg font-semibold">#</span>
+</div>
+<div class="min-w-0">
+<p class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#design-systems</p>
+<p class="text-body-sm font-body-sm text-steel-slate-muted truncate">Typography and motion craft · 96 online</p>
+</div>
+</div>
+<button class="directory-action-btn min-h-[36px] px-4 rounded-full bg-cobalt-signal-blue text-on-primary-container text-label-md font-label-md shrink-0 hover:bg-primary-container active:scale-95 transition-all duration-200" type="button">
+          Join
+        </button>
+</div>
+</section>
+</main>
+<!-- Bottom Floating Navigation Island -->
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-0 right-0 z-50 mx-4 mb-4 rounded-full bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg dark:shadow-lg glass-specular flex justify-around items-center px-2 py-2">
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="chat_bubble">chat_bubble</span>
+<span class="text-label-sm font-label-sm mt-0.5">Chats</span>
+</a>
+<a class="relative flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="alternate_email">alternate_email</span>
+<span class="absolute top-1.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-cobalt-signal-blue text-on-primary-container text-label-sm font-label-sm flex items-center justify-center leading-none">3</span>
+<span class="text-label-sm font-label-sm mt-0.5">Mentions</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary-container dark:bg-primary-container text-on-primary-container dark:text-on-primary-container rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="explore" style="font-variation-settings: 'FILL' 1;">explore</span>
+<span class="text-label-sm font-label-sm mt-0.5">Explore</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span class="text-label-sm font-label-sm mt-0.5">Settings</span>
+</a>
+</nav>
+<script>
+    (function () {
+      const pills = document.querySelectorAll('.network-pill');
+      const networkCaption = document.getElementById('quick-join-network');
+
+      pills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          pills.forEach(p => {
+            p.classList.remove('bg-primary-container', 'text-on-primary-container');
+            p.classList.add('bg-midnight-harbor-surface', 'text-steel-slate-muted');
+          });
+          pill.classList.remove('bg-midnight-harbor-surface', 'text-steel-slate-muted');
+          pill.classList.add('bg-primary-container', 'text-on-primary-container');
+
+          const netName = pill.getAttribute('data-network');
+          if (networkCaption && netName) {
+            networkCaption.textContent = 'Network: ' + (netName === 'All' ? 'Libera.Chat' : netName);
+          }
+        });
+      });
+
+      const refreshBtn = document.getElementById('refresh-directory-btn');
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (refreshBtn && refreshIcon) {
+        let rotation = 0;
+        refreshBtn.addEventListener('click', () => {
+          rotation += 360;
+          refreshIcon.style.transform = `rotate(${rotation}deg)`;
+        });
+      }
+
+      const actionButtons = document.querySelectorAll('.directory-action-btn');
+      actionButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.textContent.trim() === 'Join') {
+            btn.textContent = 'Open';
+            btn.classList.remove('bg-cobalt-signal-blue', 'text-on-primary-container', 'hover:bg-primary-container');
+            btn.classList.add('bg-secondary-container', 'text-cobalt-highlight-text', 'hover:bg-surface-container-highest');
+          }
+        });
+      });
+
+      const quickJoinForm = document.getElementById('quick-join-form');
+      const quickJoinInput = document.getElementById('quick-join-input');
+      if (quickJoinForm && quickJoinInput) {
+        quickJoinForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (quickJoinInput.value.trim()) {
+            quickJoinInput.value = '';
+            quickJoinInput.blur();
+          }
+        });
+      }
+    })();
+  </script>
+</body></html>

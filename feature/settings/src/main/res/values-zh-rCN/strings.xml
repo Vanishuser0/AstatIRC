@@ -55,4 +55,9 @@
     <string name="settings_profile_edit_title">默认 IRC 昵称</string>
     <string name="settings_profile_nick_label">默认昵称</string>
     <string name="settings_profile_save">保存</string>
+    <string name="settings_preset_cobalt">钴蓝</string>
+    <string name="settings_preset_emerald">翠绿</string>
+    <string name="settings_preset_coral">珊瑚</string>
+    <string name="settings_preset_amber">琥珀</string>
+    <string name="settings_preset_slate">岩灰</string>
 </resources>

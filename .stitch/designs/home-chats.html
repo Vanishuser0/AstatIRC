@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — Inbox &amp; Channels</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#1d1f27",
+            "tertiary-container": "#c45400",
+            "on-error-container": "#ffdad6",
+            "elevated-slate-glass": "#182434",
+            "secondary-fixed-dim": "#bbc7dc",
+            "signal-emerald": "#22C55E",
+            "on-tertiary": "#552000",
+            "on-tertiary-fixed": "#341100",
+            "outline-variant": "#424654",
+            "surface-tint": "#b1c5ff",
+            "secondary-fixed": "#d7e3f9",
+            "error": "#ffb4ab",
+            "crisp-frost-ink": "#F2F6FC",
+            "error-container": "#93000a",
+            "background": "#11131b",
+            "surface-container-highest": "#32343d",
+            "on-secondary-fixed-variant": "#3c4759",
+            "surface-dim": "#11131b",
+            "on-surface-variant": "#c2c6d7",
+            "on-primary": "#002c72",
+            "primary-fixed": "#dae2ff",
+            "steel-slate-muted": "#8BA0B8",
+            "on-primary-container": "#ffffff",
+            "primary-container": "#2f6fed",
+            "tertiary-fixed-dim": "#ffb691",
+            "surface-container-high": "#272a32",
+            "primary": "#b1c5ff",
+            "outline": "#8c90a0",
+            "inverse-surface": "#e1e2ed",
+            "on-background": "#e1e2ed",
+            "on-primary-fixed": "#001847",
+            "cobalt-signal-blue": "#2F6FED",
+            "inverse-primary": "#0056d0",
+            "surface-container-low": "#191b23",
+            "obsidian-slate-canvas": "#0B121B",
+            "surface-container-lowest": "#0c0e15",
+            "tertiary-fixed": "#ffdbcb",
+            "on-secondary-fixed": "#101c2c",
+            "midnight-harbor-surface": "#131D2A",
+            "mention-amber": "#F59E0B",
+            "on-secondary-container": "#aab6cb",
+            "on-error": "#690005",
+            "on-secondary": "#253142",
+            "incoming-bubble-slate": "#162230",
+            "surface": "#11131b",
+            "whisper-divider": "#1D2B3B",
+            "alert-crimson": "#EF4444",
+            "on-primary-fixed-variant": "#0040a0",
+            "tertiary": "#ffb691",
+            "surface-variant": "#32343d",
+            "on-surface": "#e1e2ed",
+            "secondary-container": "#3c4759",
+            "inverse-on-surface": "#2e3038",
+            "cobalt-highlight-text": "#EBF2FF",
+            "secondary": "#bbc7dc",
+            "surface-bright": "#373941",
+            "primary-fixed-dim": "#b1c5ff",
+            "on-tertiary-fixed-variant": "#793100",
+            "on-tertiary-container": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "12px",
+            "space-xs": "3px",
+            "space-md": "12px",
+            "space-sm": "6px",
+            "space-lg": "16px",
+            "space-xl": "24px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "label-lg": ["JetBrains Mono"],
+            "headline-sm": ["Space Grotesk"],
+            "label-md": ["JetBrains Mono"],
+            "headline-lg": ["Space Grotesk"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Space Grotesk"],
+            "label-sm": ["JetBrains Mono"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .glass-specular {
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 16px 36px -8px rgba(0, 0, 0, 0.55);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased selection:bg-cobalt-signal-blue selection:text-crisp-frost-ink min-h-screen">
+<header class="fixed top-0 left-4 right-4 z-50 mt-3 rounded-[26px] bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md glass-specular overflow-hidden">
+<div class="flex justify-between items-center px-4 py-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary text-[22px]" data-icon="terminal">terminal</span>
+<h1 class="text-headline-md font-headline-md text-crisp-frost-ink dark:text-crisp-frost-ink tracking-tight">AstatIRC</h1>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Mark all read" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" id="mark-all-read-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="done_all">done_all</span>
+</button>
+<button aria-label="Search channels" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="search">search</span>
+</button>
+<button aria-label="Add server" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="add">add</span>
+</button>
+</div>
+</div>
+<div class="h-[0.5px] w-full bg-whisper-divider"></div>
+<div class="flex items-center gap-2 px-4 py-2.5 overflow-x-auto no-scrollbar" id="network-filters">
+<button class="network-pill shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cobalt-signal-blue text-crisp-frost-ink font-label-md text-label-md active:scale-95 transition-all duration-200" data-network="all" type="button">
+<span>All</span>
+</button>
+<button class="network-pill shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-midnight-harbor-surface/90 text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high font-label-md text-label-md active:scale-95 transition-all duration-200" data-network="libera" type="button">
+<span class="w-2 h-2 rounded-full bg-signal-emerald shrink-0"></span>
+<span>Libera.Chat</span>
+</button>
+<button class="network-pill shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-midnight-harbor-surface/90 text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high font-label-md text-label-md active:scale-95 transition-all duration-200" data-network="oftc" type="button">
+<span class="w-2 h-2 rounded-full bg-signal-emerald shrink-0"></span>
+<span>OFTC</span>
+</button>
+<button class="network-pill shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-midnight-harbor-surface/90 text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high font-label-md text-label-md active:scale-95 transition-all duration-200" data-network="soju" type="button">
+<span class="w-2 h-2 rounded-full bg-mention-amber shrink-0"></span>
+<span>Soju Bouncer</span>
+</button>
+</div>
+</header>
+<main class="w-full pt-[132px] pb-[104px]">
+<div class="flex flex-col" id="conversation-list">
+<article class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/60 active:bg-midnight-harbor-surface transition-colors duration-150 cursor-pointer" data-network="libera">
+<div class="relative shrink-0">
+<div class="w-[52px] h-[52px] rounded-full bg-midnight-harbor-surface flex items-center justify-center text-headline-sm font-headline-sm text-primary">
+            E
+          </div>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-signal-emerald ring-2 ring-obsidian-slate-canvas"></span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2 mb-0.5">
+<h2 class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">Elena</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">23:35</span>
+</div>
+<div class="flex items-end justify-between gap-3">
+<p class="text-body-md font-body-md text-on-surface-variant line-clamp-2">
+<span class="font-semibold text-crisp-frost-ink">Elena:</span> Draft-react and chathistory sync landed smoothly
+            </p>
+<span class="unread-badge shrink-0 min-w-[22px] h-[22px] px-1.5 rounded-full bg-cobalt-signal-blue text-crisp-frost-ink font-label-sm text-label-sm flex items-center justify-center">
+              1
+            </span>
+</div>
+</div>
+</article>
+<div class="ml-[82px] mr-4 h-[0.5px] bg-whisper-divider"></div>
+<article class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/60 active:bg-midnight-harbor-surface transition-colors duration-150 cursor-pointer" data-network="libera">
+<div class="relative shrink-0">
+<div class="w-[52px] h-[52px] rounded-[16px] bg-incoming-bubble-slate flex items-center justify-center text-headline-md font-headline-md text-primary">
+            #
+          </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2 mb-0.5">
+<h2 class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#ircv3-spec</h2>
+<span class="font-label-sm text-label-sm text-mention-amber shrink-0">23:31</span>
+</div>
+<div class="flex items-end justify-between gap-3">
+<p class="text-body-md font-body-md text-on-surface-variant line-clamp-2">
+<span class="font-semibold text-crisp-frost-ink">Sora:</span> Combining batch and chathistory eliminates flood lag
+            </p>
+<span class="unread-badge shrink-0 min-w-[28px] h-[22px] px-2 rounded-full bg-mention-amber text-on-tertiary-fixed font-label-sm text-label-sm font-semibold flex items-center justify-center">
+              @2
+            </span>
+</div>
+</div>
+</article>
+<div class="ml-[82px] mr-4 h-[0.5px] bg-whisper-divider"></div>
+<article class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/60 active:bg-midnight-harbor-surface transition-colors duration-150 cursor-pointer" data-network="libera">
+<div class="relative shrink-0">
+<div class="w-[52px] h-[52px] rounded-[16px] bg-incoming-bubble-slate flex items-center justify-center text-headline-md font-headline-md text-secondary">
+            #
+          </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2 mb-0.5">
+<h2 class="text-body-lg font-body-lg font-semibold text-crisp-frost-ink truncate">#android-dev</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">22:48</span>
+</div>
+<div class="flex items-end justify-between gap-3">
+<p class="text-body-md font-body-md text-on-surface-variant line-clamp-2">
+<span class="font-semibold text-crisp-frost-ink">Linus:</span> Jetpack Compose Room invalidation tracker stays sub-4ms on cold scroll
+            </p>
+<span class="unread-badge shrink-0 min-w-[22px] h-[22px] px-1.5 rounded-full bg-cobalt-signal-blue text-crisp-frost-ink font-label-sm text-label-sm flex items-center justify-center">
+              5
+            </span>
+</div>
+</div>
+</article>
+<div class="ml-[82px] mr-4 h-[0.5px] bg-whisper-divider"></div>
+<article class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/60 active:bg-midnight-harbor-surface transition-colors duration-150 cursor-pointer" data-network="soju">
+<div class="relative shrink-0">
+<div class="w-[52px] h-[52px] rounded-[16px] bg-midnight-harbor-surface flex items-center justify-center text-headline-md font-headline-md text-steel-slate-muted">
+            #
+          </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2 mb-0.5">
+<h2 class="text-body-lg font-body-lg font-medium text-on-surface truncate">#design-motion</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">21:14</span>
+</div>
+<div class="flex items-end justify-between gap-3">
+<p class="text-body-md font-body-md text-steel-slate-muted line-clamp-2">
+<span class="font-medium text-on-surface-variant">Mina:</span> Keyboard transition timing matches 240ms spring curve without overshoot
+            </p>
+</div>
+</div>
+</article>
+<div class="ml-[82px] mr-4 h-[0.5px] bg-whisper-divider"></div>
+<article class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/60 active:bg-midnight-harbor-surface transition-colors duration-150 cursor-pointer" data-network="oftc">
+<div class="relative shrink-0">
+<div class="w-[52px] h-[52px] rounded-[16px] bg-midnight-harbor-surface flex items-center justify-center text-headline-md font-headline-md text-steel-slate-muted">
+            #
+          </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2 mb-0.5">
+<h2 class="text-body-lg font-body-lg font-medium text-on-surface truncate">#debian-devel</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">19:02</span>
+</div>
+<div class="flex items-end justify-between gap-3">
+<p class="text-body-md font-body-md text-steel-slate-muted line-clamp-2">
+<span class="font-medium text-on-surface-variant">Klara:</span> Build pipeline status green for arm64 reproducible artifacts
+            </p>
+</div>
+</div>
+</article>
+<div class="ml-[82px] mr-4 h-[0.5px] bg-whisper-divider"></div>
+<article class="conversation-row group relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-midnight-harbor-surface/60 active:bg-midnight-harbor-surface transition-colors duration-150 cursor-pointer" data-network="soju">
+<div class="relative shrink-0">
+<div class="w-[52px] h-[52px] rounded-[16px] bg-midnight-harbor-surface flex items-center justify-center text-headline-md font-headline-md text-steel-slate-muted">
+            #
+          </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-baseline justify-between gap-2 mb-0.5">
+<h2 class="text-body-lg font-body-lg font-medium text-on-surface truncate">#soju-ops</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">17:40</span>
+</div>
+<div class="flex items-end justify-between gap-3">
+<p class="text-body-md font-body-md text-steel-slate-muted line-clamp-2">
+<span class="font-medium text-on-surface-variant">Bouncer:</span> Reconnecting upstream TLS socket with exponential backoff
+            </p>
+</div>
+</div>
+</article>
+</div>
+</main>
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-4 right-4 z-50 flex justify-around items-center px-2 py-2 mb-4 rounded-full bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md glass-specular">
+<a class="flex flex-col items-center justify-center bg-primary-container dark:bg-primary-container text-on-primary-container dark:text-on-primary-container rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#chats">
+<span class="material-symbols-outlined text-[20px] mb-0.5" data-icon="chat_bubble" style="font-variation-settings: 'FILL' 1;">chat_bubble</span>
+<span class="text-label-sm font-label-sm">Chats</span>
+</a>
+<a class="relative flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#mentions">
+<div class="relative">
+<span class="material-symbols-outlined text-[20px] mb-0.5" data-icon="alternate_email">alternate_email</span>
+<span class="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-mention-amber text-on-tertiary-fixed font-label-sm text-[10px] leading-none font-bold flex items-center justify-center">3</span>
+</div>
+<span class="text-label-sm font-label-sm">Mentions</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#explore">
+<span class="material-symbols-outlined text-[20px] mb-0.5" data-icon="explore">explore</span>
+<span class="text-label-sm font-label-sm">Explore</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#settings">
+<span class="material-symbols-outlined text-[20px] mb-0.5" data-icon="settings">settings</span>
+<span class="text-label-sm font-label-sm">Settings</span>
+</a>
+</nav>
+<script>
+    const pills = document.querySelectorAll('.network-pill');
+    const rows = document.querySelectorAll('.conversation-row');
+
+    pills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const selected = pill.getAttribute('data-network');
+        pills.forEach((p) => {
+          p.classList.remove('bg-cobalt-signal-blue', 'text-crisp-frost-ink');
+          p.classList.add('bg-midnight-harbor-surface/90', 'text-steel-slate-muted');
+        });
+        pill.classList.remove('bg-midnight-harbor-surface/90', 'text-steel-slate-muted');
+        pill.classList.add('bg-cobalt-signal-blue', 'text-crisp-frost-ink');
+
+        rows.forEach((row) => {
+          const rowNet = row.getAttribute('data-network');
+          const nextDivider = row.nextElementSibling;
+          const visible = selected === 'all' || rowNet === selected;
+          row.style.display = visible ? 'flex' : 'none';
+          if (nextDivider && nextDivider.classList.contains('bg-whisper-divider')) {
+            nextDivider.style.display = visible ? 'block' : 'none';
+          }
+        });
+      });
+    });
+
+    const markAllBtn = document.getElementById('mark-all-read-btn');
+    markAllBtn.addEventListener('click', () => {
+      document.querySelectorAll('.unread-badge').forEach((badge) => {
+        badge.classList.add('opacity-0', 'scale-75', 'transition-all', 'duration-200');
+        setTimeout(() => badge.remove(), 200);
+      });
+    });
+  </script>
+</body></html>

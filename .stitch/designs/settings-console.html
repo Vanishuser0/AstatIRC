@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — Settings</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#3c4759",
+            "whisper-divider": "#1D2B3B",
+            "cobalt-highlight-text": "#EBF2FF",
+            "surface-dim": "#11131b",
+            "surface-container-highest": "#32343d",
+            "on-primary-container": "#ffffff",
+            "inverse-primary": "#0056d0",
+            "midnight-harbor-surface": "#131D2A",
+            "on-primary-fixed-variant": "#0040a0",
+            "error": "#ffb4ab",
+            "on-primary": "#002c72",
+            "outline": "#8c90a0",
+            "on-error": "#690005",
+            "on-secondary-fixed": "#101c2c",
+            "on-background": "#e1e2ed",
+            "crisp-frost-ink": "#F2F6FC",
+            "primary-fixed-dim": "#b1c5ff",
+            "on-primary-fixed": "#001847",
+            "on-secondary-container": "#aab6cb",
+            "outline-variant": "#424654",
+            "secondary": "#bbc7dc",
+            "inverse-on-surface": "#2e3038",
+            "primary-container": "#2f6fed",
+            "secondary-fixed": "#d7e3f9",
+            "steel-slate-muted": "#8BA0B8",
+            "cobalt-signal-blue": "#2F6FED",
+            "primary": "#b1c5ff",
+            "primary-fixed": "#dae2ff",
+            "inverse-surface": "#e1e2ed",
+            "elevated-slate-glass": "#182434",
+            "tertiary-container": "#c45400",
+            "secondary-fixed-dim": "#bbc7dc",
+            "background": "#11131b",
+            "on-error-container": "#ffdad6",
+            "tertiary-fixed": "#ffdbcb",
+            "on-surface": "#e1e2ed",
+            "tertiary-fixed-dim": "#ffb691",
+            "signal-emerald": "#22C55E",
+            "alert-crimson": "#EF4444",
+            "surface-tint": "#b1c5ff",
+            "on-tertiary": "#552000",
+            "surface-container-lowest": "#0c0e15",
+            "on-tertiary-fixed-variant": "#793100",
+            "secondary-container": "#3c4759",
+            "on-tertiary-container": "#ffffff",
+            "surface-container": "#1d1f27",
+            "on-tertiary-fixed": "#341100",
+            "surface-bright": "#373941",
+            "on-secondary": "#253142",
+            "error-container": "#93000a",
+            "surface": "#11131b",
+            "tertiary": "#ffb691",
+            "surface-container-low": "#191b23",
+            "mention-amber": "#F59E0B",
+            "incoming-bubble-slate": "#162230",
+            "surface-container-high": "#272a32",
+            "obsidian-slate-canvas": "#0B121B",
+            "on-surface-variant": "#c2c6d7",
+            "surface-variant": "#32343d"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "12px",
+            "space-md": "12px",
+            "space-xs": "3px",
+            "space-sm": "6px",
+            "margin": "16px",
+            "space-lg": "16px",
+            "space-xl": "24px"
+          },
+          "fontFamily": {
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Space Grotesk"],
+            "label-md": ["JetBrains Mono"],
+            "headline-lg": ["Space Grotesk"],
+            "body-md": ["Plus Jakarta Sans"],
+            "label-sm": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .glass-specular {
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased min-h-screen selection:bg-cobalt-signal-blue selection:text-on-primary-container">
+<!-- Top Floating Header Island -->
+<header class="fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-4 py-3 mt-2 floating rounded-lg mx-4 bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg dark:shadow-lg glass-specular">
+<div class="flex items-center gap-3">
+<button aria-label="Console status" class="w-10 h-10 rounded-full flex items-center justify-center text-primary dark:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">terminal</span>
+</button>
+<h1 class="font-headline-md text-headline-md font-bold tracking-tight text-crisp-frost-ink dark:text-crisp-frost-ink">Settings</h1>
+</div>
+<button aria-label="Mark all synced" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">done_all</span>
+</button>
+</header>
+<!-- Scrollable Preferences Content Area -->
+<main class="max-w-xl mx-auto px-4 pt-24 pb-32 space-y-6">
+<!-- Default IRC Identity Hero Card -->
+<section aria-label="Default IRC Identity" class="bg-midnight-harbor-surface rounded-lg p-4 shadow-lg glass-specular flex items-center justify-between gap-3">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="relative shrink-0">
+<div class="w-14 h-14 rounded-full bg-cobalt-signal-blue flex items-center justify-center text-on-primary-container font-headline-md text-headline-md font-bold">
+            A
+          </div>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-signal-emerald ring-2 ring-midnight-harbor-surface" title="Connected"></span>
+</div>
+<div class="min-w-0">
+<h2 class="font-headline-sm text-headline-sm font-bold text-crisp-frost-ink truncate">AstatUser</h2>
+<p class="font-body-sm text-body-sm text-steel-slate-muted truncate">3 configured networks · Default IRC nick</p>
+</div>
+</div>
+<button aria-label="Edit default IRC identity" class="shrink-0 w-11 h-11 rounded-full bg-elevated-slate-glass text-primary flex items-center justify-center hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">edit</span>
+</button>
+</section>
+<!-- Appearance & Motion Group -->
+<section aria-labelledby="appearance-heading" class="space-y-2.5">
+<h3 class="px-1 font-label-md text-label-md text-steel-slate-muted uppercase tracking-wider" id="appearance-heading">Appearance &amp; Motion</h3>
+<div class="bg-midnight-harbor-surface rounded-lg overflow-hidden shadow-lg glass-specular">
+<!-- Theme Segmented Chips -->
+<div class="p-4 flex flex-col gap-3">
+<span class="font-body-md text-body-md font-medium text-crisp-frost-ink">Theme</span>
+<div aria-label="Theme mode" class="grid grid-cols-3 gap-2 bg-obsidian-slate-canvas/70 p-1 rounded-full" role="radiogroup">
+<button class="theme-chip py-2 px-3 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all duration-200" data-theme-chip="system" type="button">
+              System
+            </button>
+<button class="theme-chip py-2 px-3 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all duration-200" data-theme-chip="light" type="button">
+              Light
+            </button>
+<button class="theme-chip py-2 px-3 rounded-full font-label-md text-label-md bg-cobalt-signal-blue text-on-primary-container font-semibold transition-all duration-200" data-theme-chip="dark" type="button">
+              Dark
+            </button>
+</div>
+</div>
+<div class="h-px bg-whisper-divider ml-4"></div>
+<!-- Toggle Row: Material You dynamic color -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">Material You dynamic color</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Adapt accents from system wallpaper</p>
+</div>
+<button aria-checked="false" class="toggle-btn relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-surface-container-highest transition-colors duration-200 focus:outline-none" data-toggle="material-you" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-5 w-5 translate-x-1 translate-y-1 rounded-full bg-steel-slate-muted transition-transform duration-200"></span>
+</button>
+</div>
+<div class="h-px bg-whisper-divider ml-4"></div>
+<!-- Five Circular Accent Palette Swatches -->
+<div class="p-4 flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Accent palette</span>
+<span class="font-label-sm text-label-sm text-primary" id="active-swatch-label">Cobalt</span>
+</div>
+<div class="flex items-center justify-between gap-3">
+<button aria-label="Cobalt accent" class="swatch-btn w-10 h-10 rounded-full bg-cobalt-signal-blue ring-2 ring-crisp-frost-ink ring-offset-2 ring-offset-midnight-harbor-surface flex items-center justify-center transition-all duration-200" data-swatch="Cobalt" type="button">
+<span class="material-symbols-outlined text-on-primary-container text-base">check</span>
+</button>
+<button aria-label="Emerald accent" class="swatch-btn w-10 h-10 rounded-full bg-signal-emerald flex items-center justify-center transition-all duration-200" data-swatch="Emerald" type="button">
+<span class="material-symbols-outlined text-on-primary-container text-base hidden">check</span>
+</button>
+<button aria-label="Amber accent" class="swatch-btn w-10 h-10 rounded-full bg-mention-amber flex items-center justify-center transition-all duration-200" data-swatch="Amber" type="button">
+<span class="material-symbols-outlined text-on-primary-container text-base hidden">check</span>
+</button>
+<button aria-label="Crimson accent" class="swatch-btn w-10 h-10 rounded-full bg-alert-crimson flex items-center justify-center transition-all duration-200" data-swatch="Crimson" type="button">
+<span class="material-symbols-outlined text-on-primary-container text-base hidden">check</span>
+</button>
+<button aria-label="Frost accent" class="swatch-btn w-10 h-10 rounded-full bg-primary flex items-center justify-center transition-all duration-200" data-swatch="Frost" type="button">
+<span class="material-symbols-outlined text-on-primary text-base hidden">check</span>
+</button>
+</div>
+</div>
+<div class="h-px bg-whisper-divider ml-4"></div>
+<!-- Toggle Row: Reduce motion -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">Reduce motion</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Minimize glass transitions &amp; spring physics</p>
+</div>
+<button aria-checked="false" class="toggle-btn relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-surface-container-highest transition-colors duration-200 focus:outline-none" data-toggle="reduce-motion" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-5 w-5 translate-x-1 translate-y-1 rounded-full bg-steel-slate-muted transition-transform duration-200"></span>
+</button>
+</div>
+<div class="h-px bg-whisper-divider ml-4"></div>
+<!-- Live Mini Chat Layout Preview -->
+<div class="p-4 space-y-3">
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Message density</span>
+<div class="flex items-center gap-1.5 bg-obsidian-slate-canvas/70 p-1 rounded-full">
+<button class="layout-chip px-3 py-1.5 rounded-full font-label-sm text-label-sm bg-cobalt-signal-blue text-on-primary-container transition-all duration-200" data-layout-mode="bubbles" type="button">
+                Modern Bubbles
+              </button>
+<button class="layout-chip px-3 py-1.5 rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all duration-200" data-layout-mode="stream" type="button">
+                Community Stream
+              </button>
+</div>
+</div>
+<!-- Preview Canvas -->
+<div class="bg-obsidian-slate-canvas rounded-DEFAULT p-3 space-y-2.5 border border-whisper-divider" id="chat-preview-box">
+<!-- Incoming group -->
+<div class="preview-bubbles-view space-y-2.5">
+<div class="flex items-end gap-2">
+<div class="w-6 h-6 rounded-full bg-elevated-slate-glass flex items-center justify-center font-label-sm text-label-sm text-primary shrink-0">k</div>
+<div class="space-y-1 max-w-[80%]">
+<span class="font-label-sm text-label-sm text-steel-slate-muted block">kael · 14:02</span>
+<div class="bg-incoming-bubble-slate text-crisp-frost-ink px-3 py-2 rounded-DEFAULT rounded-bl-sm font-body-sm text-body-sm">
+                    IRCv3 chathistory batching is live on #astat-dev
+                  </div>
+</div>
+</div>
+<div class="flex justify-end">
+<div class="bg-cobalt-signal-blue text-on-primary-container px-3 py-2 rounded-DEFAULT rounded-br-sm font-body-sm text-body-sm max-w-[80%]">
+                  Nice! Pulling latest capabilities now.
+                </div>
+</div>
+</div>
+<!-- Stream view (hidden by default) -->
+<div class="preview-stream-view hidden space-y-1.5 font-body-sm text-body-sm">
+<div class="flex items-baseline gap-2">
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">14:02</span>
+<span class="font-label-md text-label-md text-primary shrink-0">&lt;kael&gt;</span>
+<span class="text-crisp-frost-ink">IRCv3 chathistory batching is live on #astat-dev</span>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="font-label-sm text-label-sm text-steel-slate-muted shrink-0">14:03</span>
+<span class="font-label-md text-label-md text-signal-emerald shrink-0">&lt;AstatUser&gt;</span>
+<span class="text-crisp-frost-ink">Nice! Pulling latest capabilities now.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Media & Privacy Group -->
+<section aria-labelledby="media-heading" class="space-y-2.5">
+<h3 class="px-1 font-label-md text-label-md text-steel-slate-muted uppercase tracking-wider" id="media-heading">Media &amp; Privacy</h3>
+<div aria-label="Media auto-load policy" class="bg-midnight-harbor-surface rounded-lg overflow-hidden shadow-lg glass-specular" role="radiogroup">
+<button class="radio-row w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-elevated-slate-glass/50 transition-colors" data-radio="trusted" type="button">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">Trusted HTTPS only</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Preview verified TLS media without leaking IP</p>
+</div>
+<span class="radio-indicator w-5 h-5 rounded-full border-2 border-cobalt-signal-blue flex items-center justify-center shrink-0">
+<span class="w-2.5 h-2.5 rounded-full bg-cobalt-signal-blue"></span>
+</span>
+</button>
+<div class="h-px bg-whisper-divider ml-4"></div>
+<button class="radio-row w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-elevated-slate-glass/50 transition-colors" data-radio="always" type="button">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">Always auto-load</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Inline all image and link previews automatically</p>
+</div>
+<span class="radio-indicator w-5 h-5 rounded-full border-2 border-steel-slate-muted flex items-center justify-center shrink-0">
+<span class="w-2.5 h-2.5 rounded-full bg-cobalt-signal-blue hidden"></span>
+</span>
+</button>
+<div class="h-px bg-whisper-divider ml-4"></div>
+<button class="radio-row w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-elevated-slate-glass/50 transition-colors" data-radio="manual" type="button">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">Manual tap only</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Keep all external media collapsed until tapped</p>
+</div>
+<span class="radio-indicator w-5 h-5 rounded-full border-2 border-steel-slate-muted flex items-center justify-center shrink-0">
+<span class="w-2.5 h-2.5 rounded-full bg-cobalt-signal-blue hidden"></span>
+</span>
+</button>
+</div>
+</section>
+<!-- Configured Networks Section -->
+<section aria-labelledby="networks-heading" class="space-y-3">
+<div class="flex items-center justify-between px-1">
+<h3 class="font-label-md text-label-md text-steel-slate-muted uppercase tracking-wider" id="networks-heading">Configured Networks</h3>
+<button class="px-3 py-1 rounded-full bg-elevated-slate-glass text-primary font-label-sm text-label-sm flex items-center gap-1 hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-sm">swap_vert</span>
+<span>Reorder</span>
+</button>
+</div>
+<!-- Elevated Server Card: Libera.Chat -->
+<article class="bg-elevated-slate-glass/90 rounded-lg p-4 shadow-lg glass-specular space-y-3.5">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-signal-emerald shrink-0"></span>
+<h4 class="font-headline-sm text-headline-sm font-bold text-crisp-frost-ink">Libera.Chat</h4>
+</div>
+<p class="font-label-sm text-label-sm text-signal-emerald">Connected · 34ms</p>
+</div>
+<span class="font-label-sm text-label-sm text-steel-slate-muted bg-obsidian-slate-canvas/70 px-2.5 py-1 rounded-full">irc.libera.chat:6697</span>
+</div>
+<!-- Capability Pills -->
+<div class="flex flex-wrap gap-1.5">
+<span class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-obsidian-slate-canvas/80 text-cobalt-highlight-text">sasl</span>
+<span class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-obsidian-slate-canvas/80 text-cobalt-highlight-text">chathistory</span>
+<span class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-obsidian-slate-canvas/80 text-cobalt-highlight-text">draft/react</span>
+<span class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-obsidian-slate-canvas/80 text-cobalt-highlight-text">echo-message</span>
+</div>
+<div class="h-px bg-whisper-divider"></div>
+<!-- Action Row -->
+<div class="flex items-center justify-between pt-0.5">
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-full text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high font-label-sm text-label-sm transition-colors" type="button">
+<span class="material-symbols-outlined text-base">link_off</span>
+<span>Disconnect</span>
+</button>
+<div class="flex items-center gap-1">
+<button aria-label="Edit Libera.Chat" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">tune</span>
+</button>
+<button aria-label="View Libera.Chat logs" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">receipt_long</span>
+</button>
+<button aria-label="Delete Libera.Chat" class="w-10 h-10 rounded-full flex items-center justify-center text-alert-crimson/80 hover:text-alert-crimson hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">delete</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Secondary Server Card: OFTC -->
+<article class="bg-midnight-harbor-surface rounded-lg p-4 shadow-lg glass-specular flex items-center justify-between gap-3">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-mention-amber animate-pulse shrink-0"></span>
+<h4 class="font-headline-sm text-headline-sm font-bold text-crisp-frost-ink">OFTC</h4>
+</div>
+<p class="font-label-sm text-label-sm text-mention-amber">Connecting...</p>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Edit OFTC" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">tune</span>
+</button>
+<button aria-label="View OFTC logs" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">receipt_long</span>
+</button>
+</div>
+</article>
+</section>
+</main>
+<!-- Bottom Floating Navigation Island -->
+<nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center px-2 py-2 floating rounded-full mx-4 mb-4 bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md shadow-lg dark:shadow-lg glass-specular">
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#chats">
+<span class="material-symbols-outlined">chat_bubble</span>
+<span class="font-label-sm text-label-sm mt-0.5">Chats</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#mentions">
+<span class="material-symbols-outlined">alternate_email</span>
+<span class="font-label-sm text-label-sm mt-0.5">Mentions</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted px-4 py-2 rounded-full hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" href="#explore">
+<span class="material-symbols-outlined">explore</span>
+<span class="font-label-sm text-label-sm mt-0.5">Explore</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary-container dark:bg-primary-container text-on-primary-container dark:text-on-primary-container rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#settings">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span class="font-label-sm text-label-sm mt-0.5">Settings</span>
+</a>
+</nav>
+<script>
+    // Theme segmented chips
+    document.querySelectorAll('.theme-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.theme-chip').forEach(c => {
+          c.classList.remove('bg-cobalt-signal-blue', 'text-on-primary-container', 'font-semibold');
+          c.classList.add('text-steel-slate-muted');
+        });
+        chip.classList.add('bg-cobalt-signal-blue', 'text-on-primary-container', 'font-semibold');
+        chip.classList.remove('text-steel-slate-muted');
+      });
+    });
+
+    // Toggle switches
+    document.querySelectorAll('.toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const knob = btn.querySelector('.toggle-knob');
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-highest');
+          btn.classList.add('bg-cobalt-signal-blue');
+          knob.classList.remove('translate-x-1', 'bg-steel-slate-muted');
+          knob.classList.add('translate-x-6', 'bg-on-primary-container');
+        } else {
+          btn.classList.add('bg-surface-container-highest');
+          btn.classList.remove('bg-cobalt-signal-blue');
+          knob.classList.add('translate-x-1', 'bg-steel-slate-muted');
+          knob.classList.remove('translate-x-6', 'bg-on-primary-container');
+        }
+      });
+    });
+
+    // Accent palette swatches
+    const swatchLabel = document.getElementById('active-swatch-label');
+    document.querySelectorAll('.swatch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch-btn').forEach(b => {
+          b.classList.remove('ring-2', 'ring-crisp-frost-ink', 'ring-offset-2', 'ring-offset-midnight-harbor-surface');
+          b.querySelector('.material-symbols-outlined').classList.add('hidden');
+        });
+        btn.classList.add('ring-2', 'ring-crisp-frost-ink', 'ring-offset-2', 'ring-offset-midnight-harbor-surface');
+        btn.querySelector('.material-symbols-outlined').classList.remove('hidden');
+        swatchLabel.textContent = btn.getAttribute('data-swatch');
+      });
+    });
+
+    // Live mini chat layout preview toggle
+    const bubblesView = document.querySelector('.preview-bubbles-view');
+    const streamView = document.querySelector('.preview-stream-view');
+    document.querySelectorAll('.layout-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.layout-chip').forEach(c => {
+          c.classList.remove('bg-cobalt-signal-blue', 'text-on-primary-container');
+          c.classList.add('text-steel-slate-muted');
+        });
+        chip.classList.add('bg-cobalt-signal-blue', 'text-on-primary-container');
+        chip.classList.remove('text-steel-slate-muted');
+        if (chip.getAttribute('data-layout-mode') === 'bubbles') {
+          bubblesView.classList.remove('hidden');
+          streamView.classList.add('hidden');
+        } else {
+          bubblesView.classList.add('hidden');
+          streamView.classList.remove('hidden');
+        }
+      });
+    });
+
+    // Media & Privacy radio options
+    document.querySelectorAll('.radio-row').forEach(row => {
+      row.addEventListener('click', () => {
+        document.querySelectorAll('.radio-row').forEach(r => {
+          const indicator = r.querySelector('.radio-indicator');
+          const dot = indicator.querySelector('span');
+          indicator.classList.remove('border-cobalt-signal-blue');
+          indicator.classList.add('border-steel-slate-muted');
+          dot.classList.add('hidden');
+        });
+        const indicator = row.querySelector('.radio-indicator');
+        const dot = indicator.querySelector('span');
+        indicator.classList.add('border-cobalt-signal-blue');
+        indicator.classList.remove('border-steel-slate-muted');
+        dot.classList.remove('hidden');
+      });
+    });
+  </script>
+</body></html>

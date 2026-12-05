@@ -51,8 +51,10 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -278,6 +280,21 @@ fun HomeRoute(
                                 .heightIn(min = 46.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Terminal,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = if (selectedTab == 3) {
                                     stringResource(R.string.dock_settings)
@@ -632,19 +649,26 @@ private fun ServerPill(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val haptics = LocalHapticFeedback.current
+    val astatColors = LocalAstatColors.current
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+            MaterialTheme.colorScheme.primary
         } else {
-            Color.Transparent
+            MaterialTheme.colorScheme.surfaceContainerLow
         },
         animationSpec = AstatMotion.enterTween(reduceMotion, 160),
         label = "server_pill_bg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) Color.Transparent else astatColors.bubbleBorder,
+        animationSpec = AstatMotion.enterTween(reduceMotion, 160),
+        label = "server_pill_border",
     )
 
     Surface(
         shape = CircleShape,
         color = bgColor,
+        border = BorderStroke(0.5.dp, borderColor),
         tonalElevation = 0.dp,
         modifier = Modifier
             .heightIn(min = 32.dp)
@@ -667,7 +691,7 @@ private fun ServerPill(
             ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -683,9 +707,10 @@ private fun ServerPill(
                 text = label,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontFamily = FontFamily.Monospace,
                 ),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -787,7 +812,7 @@ private fun ChannelSummaryRow(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = formatClockTime(channel.lastTimestampEpochMs),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                             color = when {
                                 channel.mentionCount > 0 -> astatColors.mentionAccent
                                 channel.unreadCount > 0 -> MaterialTheme.colorScheme.primary
@@ -801,7 +826,7 @@ private fun ChannelSummaryRow(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Bottom,
                 ) {
                     val onSurface = MaterialTheme.colorScheme.onSurface
                     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
@@ -836,13 +861,13 @@ private fun ChannelSummaryRow(
                     Text(
                         text = previewAnnotated,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
 
                     if (channel.mentionCount > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
@@ -853,13 +878,16 @@ private fun ChannelSummaryRow(
                         ) {
                             Text(
                                 text = "@${channel.mentionCount}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                ),
                                 color = Color(0xFF1A1100),
                                 maxLines = 1,
                             )
                         }
                     } else if (channel.unreadCount > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
@@ -870,7 +898,10 @@ private fun ChannelSummaryRow(
                         ) {
                             Text(
                                 text = channel.unreadCount.toString(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                ),
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 maxLines = 1,
                             )
@@ -1127,6 +1158,14 @@ private fun ExploreTabContent(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val dirSeed = remember(entry.channelName) { IrcTextFormatter.nickColorSeed(entry.channelName) }
+                    AstatAvatarBadge(
+                        label = entry.channelName,
+                        colorSeed = dirSeed,
+                        isChannel = true,
+                        size = 44.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = entry.channelName,
@@ -1144,33 +1183,41 @@ private fun ExploreTabContent(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "${entry.serverName} · ${stringResource(R.string.explore_members_count, entry.memberCount)}",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    FilledTonalButton(
-                        onClick = {
-                            if (entry.isJoined) {
+                    if (entry.isJoined) {
+                        FilledTonalButton(
+                            onClick = {
                                 onOpenChannel(ChannelSummary.channelId(entry.serverId, entry.channelName))
-                            } else {
-                                onJoinChannel(entry.serverId, entry.channelName)
-                            }
-                        },
-                        shape = CircleShape,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (entry.isJoined) R.string.explore_open_action else R.string.explore_join_action,
+                            },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                        )
+                            border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
+                        ) {
+                            Text(stringResource(R.string.explore_open_action))
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                onJoinChannel(entry.serverId, entry.channelName)
+                            },
+                            shape = CircleShape,
+                        ) {
+                            Text(stringResource(R.string.explore_join_action))
+                        }
                     }
                 }
                 if (index < dedupedDirectory.lastIndex) {
                     HorizontalDivider(
                         thickness = 0.5.dp,
                         color = astatColors.subtleDivider,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
                     )
                 }
             }

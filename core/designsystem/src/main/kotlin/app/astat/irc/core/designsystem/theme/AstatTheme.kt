@@ -154,14 +154,14 @@ fun AstatTheme(
 
 private fun presetColorScheme(preset: AccentPreset, isDark: Boolean): ColorScheme {
     val primary = when (preset) {
-        AccentPreset.OCEAN_INDIGO -> Color(0xFF425DF8)
+        AccentPreset.OCEAN_INDIGO -> Color(0xFF2F6FED)
         AccentPreset.EMERALD_TEAL -> Color(0xFF0E9F7F)
         AccentPreset.CORAL_BLUSH -> Color(0xFFE05263)
         AccentPreset.AMBER_SUN -> Color(0xFFD97706)
         AccentPreset.MONO_SLATE -> Color(0xFF475569)
     }
     val secondary = when (preset) {
-        AccentPreset.OCEAN_INDIGO -> Color(0xFF0EA5E9)
+        AccentPreset.OCEAN_INDIGO -> Color(0xFF38BDF8)
         AccentPreset.EMERALD_TEAL -> Color(0xFF14B8A6)
         AccentPreset.CORAL_BLUSH -> Color(0xFFF97316)
         AccentPreset.AMBER_SUN -> Color(0xFFEAB308)
@@ -169,21 +169,21 @@ private fun presetColorScheme(preset: AccentPreset, isDark: Boolean): ColorSchem
     }
     return if (isDark) {
         darkColorScheme(
-            primary = primary.copy(alpha = 0.96f),
+            primary = primary.copy(alpha = 0.98f),
             onPrimary = Color(0xFFFFFFFF),
             primaryContainer = primary.copy(alpha = 0.22f),
             onPrimaryContainer = Color(0xFFEAF0FF),
             secondary = secondary,
-            background = Color(0xFF0A111A),
-            surface = Color(0xFF0E1621),
+            background = Color(0xFF0B121B),
+            surface = Color(0xFF11131B),
             surfaceContainerLowest = Color(0xFF080E15),
             surfaceContainerLow = Color(0xFF131D2A),
-            surfaceContainer = Color(0xFF182433),
-            surfaceContainerHigh = Color(0xFF1F2E40),
-            surfaceContainerHighest = Color(0xFF27394F),
-            onSurface = Color(0xFFF3F6FC),
-            onSurfaceVariant = Color(0xFF8CA0B8),
-            outlineVariant = Color(0xFF233346),
+            surfaceContainer = Color(0xFF162230),
+            surfaceContainerHigh = Color(0xFF182434),
+            surfaceContainerHighest = Color(0xFF233246),
+            onSurface = Color(0xFFF2F6FC),
+            onSurfaceVariant = Color(0xFF8BA0B8),
+            outlineVariant = Color(0xFF1D2B3B),
         )
     } else {
         lightColorScheme(
@@ -234,30 +234,29 @@ private fun lightExtendedColors(primary: Color): AstatExtendedColors {
 }
 
 private fun darkExtendedColors(primary: Color): AstatExtendedColors {
-    val blendFraction = if (primary.luminance() > 0.34f) 0.58f else 0.30f
-    val bubbleBg = lerp(primary, Color(0xFF122234), blendFraction)
+    val bubbleBg = if (primary.luminance() > 0.34f) lerp(primary, Color(0xFF122234), 0.54f) else primary
     return AstatExtendedColors(
         isDark = true,
-        canvasSurface = Color(0xFF0E1621),
+        canvasSurface = Color(0xFF0B121B),
         outgoingBubble = bubbleBg,
         outgoingBubbleTop = lerp(bubbleBg, Color.White, 0.08f),
         outgoingOnBubble = Color.White,
-        outgoingSecondary = lerp(bubbleBg, Color.White, 0.68f),
+        outgoingSecondary = lerp(bubbleBg, Color.White, 0.72f),
         incomingBubble = Color(0xFF162230),
-        incomingOnBubble = Color(0xFFF1F5FB),
-        bubbleBorder = Color(0xFF213245),
-        subtleDivider = Color(0xFF1C2A3A),
+        incomingOnBubble = Color(0xFFF2F6FC),
+        bubbleBorder = Color(0xFF223346),
+        subtleDivider = Color(0xFF1D2B3B),
         mentionContainer = Color(0xFF2D2112),
         mentionAccent = Color(0xFFF59E0B),
-        codeBackground = Color(0xFF0B131D),
-        codeBorder = Color(0xFF233447),
+        codeBackground = Color(0xFF111A26),
+        codeBorder = Color(0xFF223346),
         onlineGreen = Color(0xFF22C55E),
         connectingAmber = Color(0xFFF59E0B),
         errorRose = Color(0xFFEF4444),
-        glassTint = Color(0xFF162230),
-        glassRimTop = Color.White.copy(alpha = 0.24f),
+        glassTint = Color(0xFF182434),
+        glassRimTop = Color.White.copy(alpha = 0.22f),
         glassRimBottom = Color.White.copy(alpha = 0.05f),
-        fallbackGlassTint = Color(0xFF15202E).copy(alpha = 0.95f),
+        fallbackGlassTint = Color(0xFF182434).copy(alpha = 0.94f),
     )
 }
 

@@ -55,4 +55,9 @@
     <string name="settings_profile_edit_title">Default IRC Nickname</string>
     <string name="settings_profile_nick_label">Nickname</string>
     <string name="settings_profile_save">Save</string>
+    <string name="settings_preset_cobalt">Cobalt</string>
+    <string name="settings_preset_emerald">Emerald</string>
+    <string name="settings_preset_coral">Coral</string>
+    <string name="settings_preset_amber">Amber</string>
+    <string name="settings_preset_slate">Slate</string>
 </resources>

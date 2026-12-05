@@ -1,0 +1,47 @@
+{
+  "projectId": "6704289664276469105",
+  "title": "AstatIRC",
+  "designSystem": {
+    "assetId": "a8b51b771ec0462bb9b2161ea2708333",
+    "displayName": "AstatIRC Spatial Console",
+    "colorMode": "DARK",
+    "primaryColor": "#2F6FED",
+    "headlineFont": "SPACE_GROTESK",
+    "bodyFont": "PLUS_JAKARTA_SANS",
+    "labelFont": "JETBRAINS_MONO"
+  },
+  "screens": [
+    {
+      "slug": "home-chats",
+      "screenId": "4f321736b0504f9692a8b5d42373f8a0",
+      "title": "AstatIRC Inbox & Active Channels",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "active-chat",
+      "screenId": "b4c4824572184082871e41730e388adb",
+      "title": "AstatIRC #ircv3-spec Channel Chat",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "explore-directory",
+      "screenId": "ef348693115e45d0b26a1b599c612cc3",
+      "title": "AstatIRC Explore & Channel Directory",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "settings-console",
+      "screenId": "6eb363c31ae44adf86cf574a54897615",
+      "title": "AstatIRC Settings & Network Management",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 3144
+    }
+  ]
+}
