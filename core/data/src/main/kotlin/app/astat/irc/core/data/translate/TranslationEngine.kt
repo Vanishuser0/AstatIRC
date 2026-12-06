@@ -46,7 +46,7 @@ import kotlin.coroutines.resumeWithException
 import kotlin.random.Random
 
 /**
- * Multi-provider translation engine ported from risin42/NagramX (`Translator.kt` & `translate/source/*`).
+ * Multi-provider translation engine ported from risin42/NagramX (`Translator.kt` & `translate/source`).
  * Supports Google, Microsoft Bing, DeepL, Yandex, LingoCloud, Tencent TranSmart, and OpenAI-compatible LLMs.
  */
 @Singleton
