@@ -121,8 +121,60 @@ object TranslationLanguageCatalog {
         }
     }
 
+    private val latinStopwords: Map<String, Set<String>> = mapOf(
+        "en" to setOf(
+            "the", "and", "is", "are", "was", "were", "have", "has", "that", "this",
+            "with", "for", "not", "you", "your", "from", "they", "what", "when", "will",
+            "can", "about", "just", "there", "their", "would", "could", "should", "hello", "thanks",
+        ),
+        "fr" to setOf(
+            "le", "la", "les", "des", "une", "est", "sont", "avec", "pour", "dans",
+            "pas", "vous", "nous", "mais", "bonjour", "merci", "tout", "comme", "cette", "qui",
+        ),
+        "de" to setOf(
+            "der", "die", "das", "und", "ist", "sind", "nicht", "ich", "sie", "wir",
+            "mit", "auf", "für", "ein", "eine", "auch", "aber", "hallo", "danke", "wie",
+        ),
+        "es" to setOf(
+            "el", "la", "los", "las", "que", "por", "para", "con", "una", "como",
+            "pero", "más", "hola", "gracias", "todo", "está", "son", "muy", "también", "este",
+        ),
+        "pt" to setOf(
+            "que", "não", "para", "com", "uma", "por", "mais", "como", "mas", "olá",
+            "obrigado", "você", "isso", "está", "também", "muito", "pelo", "pela", "dos", "das",
+        ),
+        "it" to setOf(
+            "che", "non", "per", "una", "con", "sono", "come", "ciao", "grazie", "anche",
+            "questo", "questa", "tutto", "della", "delle", "degli", "molto", "bene", "dove",
+        ),
+        "nl" to setOf(
+            "het", "een", "van", "dat", "niet", "voor", "met", "zijn", "maar", "ook",
+            "naar", "deze", "hallo", "bedankt", "hebben", "wordt", "nog", "wel",
+        ),
+        "pl" to setOf(
+            "nie", "jest", "się", "tak", "jak", "ale", "tylko", "bardzo", "cześć", "dzięki",
+            "może", "przez", "tego", "który", "wszystko", "gdzie", "kiedy",
+        ),
+        "tr" to setOf(
+            "bir", "ve", "bu", "için", "ile", "ama", "çok", "daha", "merhaba", "teşekkürler",
+            "olan", "gibi", "nasıl", "evet", "hayır", "ben", "sen",
+        ),
+        "vi" to setOf(
+            "không", "của", "và", "là", "có", "cho", "trong", "được", "một", "này",
+            "người", "với", "những", "chào", "cảm", "bạn", "tôi",
+        ),
+        "id" to setOf(
+            "yang", "dan", "ini", "itu", "untuk", "dengan", "tidak", "dari", "pada", "juga",
+            "bisa", "ada", "akan", "sudah", "saya", "kamu", "terima", "kasih",
+        ),
+    )
+
+    private val latinWordRegex = Regex("""[\p{L}']+""")
+
     /**
-     * Lightweight offline script detection used for auto-translate skip & Do-Not-Translate checks.
+     * Lightweight offline script + Latin-language stopword/diacritic detector used for
+     * auto-translate skip, Do-Not-Translate checks, and foreign-channel banner detection.
+     * Avoids falsely classifying non-English Latin languages (fr/de/es/pt/etc.) as English.
      */
     fun detectLikelyLanguage(text: String): String? {
         var han = 0
@@ -156,6 +208,7 @@ object TranslationLanguageCatalog {
                 Character.UnicodeBlock.LATIN_1_SUPPLEMENT,
                 Character.UnicodeBlock.LATIN_EXTENDED_A,
                 Character.UnicodeBlock.LATIN_EXTENDED_B,
+                Character.UnicodeBlock.LATIN_EXTENDED_ADDITIONAL,
                 -> if (ch.isLetter()) latin++
                 else -> Unit
             }
@@ -173,7 +226,45 @@ object TranslationLanguageCatalog {
             thai > latin -> "th"
             devanagari > latin -> "hi"
             greek > latin -> "el"
-            latin > 0 -> "en"
+            latin > 0 -> detectLatinLanguage(text)
+            else -> null
+        }
+    }
+
+    private fun detectLatinLanguage(text: String): String? {
+        val lower = text.lowercase(Locale.ROOT)
+        // Strong unique script diacritics first
+        if (lower.any { it in "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỷỹỵ" }) return "vi"
+        if (lower.any { it in "ğışİ" }) return "tr"
+        if (lower.any { it in "ąćęłńśźż" }) return "pl"
+        if (lower.contains('ß')) return "de"
+        if (lower.any { it in "¿¡ñ" }) return "es"
+        if (lower.any { it in "ãõ" }) return "pt"
+
+        val words = latinWordRegex.findAll(lower).map { it.value }.toList()
+        if (words.isEmpty()) return null
+
+        var bestLang: String? = null
+        var bestScore = 0
+        var secondScore = 0
+        for ((lang, stops) in latinStopwords) {
+            var score = 0
+            for (w in words) {
+                if (w in stops) score++
+            }
+            if (score > bestScore) {
+                secondScore = bestScore
+                bestScore = score
+                bestLang = lang
+            } else if (score > secondScore) {
+                secondScore = score
+            }
+        }
+        return when {
+            bestScore >= 2 && bestScore > secondScore -> bestLang
+            bestScore == 1 && words.size <= 4 && secondScore == 0 -> bestLang
+            // Ambiguous Latin text (e.g. short technical jargon or unknown European language):
+            // return null instead of blindly assuming English so auto-translate does not skip it.
             else -> null
         }
     }
@@ -187,13 +278,40 @@ object TranslationLanguageCatalog {
             .replace(Regex("""\[\[T\d+]]"""), "")
             .trim()
         if (stripped.length < 2) return true
+        if (stripped.none { it.isLetter() }) return true
 
-        val detected = detectLikelyLanguage(stripped) ?: return true
+        val detected = detectLikelyLanguage(stripped) ?: return false
         val targetBase = codeToLocale(targetLang).language.lowercase(Locale.ROOT)
         if (detected == targetBase) return true
 
         return doNotTranslate.any { excluded ->
             codeToLocale(excluded).language.equals(detected, ignoreCase = true)
         }
+    }
+
+    fun hasTranslatableForeignMessages(
+        messages: List<String>,
+        targetLang: String,
+        doNotTranslate: Set<String>,
+        minCount: Int = 2,
+    ): Boolean {
+        var foreignHits = 0
+        for (msg in messages) {
+            val stripped = IrcTranslationTokenProtector.protect(msg).maskedText
+                .replace(Regex("""\[\[T\d+]]"""), "")
+                .trim()
+            if (stripped.length < 4 || stripped.none { it.isLetter() }) continue
+            val detected = detectLikelyLanguage(stripped) ?: continue
+            val targetBase = codeToLocale(targetLang).language.lowercase(Locale.ROOT)
+            if (detected == targetBase) continue
+            val isIgnored = doNotTranslate.any { excluded ->
+                codeToLocale(excluded).language.equals(detected, ignoreCase = true)
+            }
+            if (!isIgnored) {
+                foreignHits++
+                if (foreignHits >= minCount) return true
+            }
+        }
+        return false
     }
 }

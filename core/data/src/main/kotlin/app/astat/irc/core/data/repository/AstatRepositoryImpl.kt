@@ -10,6 +10,7 @@ import app.astat.irc.core.data.service.IrcConnectionForegroundService
 import app.astat.irc.core.database.dao.AstatDao
 import app.astat.irc.core.database.entity.ChannelEntity
 import app.astat.irc.core.database.entity.MessageEntity
+import app.astat.irc.core.database.entity.MessageTranslationEntity
 import app.astat.irc.core.database.entity.ReactionEntity
 import app.astat.irc.core.database.mapper.toEntity
 import app.astat.irc.core.database.mapper.toModel
@@ -33,7 +34,9 @@ import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.KeepAlivePolicy
 import app.astat.irc.core.model.MentionItem
 import app.astat.irc.core.model.MessageKind
+import app.astat.irc.core.model.MessageTranslationState
 import app.astat.irc.core.model.ServerStateSummary
+import app.astat.irc.core.model.TranslationStatus
 import app.astat.irc.core.model.TypingUser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
@@ -324,6 +327,7 @@ class AstatRepositoryImpl @Inject constructor(
         disconnectServer(serverId)
         dao.deleteReactionsForServer(serverId)
         dao.deleteMessagesForServer(serverId)
+        dao.deleteTranslationsForServer("$serverId::")
         dao.deleteChannelsForServer(serverId)
         dao.deleteServer(serverId)
         val prefix = "$serverId::"
@@ -448,6 +452,7 @@ class AstatRepositoryImpl @Inject constructor(
         val (serverId, targetNorm) = parts
         dao.deleteReactionsForChannel(serverId, targetNorm)
         dao.deleteMessagesForChannel(serverId, targetNorm)
+        dao.deleteTranslationsForChannel(channelId)
         dao.clearChannelUnread(channelId)
         notificationHelper.clearChannel(channelId)
     }
@@ -1015,6 +1020,50 @@ class AstatRepositoryImpl @Inject constructor(
                 IrcConnectionForegroundService.stop(context)
             }
         }
+    }
+
+    override fun observeChannelTranslations(
+        channelId: String,
+        targetLang: String,
+    ): Flow<Map<String, MessageTranslationState>> =
+        dao.observeChannelTranslations(channelId, targetLang).map { rows ->
+            rows.associate { row ->
+                row.messageId to MessageTranslationState(
+                    status = TranslationStatus.SUCCESS,
+                    translatedText = row.translatedText,
+                    providerLabel = row.providerLabel,
+                    targetLang = row.targetLang,
+                    isManual = row.isManual,
+                )
+            }
+        }
+
+    override suspend fun saveMessageTranslation(
+        channelId: String,
+        messageId: String,
+        state: MessageTranslationState,
+    ) {
+        val translated = state.translatedText?.takeIf { it.isNotBlank() } ?: return
+        dao.upsertMessageTranslation(
+            MessageTranslationEntity(
+                messageId = messageId,
+                channelId = channelId,
+                targetLang = state.targetLang,
+                translatedText = translated,
+                providerLabel = state.providerLabel,
+                isManual = state.isManual,
+                updatedAtEpochMs = System.currentTimeMillis(),
+            ),
+        )
+        dao.pruneOldMessageTranslations(keepLimit = 3000)
+    }
+
+    override suspend fun deleteMessageTranslation(messageId: String, targetLang: String) {
+        dao.deleteMessageTranslation(messageId, targetLang)
+    }
+
+    override suspend fun clearAllMessageTranslations() {
+        dao.clearAllMessageTranslations()
     }
 
     private fun splitChannelId(channelId: String): Pair<String, String>? {

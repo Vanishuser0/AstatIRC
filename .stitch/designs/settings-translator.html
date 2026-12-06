@@ -150,8 +150,8 @@
       min-height: max(884px, 100dvh);
     }
   </style>
-  </head>
-<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased min-h-screen selection:bg-primary-container selection:text-on-primary-container">
+</head>
+<body class="text-crisp-frost-ink font-body-md text-body-md antialiased min-h-screen selection:bg-primary-container selection:text-on-primary-container bg-[#0B1018]">
 <!-- 1. Floating Top Glass Header Island -->
 <header class="fixed top-0 left-0 right-0 z-50 mx-4 mt-2">
 <div class="bg-elevated-slate-glass/80 backdrop-blur-md rounded-lg px-3 py-2.5 flex items-center justify-between glass-specular">
@@ -174,7 +174,7 @@
 <div class="px-2 mb-2 flex items-center justify-between">
 <h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider" id="general-translation-heading">GENERAL TRANSLATION</h2>
 </div>
-<div class="bg-midnight-harbor-surface rounded-lg overflow-hidden divide-y divide-whisper-divider">
+<div class="bg-[#131B29] border-[0.5px] border-whisper-divider rounded-lg overflow-hidden divide-y divide-whisper-divider">
 <!-- Master Switch Row -->
 <div class="px-4 py-3.5 flex items-center justify-between gap-3">
 <div class="min-w-0">
@@ -187,37 +187,60 @@
 </div>
 <!-- Provider Selector Row -->
 <button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
-<span class="font-body-md text-body-md text-crisp-frost-ink">Translation Engine</span>
+<span class="font-body-md text-body-md text-crisp-frost-ink">Translation Provider</span>
 <div class="flex items-center gap-1.5 text-primary">
 <span class="font-body-sm text-body-sm font-medium">LLM AI Translator</span>
 <span class="material-symbols-outlined text-[20px] text-steel-slate-muted">chevron_right</span>
 </div>
 </button>
-<!-- Target Language Row -->
-<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
+<!-- Target Language Row + Quick-Language Pills -->
+<div class="px-4 py-3.5 space-y-2.5">
+<button class="w-full flex items-center justify-between gap-3 text-left group" type="button">
 <span class="font-body-md text-body-md text-crisp-frost-ink">Target Language</span>
 <div class="flex items-center gap-1.5 text-steel-slate-muted">
 <span class="font-body-sm text-body-sm text-on-surface-variant">简体中文 (zh-CN)</span>
 <span class="material-symbols-outlined text-[20px]">chevron_right</span>
 </div>
 </button>
+<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+<button class="shrink-0 px-3 py-1 rounded-full font-label-sm text-label-sm bg-[#2F6FED] text-on-primary-container font-semibold transition-all" type="button">简体中文</button>
+<button class="shrink-0 px-3 py-1 rounded-full font-label-sm text-label-sm bg-obsidian-slate-canvas/80 text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">EN</button>
+<button class="shrink-0 px-3 py-1 rounded-full font-label-sm text-label-sm bg-obsidian-slate-canvas/80 text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">日本語</button>
+<button class="shrink-0 px-3 py-1 rounded-full font-label-sm text-label-sm bg-obsidian-slate-canvas/80 text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">한국어</button>
+</div>
+</div>
+<!-- Concentric 40dp Display Mode Selector -->
+<div class="px-4 py-3.5 space-y-2.5">
+<div class="font-body-md text-body-md text-crisp-frost-ink">Display Mode</div>
+<div class="bg-obsidian-slate-canvas/80 h-[40px] p-[3px] rounded-full grid grid-cols-3 gap-1" id="bilingual-mode-control">
+<button class="mode-btn h-full rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all flex items-center justify-center" data-mode="replace" type="button">Replace</button>
+<button class="mode-btn h-full rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all flex items-center justify-center" data-mode="manual" type="button">Manual</button>
+<button class="mode-btn h-full rounded-full font-label-sm text-label-sm bg-[#2F6FED] text-on-primary-container font-semibold transition-all flex items-center justify-center" data-mode="bilingual" type="button">Bilingual</button>
+</div>
+</div>
+<!-- Keep Markdown & Code Formatting Toggle -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-crisp-frost-ink">Keep Markdown &amp; Code Formatting</div>
+<div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Preserve inline code, blocks, and links</div>
+</div>
+<button aria-checked="true" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="toggle-keep-markdown" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-container shadow-sm transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
 <!-- Excluded Languages Row -->
 <button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
-<span class="font-body-md text-body-md text-crisp-frost-ink">Do Not Translate</span>
+<span class="font-body-md text-body-md text-crisp-frost-ink">Do Not Translate Languages</span>
 <div class="flex items-center gap-1.5 text-steel-slate-muted">
 <span class="font-body-sm text-body-sm text-on-surface-variant">中文, 粤语</span>
 <span class="material-symbols-outlined text-[20px]">chevron_right</span>
 </div>
 </button>
-<!-- Bilingual Display Mode Selector -->
-<div class="px-4 py-3.5 space-y-2.5">
-<div class="font-body-md text-body-md text-crisp-frost-ink">Bilingual Display Mode</div>
-<div class="bg-obsidian-slate-canvas/80 p-1 rounded-full grid grid-cols-3 gap-1" id="bilingual-mode-control">
-<button class="mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-mode="replace" type="button">Replace</button>
-<button class="mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-mode="manual" type="button">Manual Bilingual</button>
-<button class="mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm bg-primary-container text-on-primary-container font-semibold transition-all" data-mode="always" type="button">Always Bilingual</button>
-</div>
-</div>
+<!-- Clear Translation Cache Action Row -->
+<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
+<span class="font-body-md text-body-md text-alert-crimson font-medium">Clear Translation Cache</span>
+<span class="material-symbols-outlined text-[20px] text-steel-slate-muted">delete_sweep</span>
+</button>
 </div>
 </section>
 <!-- 3. AI / LLM Translator Configuration Section -->
@@ -226,15 +249,15 @@
 <h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider" id="llm-engine-heading">AI / LLM ENGINE</h2>
 <span class="font-label-sm text-label-sm text-steel-slate-muted/80">OpenAI-compatible &amp; Gemini</span>
 </div>
-<div class="bg-midnight-harbor-surface rounded-lg overflow-hidden divide-y divide-whisper-divider">
+<div class="bg-[#131B29] border-[0.5px] border-whisper-divider rounded-lg overflow-hidden divide-y divide-whisper-divider">
 <!-- Horizontal Scrollable LLM Preset Chips -->
 <div class="px-4 py-3.5">
 <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="preset-chips">
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-[#2F6FED] text-on-primary-container font-semibold transition-all" data-endpoint="https://api.deepseek.com/v1" data-model="deepseek-chat" data-preset="DeepSeek" type="button">DeepSeek</button>
 <button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.openai.com/v1" data-model="gpt-4o-mini" data-preset="OpenAI" type="button">OpenAI</button>
 <button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-2.0-flash" data-preset="Gemini" type="button">Gemini</button>
-<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container font-semibold transition-all" data-endpoint="https://api.deepseek.com/v1" data-model="deepseek-chat" data-preset="DeepSeek" type="button">DeepSeek</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://us-central1-aiplatform.googleapis.com/v1" data-model="gemini-2.0-flash" data-preset="Google Vertex" type="button">Google Vertex</button>
 <button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.groq.com/openai/v1" data-model="llama-3.3-70b-versatile" data-preset="Groq" type="button">Groq</button>
-<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.x.ai/v1" data-model="grok-2-latest" data-preset="xAI" type="button">xAI</button>
 <button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://openrouter.ai/api/v1" data-model="deepseek/deepseek-chat" data-preset="OpenRouter" type="button">OpenRouter</button>
 <button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.example.com/v1" data-model="custom-model" data-preset="Custom" type="button">Custom</button>
 </div>
@@ -244,37 +267,44 @@
 <label class="block font-label-sm text-label-sm text-steel-slate-muted" for="api-endpoint">API Endpoint</label>
 <input class="w-full bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="api-endpoint" type="url" value="https://api.deepseek.com/v1"/>
 </div>
-<!-- API Keys Field -->
+<!-- API Keys Field with Get Key Pill -->
 <div class="px-4 py-3.5 space-y-1.5">
-<label class="block font-label-sm text-label-sm text-steel-slate-muted" for="api-keys">API Keys</label>
+<div class="flex items-center justify-between">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted" for="api-keys">API Key</label>
+<a class="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full bg-[#2F6FED]/15 text-[#2F6FED] font-label-sm text-label-sm font-medium hover:bg-[#2F6FED]/25 transition-colors" href="#">Get Key ↗</a>
+</div>
 <input class="w-full bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="api-keys" type="text" value="sk-••••••••••••, sk-••••••"/>
 <p class="font-body-sm text-body-sm text-steel-slate-muted">Comma-separated keys rotate automatically</p>
 </div>
-<!-- Model Name Row -->
-<div class="px-4 py-3.5 space-y-1.5">
+<!-- Model Name Row with Fetch Models + Smart Filtering Badge -->
+<div class="px-4 py-3.5 space-y-2">
 <label class="block font-label-sm text-label-sm text-steel-slate-muted" for="model-name">Model Name</label>
 <div class="flex items-center gap-2">
 <input class="flex-1 min-w-0 bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="model-name" type="text" value="deepseek-chat"/>
-<button class="shrink-0 min-h-[42px] px-4 rounded-DEFAULT bg-surface-container-high text-primary font-label-md text-label-md hover:bg-surface-bright active:scale-95 transition-all" type="button">Fetch</button>
+<button class="shrink-0 min-h-[42px] px-3.5 rounded-DEFAULT bg-surface-container-high text-primary font-label-md text-label-md hover:bg-surface-bright active:scale-95 transition-all" type="button">Fetch Models</button>
+</div>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-obsidian-slate-canvas/70 border-[0.5px] border-whisper-divider">
+<span class="material-symbols-outlined text-[14px] text-[#2F6FED]">auto_awesome</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">Smart text-model filtering · :free priority</span>
 </div>
 </div>
-<!-- Context-Aware Translation Toggle + Count Selector -->
+<!-- Context Window Toggle + Concentric 40dp Count Selector -->
 <div class="px-4 py-3.5 space-y-3">
 <div class="flex items-center justify-between gap-3">
 <div>
-<div class="font-body-md text-body-md font-medium text-crisp-frost-ink">Use Chat Context</div>
+<div class="font-body-md text-body-md font-medium text-crisp-frost-ink">Context Window</div>
 <div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Include recent channel messages</div>
 </div>
 <button aria-checked="true" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="toggle-chat-context" role="switch" type="button">
 <span class="translate-x-5 pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-container shadow-sm transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
 </button>
 </div>
-<div class="bg-obsidian-slate-canvas/80 p-1 rounded-full grid grid-cols-5 gap-1" id="context-count-control">
-<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">1</button>
-<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">3</button>
-<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container font-semibold transition-all" type="button">5</button>
-<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">7</button>
-<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">10</button>
+<div class="bg-obsidian-slate-canvas/80 h-[40px] p-[3px] rounded-full grid grid-cols-5 gap-1" id="context-count-control">
+<button class="ctx-btn h-full rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all flex items-center justify-center" type="button">1</button>
+<button class="ctx-btn h-full rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all flex items-center justify-center" type="button">3</button>
+<button class="ctx-btn h-full rounded-full font-label-md text-label-md bg-[#2F6FED] text-on-primary-container font-semibold transition-all flex items-center justify-center" type="button">5</button>
+<button class="ctx-btn h-full rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all flex items-center justify-center" type="button">7</button>
+<button class="ctx-btn h-full rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all flex items-center justify-center" type="button">10</button>
 </div>
 </div>
 <!-- Temperature Slider Row -->
@@ -285,30 +315,39 @@
 </div>
 <input class="w-full" id="temperature-slider" max="1" min="0" step="0.1" type="range" value="0.3"/>
 </div>
-<!-- Expandable Custom Prompts Row -->
-<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
-<div>
-<div class="font-body-md text-body-md text-crisp-frost-ink">Custom Prompts</div>
-<div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">System &amp; User Prompt templates</div>
+<!-- Custom User Prompt Row + Variable Chips -->
+<div class="px-4 py-3.5 space-y-2">
+<label class="block font-body-md text-body-md text-crisp-frost-ink" for="custom-user-prompt">Custom User Prompt</label>
+<input class="w-full bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="custom-user-prompt" type="text" value="Translate to @toLang: @text"/>
+<div class="flex items-center gap-2 pt-0.5">
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm hover:bg-surface-bright active:scale-95 transition-all" type="button">@text</button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm hover:bg-surface-bright active:scale-95 transition-all" type="button">@toLang</button>
 </div>
-<span class="material-symbols-outlined text-[20px] text-steel-slate-muted">chevron_right</span>
+</div>
+<!-- Fallback to Google Toggle -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-crisp-frost-ink">Fallback to Google</div>
+<div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Use Google Translate if LLM request fails</div>
+</div>
+<button aria-checked="true" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="toggle-fallback-google" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-container shadow-sm transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
 </button>
+</div>
 </div>
 </section>
 <!-- 4. Test Connection Footer Bar -->
-<section aria-label="Test Connection" class="space-y-3 pt-1">
-<button class="w-full min-h-[44px] py-3 px-4 rounded-full bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold flex items-center justify-center gap-2 hover:bg-cobalt-signal-blue/90 active:scale-[0.98] transition-all" id="test-translation-btn" type="button">
+<section aria-label="Test Connection" class="space-y-3 pt-1"><button class="w-full min-h-[44px] py-3 px-4 rounded-full bg-[#2F6FED] text-on-primary-container font-body-md text-body-md font-semibold flex items-center justify-center gap-2 hover:bg-cobalt-signal-blue/90 active:scale-[0.98] transition-all" id="test-translation-btn" type="button">
 <span class="material-symbols-outlined text-[20px]">bolt</span>
-<span>Test Translation</span>
+<span>Test Connection</span>
 </button>
 <div class="rounded-DEFAULT bg-signal-emerald/10 border border-signal-emerald/25 px-3.5 py-2.5 flex items-center justify-between gap-2" id="telemetry-card">
 <div class="flex items-center gap-2 min-w-0">
 <span class="w-2 h-2 rounded-full bg-signal-emerald shrink-0"></span>
-<span class="font-label-md text-label-md text-signal-emerald truncate">HTTP 200 · 412ms · 你好，世界！</span>
+<span class="font-label-md text-label-md text-signal-emerald truncate">Success (412ms): 你好，世界！</span>
 </div>
 <span class="material-symbols-outlined text-[18px] text-signal-emerald shrink-0">check_circle</span>
-</div>
-</section>
+</div></section>
 </main>
 <script>
     // Toggle switches

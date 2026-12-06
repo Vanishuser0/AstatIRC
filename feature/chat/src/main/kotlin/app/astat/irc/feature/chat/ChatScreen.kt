@@ -68,6 +68,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -114,6 +115,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -164,6 +166,7 @@ import app.astat.irc.core.model.BilingualDisplayMode
 import app.astat.irc.core.model.BubbleGroupPosition
 import app.astat.irc.core.model.ChannelType
 import app.astat.irc.core.model.ChatMessage
+import app.astat.irc.core.model.FormattedSpan
 import app.astat.irc.core.model.MediaAttachment
 import app.astat.irc.core.model.MediaPrivacyPolicy
 import app.astat.irc.core.model.MediaTrustLevel
@@ -177,8 +180,10 @@ import app.astat.irc.core.model.TypingUser
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -232,6 +237,8 @@ fun ChatRoute(
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val translations by viewModel.translations.collectAsStateWithLifecycle()
     val isTranslatingDraft by viewModel.isTranslatingDraft.collectAsStateWithLifecycle()
+    val translatedTopic by viewModel.translatedTopic.collectAsStateWithLifecycle()
+    val isTranslatingTopic by viewModel.isTranslatingTopic.collectAsStateWithLifecycle()
     val translationNotice by viewModel.translationNotice.collectAsStateWithLifecycle()
     val reduceMotion = LocalReduceMotion.current
     val hazeState = rememberHazeState()
@@ -242,6 +249,7 @@ fun ChatRoute(
     val haptics = LocalHapticFeedback.current
 
     var draftText by remember { mutableStateOf("") }
+    var lastOriginalDraft by remember { mutableStateOf<String?>(null) }
     var showMembersSheet by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showTopicDialog by remember { mutableStateOf(false) }
@@ -250,12 +258,34 @@ fun ChatRoute(
     var showTargetLangDialog by remember { mutableStateOf(false) }
     var showInputLangDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
+    var retranslateProviderMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var menuMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var inspectRawMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var fullScreenImageUrl by remember { mutableStateOf<String?>(null) }
 
     val translationPrefs = uiState.preferences.translation
+    val channelTargetLang = translationPrefs.targetLanguageForChannel(uiState.channelId)
     val autoTranslateEnabled = translationPrefs.enabled && uiState.channelId in translationPrefs.autoTranslateChannels
+    val showForeignChannelPrompt = remember(
+        uiState.messages,
+        translationPrefs.enabled,
+        autoTranslateEnabled,
+        translationPrefs.dismissedAutoTranslateBannerChannels,
+        channelTargetLang,
+        translationPrefs.doNotTranslateLanguages,
+    ) {
+        if (!translationPrefs.enabled || autoTranslateEnabled) return@remember false
+        if (uiState.channelId in translationPrefs.dismissedAutoTranslateBannerChannels) return@remember false
+        val recentForeignCandidates = uiState.messages
+            .takeLast(20)
+            .filter { !it.isMine && (it.kind == MessageKind.CHAT || it.kind == MessageKind.ACTION) }
+            .map { IrcTextFormatter.stripFormatting(it.rawContent) }
+        TranslationLanguageCatalog.hasTranslatableForeignMessages(
+            messages = recentForeignCandidates,
+            targetLang = channelTargetLang,
+            doNotTranslate = translationPrefs.doNotTranslateLanguages,
+        )
+    }
 
     LaunchedEffect(translationNotice) {
         val msg = translationNotice ?: return@LaunchedEffect
@@ -263,15 +293,41 @@ fun ChatRoute(
         viewModel.clearTranslationNotice()
     }
 
+    // Dynamic viewport-aware auto-translation: translates live bottom messages AND older messages as user scrolls up
     LaunchedEffect(
         uiState.messages,
         autoTranslateEnabled,
         translationPrefs.provider,
-        translationPrefs.targetLanguage,
+        channelTargetLang,
         translationPrefs.doNotTranslateLanguages,
     ) {
-        if (autoTranslateEnabled) {
-            viewModel.triggerAutoTranslateForMessages(uiState.messages.takeLast(30))
+        if (!autoTranslateEnabled || uiState.messages.isEmpty()) return@LaunchedEffect
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+        }.distinctUntilChanged().collect { visibleKeys ->
+            delay(100L)
+            val msgs = uiState.messages
+            if (visibleKeys.isEmpty()) {
+                viewModel.triggerAutoTranslateForMessages(msgs.takeLast(16))
+            } else {
+                val visibleKeySet = visibleKeys.toHashSet()
+                var minIdx = Int.MAX_VALUE
+                var maxIdx = -1
+                msgs.forEachIndexed { idx, msg ->
+                    if (msg.id in visibleKeySet) {
+                        if (idx < minIdx) minIdx = idx
+                        if (idx > maxIdx) maxIdx = idx
+                    }
+                }
+                val slice = if (maxIdx >= minIdx) {
+                    val start = (minIdx - 5).coerceAtLeast(0)
+                    val end = (maxIdx + 5).coerceAtMost(msgs.lastIndex)
+                    msgs.subList(start, end + 1)
+                } else {
+                    msgs.takeLast(16)
+                }
+                viewModel.triggerAutoTranslateForMessages(slice)
+            }
         }
     }
 
@@ -481,6 +537,7 @@ fun ChatRoute(
                                             unlockedUrls = uiState.unlockedMediaUrls,
                                             translationState = translations[message.id],
                                             bilingualMode = translationPrefs.bilingualMode,
+                                            keepMarkdown = translationPrefs.keepMarkdownFormatting,
                                             onRetryTranslate = { viewModel.translateMessage(message, isManual = true) },
                                             onUnlockMedia = viewModel::unlockMediaUrl,
                                             onOpenImage = { fullScreenImageUrl = it },
@@ -501,6 +558,7 @@ fun ChatRoute(
                                             unlockedUrls = uiState.unlockedMediaUrls,
                                             translationState = translations[message.id],
                                             bilingualMode = translationPrefs.bilingualMode,
+                                            keepMarkdown = translationPrefs.keepMarkdownFormatting,
                                             onRetryTranslate = { viewModel.translateMessage(message, isManual = true) },
                                             onUnlockMedia = viewModel::unlockMediaUrl,
                                             onOpenImage = { fullScreenImageUrl = it },
@@ -858,20 +916,21 @@ fun ChatRoute(
                             }
                         }
 
-                        // Auto-translate floating banner docked cleanly underneath the top glass island
+                        // Auto-translate floating banner (or smart foreign-channel prompt) docked underneath top glass island
                         AnimatedVisibility(
-                            visible = autoTranslateEnabled,
+                            visible = autoTranslateEnabled || showForeignChannelPrompt,
                             enter = expandVertically(AstatMotion.telegramTween(reduceMotion)) +
                                 fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
                             exit = shrinkVertically(AstatMotion.telegramTween(reduceMotion, 160)) +
                                 fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
                         ) {
                             AutoTranslateBannerStrip(
-                                targetLangName = TranslationLanguageCatalog.displayNameForCode(
-                                    translationPrefs.effectiveTargetLanguage(),
-                                ),
+                                isActive = autoTranslateEnabled,
+                                targetLangName = TranslationLanguageCatalog.displayNameForCode(channelTargetLang),
                                 providerLabel = translationPrefs.providerDisplayTag(),
                                 hazeState = hazeState,
+                                onEnableAutoTranslate = viewModel::toggleAutoTranslateChannel,
+                                onDismissPrompt = viewModel::dismissAutoTranslateBanner,
                                 onPickProvider = { showProviderDialog = true },
                                 onPickTargetLang = { showTargetLangDialog = true },
                                 onTurnOff = viewModel::toggleAutoTranslateChannel,
@@ -938,11 +997,14 @@ fun ChatRoute(
                     translateEnabled = translationPrefs.enabled,
                     inputTranslateLang = translationPrefs.inputLanguageForChannel(uiState.channelId),
                     isTranslatingDraft = isTranslatingDraft,
+                    canUndoDraft = lastOriginalDraft != null,
                     onDraftChanged = { next ->
                         draftText = next
+                        lastOriginalDraft = null
                         viewModel.notifyTyping(next.isNotBlank())
                     },
                     onToggleSlash = {
+                        lastOriginalDraft = null
                         draftText = when {
                             draftText == "/" -> ""
                             draftText.isBlank() -> "/"
@@ -951,8 +1013,18 @@ fun ChatRoute(
                         }
                     },
                     onTranslateDraft = {
-                        viewModel.translateDraft(draftText) { translated ->
-                            draftText = translated
+                        val originalBefore = draftText
+                        viewModel.translateDraft(originalBefore) { translated ->
+                            if (translated != originalBefore) {
+                                lastOriginalDraft = originalBefore
+                                draftText = translated
+                            }
+                        }
+                    },
+                    onUndoDraft = {
+                        lastOriginalDraft?.let { orig ->
+                            draftText = orig
+                            lastOriginalDraft = null
                         }
                     },
                     onPickInputLang = { showInputLangDialog = true },
@@ -960,6 +1032,7 @@ fun ChatRoute(
                     onSend = {
                         viewModel.sendMessage(draftText)
                         draftText = ""
+                        lastOriginalDraft = null
                     },
                 )
             }
@@ -980,10 +1053,15 @@ fun ChatRoute(
             if (targetMsg != null) {
                 val msgTranslation = translations[targetMsg.id]
                 val hasTranslation = msgTranslation?.status == TranslationStatus.SUCCESS
+                val showAiTranslate = translationPrefs.enabled &&
+                    translationPrefs.isLlmConfigured() &&
+                    translationPrefs.provider != TranslationProvider.LLM
                 MessageContextMenuOverlay(
                     message = targetMsg,
                     translateEnabled = translationPrefs.enabled,
                     hasTranslation = hasTranslation,
+                    showAiTranslate = showAiTranslate,
+                    aiPresetName = translationPrefs.llmPreset.displayName,
                     onDismiss = { menuMessage = null },
                     onReact = { emoji ->
                         viewModel.toggleReaction(targetMsg.msgId, emoji)
@@ -998,6 +1076,24 @@ fun ChatRoute(
                             viewModel.clearMessageTranslation(targetMsg.id)
                         } else {
                             viewModel.translateMessage(targetMsg, isManual = true)
+                        }
+                        menuMessage = null
+                    },
+                    onAiTranslate = {
+                        viewModel.translateMessage(
+                            message = targetMsg,
+                            isManual = true,
+                            providerOverride = TranslationProvider.LLM,
+                        )
+                        menuMessage = null
+                    },
+                    onTranslateWithOtherProvider = {
+                        retranslateProviderMessage = targetMsg
+                        menuMessage = null
+                    },
+                    onCopyTranslation = {
+                        msgTranslation?.translatedText?.takeIf { it.isNotBlank() }?.let { translated ->
+                            clipboard.setText(AnnotatedString(translated))
                         }
                         menuMessage = null
                     },
@@ -1078,18 +1174,63 @@ fun ChatRoute(
 
     if (showTopicDialog) {
         var editableTopic by remember(channel?.topic) { mutableStateOf(channel?.topic.orEmpty()) }
+        val currentTopicText = channel?.topic.orEmpty()
         AlertDialog(
-            onDismissRequest = { showTopicDialog = false },
+            onDismissRequest = {
+                showTopicDialog = false
+                viewModel.clearTranslatedTopic()
+            },
             shape = RoundedCornerShape(26.dp),
             title = { Text(stringResource(R.string.chat_topic_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SelectionContainer {
                         Text(
-                            text = channel?.topic?.takeIf { it.isNotBlank() }
+                            text = currentTopicText.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.chat_topic_empty),
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                    }
+                    if (translationPrefs.enabled && currentTopicText.isNotBlank()) {
+                        if (translatedTopic != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = translatedTopic.orEmpty(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            TextButton(
+                                onClick = { viewModel.translateTopic(currentTopicText) },
+                                enabled = !isTranslatingTopic,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                if (isTranslatingTopic) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp),
+                                        strokeWidth = 1.6.dp,
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.chat_translating))
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Translate,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.chat_topic_translate))
+                                }
+                            }
+                        }
                     }
                     if (isChannel) {
                         OutlinedTextField(
@@ -1109,20 +1250,31 @@ fun ChatRoute(
                         onClick = {
                             viewModel.setTopic(editableTopic)
                             showTopicDialog = false
+                            viewModel.clearTranslatedTopic()
                         },
                         enabled = editableTopic.isNotBlank() && editableTopic != channel?.topic.orEmpty(),
                     ) {
                         Text(stringResource(R.string.chat_topic_save))
                     }
                 } else {
-                    TextButton(onClick = { showTopicDialog = false }) {
+                    TextButton(
+                        onClick = {
+                            showTopicDialog = false
+                            viewModel.clearTranslatedTopic()
+                        },
+                    ) {
                         Text(stringResource(R.string.chat_close))
                     }
                 }
             },
             dismissButton = {
                 if (isChannel) {
-                    TextButton(onClick = { showTopicDialog = false }) {
+                    TextButton(
+                        onClick = {
+                            showTopicDialog = false
+                            viewModel.clearTranslatedTopic()
+                        },
+                    ) {
                         Text(stringResource(R.string.chat_close))
                     }
                 }
@@ -1248,10 +1400,11 @@ fun ChatRoute(
         if (showTargetLangDialog) {
             TranslationLanguagePickerDialog(
                 title = stringResource(R.string.chat_translate_target_title),
-                selectedCode = translationPrefs.targetLanguage,
+                selectedCode = translationPrefs.perChannelTargetLang[uiState.channelId].orEmpty(),
                 includeSystemDefault = true,
+                preferredCodes = translationPrefs.preferredTargetLanguages,
                 onSelect = { code ->
-                    viewModel.setGlobalTargetLanguage(code)
+                    viewModel.setChannelTargetLanguage(code)
                     showTargetLangDialog = false
                 },
                 onDismiss = { showTargetLangDialog = false },
@@ -1263,6 +1416,7 @@ fun ChatRoute(
                 title = stringResource(R.string.chat_translate_input_title),
                 selectedCode = translationPrefs.inputLanguageForChannel(uiState.channelId),
                 includeSystemDefault = false,
+                preferredCodes = translationPrefs.preferredTargetLanguages,
                 onSelect = { code ->
                     viewModel.setChannelInputLanguage(code)
                     showInputLangDialog = false
@@ -1281,14 +1435,32 @@ fun ChatRoute(
                 onDismiss = { showProviderDialog = false },
             )
         }
+
+        retranslateProviderMessage?.let { targetMsg ->
+            TranslationProviderPickerDialog(
+                selectedProvider = translationPrefs.provider,
+                onSelect = { provider ->
+                    viewModel.translateMessage(
+                        message = targetMsg,
+                        isManual = true,
+                        providerOverride = provider,
+                    )
+                    retranslateProviderMessage = null
+                },
+                onDismiss = { retranslateProviderMessage = null },
+            )
+        }
     }
 }
 
 @Composable
 private fun AutoTranslateBannerStrip(
+    isActive: Boolean,
     targetLangName: String,
     providerLabel: String,
     hazeState: dev.chrisbanes.haze.HazeState,
+    onEnableAutoTranslate: () -> Unit,
+    onDismissPrompt: () -> Unit,
     onPickProvider: () -> Unit,
     onPickTargetLang: () -> Unit,
     onTurnOff: () -> Unit,
@@ -1301,59 +1473,99 @@ private fun AutoTranslateBannerStrip(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Translate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = stringResource(R.string.chat_auto_translate_banner, targetLangName),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (isActive) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClick = onPickTargetLang),
-            )
-            Surface(
-                onClick = onPickProvider,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Translate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
                 Text(
-                    text = providerLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    text = stringResource(R.string.chat_auto_translate_banner, targetLangName),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onPickTargetLang),
+                )
+                Surface(
+                    onClick = onPickProvider,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                ) {
+                    Text(
+                        text = providerLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.chat_auto_translate_off),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onTurnOff)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-            Text(
-                text = stringResource(R.string.chat_auto_translate_off),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+        } else {
+            Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onTurnOff)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+                    .fillMaxWidth()
+                    .clickable(onClick = onEnableAutoTranslate)
+                    .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Translate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.chat_auto_translate_prompt, targetLangName),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismissPrompt,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.chat_auto_translate_dismiss),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TranslationLanguagePickerDialog(
     title: String,
     selectedCode: String,
     includeSystemDefault: Boolean,
+    preferredCodes: List<String> = emptyList(),
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1363,10 +1575,47 @@ private fun TranslationLanguagePickerDialog(
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 360.dp)
+                    .heightIn(max = 380.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (preferredCodes.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    ) {
+                        preferredCodes.distinct().forEach { code ->
+                            val isSelected = selectedCode.equals(code, ignoreCase = true)
+                            Surface(
+                                onClick = { onSelect(code) },
+                                shape = CircleShape,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+                                },
+                            ) {
+                                Text(
+                                    text = TranslationLanguageCatalog.shortBadgeCode(code),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = LocalAstatColors.current.subtleDivider,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 if (includeSystemDefault) {
                     LanguageOptionRow(
                         label = stringResource(R.string.chat_lang_system_default),
@@ -1684,6 +1933,7 @@ private fun ModernBubbleRow(
     unlockedUrls: Set<String>,
     translationState: MessageTranslationState?,
     bilingualMode: BilingualDisplayMode,
+    keepMarkdown: Boolean,
     onRetryTranslate: () -> Unit,
     onUnlockMedia: (String) -> Unit,
     onOpenImage: (String) -> Unit,
@@ -1807,6 +2057,10 @@ private fun ModernBubbleRow(
             ) {
                 val hasSuccessTranslation = translationState?.status == TranslationStatus.SUCCESS &&
                     !translationState.translatedText.isNullOrBlank()
+                val translatedSpans = remember(translationState?.translatedText, keepMarkdown) {
+                    val body = translationState?.translatedText.orEmpty()
+                    if (body.isBlank()) persistentListOf() else IrcTextFormatter.formatTranslated(body, keepMarkdown)
+                }
                 val showOriginal = !hasSuccessTranslation || when (bilingualMode) {
                     BilingualDisplayMode.REPLACE -> false
                     BilingualDisplayMode.MANUAL_ONLY -> translationState?.isManual == true
@@ -1817,7 +2071,9 @@ private fun ModernBubbleRow(
                 val noExtras = message.mediaAttachments.isEmpty() && message.reactions.isEmpty()
                 val canInlineOriginalTime = noExtras && !hasTranslationBelow && !inlineTranslationOnly &&
                     (message.kind == MessageKind.ACTION || canInlineTimestampInFormattedContent(message.formattedSpans))
-                val canInlineTranslatedTime = noExtras && (inlineTranslationOnly || (hasTranslationBelow && hasSuccessTranslation))
+                val canInlineTranslatedTime = noExtras &&
+                    (inlineTranslationOnly || (hasTranslationBelow && hasSuccessTranslation)) &&
+                    canInlineTimestampInFormattedContent(translatedSpans)
                 val hasInlineTimestamp = canInlineOriginalTime || canInlineTranslatedTime
 
                 CompactBubbleColumn(
@@ -1892,11 +2148,14 @@ private fun ModernBubbleRow(
                     if (translationState != null) {
                         BubbleTranslationBlock(
                             state = translationState,
+                            translatedSpans = translatedSpans,
                             isReplacedMode = inlineTranslationOnly,
+                            isOutgoingBubble = message.isMine,
                             textColor = textColor,
                             metaColor = metaColor,
                             accentColor = if (message.isMine) relayColors.outgoingSecondary else MaterialTheme.colorScheme.primary,
                             dividerColor = if (message.isMine) relayColors.outgoingSecondary.copy(alpha = 0.28f) else relayColors.subtleDivider,
+                            onChannelClick = onChannelClick,
                             inlineTrailingTimestamp = if (canInlineTranslatedTime) {
                                 {
                                     BubbleTimestampMeta(
@@ -1966,6 +2225,7 @@ private fun CommunityStreamRow(
     unlockedUrls: Set<String>,
     translationState: MessageTranslationState?,
     bilingualMode: BilingualDisplayMode,
+    keepMarkdown: Boolean,
     onRetryTranslate: () -> Unit,
     onUnlockMedia: (String) -> Unit,
     onOpenImage: (String) -> Unit,
@@ -2079,13 +2339,20 @@ private fun CommunityStreamRow(
             }
 
             if (translationState != null) {
+                val streamTranslatedSpans = remember(translationState.translatedText, keepMarkdown) {
+                    val body = translationState.translatedText.orEmpty()
+                    if (body.isBlank()) persistentListOf() else IrcTextFormatter.formatTranslated(body, keepMarkdown)
+                }
                 BubbleTranslationBlock(
                     state = translationState,
+                    translatedSpans = streamTranslatedSpans,
                     isReplacedMode = !showOriginal,
+                    isOutgoingBubble = false,
                     textColor = MaterialTheme.colorScheme.onSurface,
                     metaColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     accentColor = MaterialTheme.colorScheme.primary,
                     dividerColor = relayColors.subtleDivider,
+                    onChannelClick = onChannelClick,
                     inlineTrailingTimestamp = null,
                     onRetry = onRetryTranslate,
                 )
@@ -2747,11 +3014,14 @@ private fun TypingIndicatorRow(users: List<TypingUser>) {
 @Composable
 private fun BubbleTranslationBlock(
     state: MessageTranslationState,
+    translatedSpans: ImmutableList<FormattedSpan>,
     isReplacedMode: Boolean,
+    isOutgoingBubble: Boolean,
     textColor: Color,
     metaColor: Color,
     accentColor: Color,
     dividerColor: Color,
+    onChannelClick: (String) -> Unit,
     inlineTrailingTimestamp: (@Composable () -> Unit)?,
     onRetry: () -> Unit,
 ) {
@@ -2823,19 +3093,29 @@ private fun BubbleTranslationBlock(
                         color = metaColor,
                     )
                 }
-                val body = state.translatedText.orEmpty()
-                val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = textColor)
-                if (inlineTrailingTimestamp != null) {
-                    InlineTimestampTextLayout(
-                        text = AnnotatedString(body),
-                        textStyle = bodyStyle,
-                        timestamp = inlineTrailingTimestamp,
+                if (translatedSpans.isNotEmpty()) {
+                    MessageFormattedContent(
+                        spans = translatedSpans,
+                        textColor = textColor,
+                        isOutgoingBubble = isOutgoingBubble,
+                        onChannelClick = onChannelClick,
+                        inlineTrailingTimestamp = inlineTrailingTimestamp,
                     )
                 } else {
-                    Text(
-                        text = body,
-                        style = bodyStyle,
-                    )
+                    val body = state.translatedText.orEmpty()
+                    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = textColor)
+                    if (inlineTrailingTimestamp != null) {
+                        InlineTimestampTextLayout(
+                            text = AnnotatedString(body),
+                            textStyle = bodyStyle,
+                            timestamp = inlineTrailingTimestamp,
+                        )
+                    } else {
+                        Text(
+                            text = body,
+                            style = bodyStyle,
+                        )
+                    }
                 }
             }
         }
@@ -2852,9 +3132,11 @@ private fun ChatComposerBar(
     translateEnabled: Boolean = false,
     inputTranslateLang: String = "en",
     isTranslatingDraft: Boolean = false,
+    canUndoDraft: Boolean = false,
     onDraftChanged: (String) -> Unit,
     onToggleSlash: () -> Unit,
     onTranslateDraft: () -> Unit = {},
+    onUndoDraft: () -> Unit = {},
     onPickInputLang: () -> Unit = {},
     onCancelReply: () -> Unit,
     onSend: () -> Unit,
@@ -2992,6 +3274,24 @@ private fun ChatComposerBar(
                 }
 
                 if (translateEnabled) {
+                    if (canUndoDraft) {
+                        Surface(
+                            onClick = onUndoDraft,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.90f),
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Undo,
+                                    contentDescription = stringResource(R.string.chat_translate_draft_undo),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
@@ -3085,10 +3385,15 @@ private fun MessageContextMenuOverlay(
     message: ChatMessage,
     translateEnabled: Boolean,
     hasTranslation: Boolean,
+    showAiTranslate: Boolean = false,
+    aiPresetName: String = "",
     onDismiss: () -> Unit,
     onReact: (String) -> Unit,
     onReply: () -> Unit,
     onTranslateToggle: () -> Unit,
+    onAiTranslate: () -> Unit = {},
+    onTranslateWithOtherProvider: () -> Unit = {},
+    onCopyTranslation: () -> Unit = {},
     onCopy: () -> Unit,
     onMention: () -> Unit,
     onWhois: () -> Unit,
@@ -3248,6 +3553,25 @@ private fun MessageContextMenuOverlay(
                             ),
                             onClick = onTranslateToggle,
                         )
+                        if (showAiTranslate) {
+                            ContextActionRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                label = stringResource(R.string.chat_action_translate_ai, aiPresetName),
+                                onClick = onAiTranslate,
+                            )
+                        }
+                        if (hasTranslation) {
+                            ContextActionRow(
+                                icon = Icons.Rounded.SwapHoriz,
+                                label = stringResource(R.string.chat_action_translate_other_engine),
+                                onClick = onTranslateWithOtherProvider,
+                            )
+                            ContextActionRow(
+                                icon = Icons.Rounded.ContentCopy,
+                                label = stringResource(R.string.chat_action_copy_translation),
+                                onClick = onCopyTranslation,
+                            )
+                        }
                     }
                     ContextActionRow(
                         icon = Icons.Rounded.ContentCopy,

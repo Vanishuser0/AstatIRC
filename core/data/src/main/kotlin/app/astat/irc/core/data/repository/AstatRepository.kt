@@ -7,6 +7,7 @@ import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChatMessage
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.MentionItem
+import app.astat.irc.core.model.MessageTranslationState
 import app.astat.irc.core.model.ServerStateSummary
 import app.astat.irc.core.model.TypingUser
 import kotlinx.collections.immutable.ImmutableList
@@ -59,4 +60,18 @@ interface AstatRepository {
     suspend fun toggleReaction(channelId: String, targetMsgId: String, emoji: String)
     suspend fun notifyTyping(channelId: String, active: Boolean)
     suspend fun refreshChannelDirectory(serverId: String? = null)
+
+    fun observeChannelTranslations(
+        channelId: String,
+        targetLang: String,
+    ): Flow<Map<String, MessageTranslationState>>
+
+    suspend fun saveMessageTranslation(
+        channelId: String,
+        messageId: String,
+        state: MessageTranslationState,
+    )
+
+    suspend fun deleteMessageTranslation(messageId: String, targetLang: String)
+    suspend fun clearAllMessageTranslations()
 }

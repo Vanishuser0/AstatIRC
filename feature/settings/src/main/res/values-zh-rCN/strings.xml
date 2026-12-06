@@ -111,4 +111,20 @@
     <string name="translator_llm_test_fail">测试失败：%1$s</string>
     <string name="translator_close">关闭</string>
     <string name="translator_show_secret">显示/隐藏密钥</string>
+    <string name="translator_status_ready">已就绪</string>
+    <string name="translator_status_llm_ready">AI 已就绪</string>
+    <string name="translator_status_key_needed">需配置密钥</string>
+    <string name="translator_keep_markdown">保留 Markdown 与代码排版</string>
+    <string name="translator_keep_markdown_desc">在译文气泡内保留行内代码、可点击链接、#频道名与粗体</string>
+    <string name="translator_clear_cache">清空本地译文缓存</string>
+    <string name="translator_clear_cache_done">已清空全部本地译文缓存</string>
+    <string name="translator_get_api_key">获取密钥 ↗</string>
+    <string name="translator_google_exp">优先使用 Google PA 实验通道</string>
+    <string name="translator_google_exp_desc">低限流备用接口，异常时自动回退标准翻译通道</string>
+    <string name="translator_llm_model_hint_filter">自动过滤非文本模型 · :free 免费模型置顶</string>
+    <string name="translator_llm_search_models">搜索模型名称…</string>
+    <string name="translator_llm_show_all_models">显示非文本模型（语音/绘图等）</string>
+    <string name="translator_llm_default_badge">默认</string>
+    <string name="translator_llm_free_badge">免费</string>
+    <string name="translator_llm_temp_unsupported">当前推理模型由服务端自动管理温度参数</string>
 </resources>

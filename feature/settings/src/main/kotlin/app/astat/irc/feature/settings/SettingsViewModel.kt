@@ -143,6 +143,7 @@ class SettingsViewModel @Inject constructor(
             _isFetchingModels.value = true
             _fetchModelsError.value = null
             translationEngine.fetchLlmModels(
+                preset = prefs.llmPreset,
                 baseUrl = prefs.effectiveLlmBaseUrl(),
                 apiKeyRaw = prefs.savedLlmApiKeys(),
             ).onSuccess { models ->
@@ -172,6 +173,13 @@ class SettingsViewModel @Inject constructor(
 
     fun clearLlmTestResult() {
         _llmTestResult.value = null
+    }
+
+    fun clearTranslationCache() {
+        translationEngine.clearCache()
+        viewModelScope.launch {
+            repository.clearAllMessageTranslations()
+        }
     }
 
     private fun update(transform: (AppPreferences) -> AppPreferences) {

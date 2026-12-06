@@ -21,6 +21,8 @@ import app.astat.irc.core.model.TypingUser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,10 +30,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 data class ChatUiState(
@@ -60,10 +66,15 @@ class ChatViewModel @Inject constructor(
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
     private val _searchResults = MutableStateFlow<ImmutableList<ChatMessage>>(persistentListOf())
     val searchResults: StateFlow<ImmutableList<ChatMessage>> = _searchResults.asStateFlow()
-    private val _translations = MutableStateFlow<Map<String, MessageTranslationState>>(emptyMap())
-    val translations: StateFlow<Map<String, MessageTranslationState>> = _translations.asStateFlow()
+    private val transientTranslations = MutableStateFlow<Map<String, MessageTranslationState>>(emptyMap())
+    private val hiddenMessageTranslations = MutableStateFlow<Set<String>>(emptySet())
+    private val activeAutoJobs = ConcurrentHashMap<String, Job>()
     private val _isTranslatingDraft = MutableStateFlow(false)
     val isTranslatingDraft: StateFlow<Boolean> = _isTranslatingDraft.asStateFlow()
+    private val _translatedTopic = MutableStateFlow<String?>(null)
+    val translatedTopic: StateFlow<String?> = _translatedTopic.asStateFlow()
+    private val _isTranslatingTopic = MutableStateFlow(false)
+    val isTranslatingTopic: StateFlow<Boolean> = _isTranslatingTopic.asStateFlow()
     private val _translationNotice = MutableStateFlow<String?>(null)
     val translationNotice: StateFlow<String?> = _translationNotice.asStateFlow()
 
@@ -78,6 +89,7 @@ class ChatViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        cancelAutoTranslateJobs()
         repository.setActiveChannel(null)
         super.onCleared()
     }
@@ -118,6 +130,41 @@ class ChatViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = ChatUiState(channelId = channelId),
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val persistedTranslations: Flow<Map<String, MessageTranslationState>> =
+        uiState
+            .map { it.preferences.translation.targetLanguageForChannel(channelId) }
+            .distinctUntilChanged()
+            .flatMapLatest { targetLang ->
+                repository.observeChannelTranslations(channelId, targetLang)
+            }
+
+    val translations: StateFlow<Map<String, MessageTranslationState>> = combine(
+        persistedTranslations,
+        transientTranslations,
+        hiddenMessageTranslations,
+        uiState.map {
+            val t = it.preferences.translation
+            t.enabled && channelId in t.autoTranslateChannels
+        }.distinctUntilChanged(),
+    ) { persisted, transient, hidden, autoActive ->
+        val merged = LinkedHashMap<String, MessageTranslationState>(persisted.size + transient.size)
+        for ((id, state) in persisted) {
+            if (id in hidden) continue
+            if (!state.isManual && !autoActive) continue
+            merged[id] = state
+        }
+        for ((id, state) in transient) {
+            if (id in hidden) continue
+            merged[id] = state
+        }
+        merged
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = emptyMap(),
     )
 
     fun markRead() {
@@ -219,81 +266,110 @@ class ChatViewModel @Inject constructor(
         return repository.openDirectMessage(serverId, nick)
     }
 
-    fun translateMessage(message: ChatMessage, isManual: Boolean = true) {
+    fun translateMessage(
+        message: ChatMessage,
+        isManual: Boolean = true,
+        providerOverride: TranslationProvider? = null,
+    ) {
         val prefs = uiState.value.preferences.translation
         if (!prefs.enabled) return
         val plain = IrcTextFormatter.stripFormatting(message.rawContent).trim()
         if (plain.isEmpty()) return
 
-        val targetLang = prefs.effectiveTargetLanguage()
-        val existing = _translations.value[message.id]
+        val targetLang = prefs.targetLanguageForChannel(channelId)
+        val existing = translations.value[message.id]
         if (existing?.status == TranslationStatus.LOADING) return
 
-        val contextLines = buildTranslationContext(message.id, prefs.llmContextSize)
-        _translations.update { current ->
+        hiddenMessageTranslations.update { it - message.id }
+
+        val effectiveProvider = providerOverride ?: prefs.provider
+        val contextBlock = if (effectiveProvider == TranslationProvider.LLM && prefs.llmUseContext) {
+            buildStructuredLlmContext(message, prefs.llmContextSize)
+        } else {
+            null
+        }
+        val loadingLabel = providerOverride?.displayName() ?: prefs.providerDisplayTag()
+        transientTranslations.update { current ->
             current + (
                 message.id to MessageTranslationState(
                     status = TranslationStatus.LOADING,
-                    providerLabel = prefs.providerDisplayTag(),
+                    providerLabel = loadingLabel,
                     targetLang = targetLang,
                     isManual = isManual,
                 )
                 )
         }
-        viewModelScope.launch {
-            val result = translationEngine.translate(
-                text = plain,
-                targetLang = targetLang,
-                prefs = prefs,
-                contextLines = contextLines,
-            )
-            result.onSuccess { (translated, providerLabel) ->
-                _translations.update { current ->
-                    current + (
-                        message.id to MessageTranslationState(
-                            status = TranslationStatus.SUCCESS,
-                            translatedText = translated,
-                            providerLabel = providerLabel,
-                            targetLang = targetLang,
-                            isManual = isManual,
-                        )
-                        )
+        val job = viewModelScope.launch {
+            try {
+                val result = translationEngine.translate(
+                    text = plain,
+                    targetLang = targetLang,
+                    prefs = prefs,
+                    contextBlock = contextBlock,
+                    providerOverride = providerOverride,
+                    isManual = isManual,
+                )
+                result.onSuccess { (translated, providerLabel) ->
+                    val successState = MessageTranslationState(
+                        status = TranslationStatus.SUCCESS,
+                        translatedText = translated,
+                        providerLabel = providerLabel,
+                        targetLang = targetLang,
+                        isManual = isManual,
+                    )
+                    repository.saveMessageTranslation(channelId, message.id, successState)
+                    transientTranslations.update { it - message.id }
+                }.onFailure { err ->
+                    transientTranslations.update { current ->
+                        current + (
+                            message.id to MessageTranslationState(
+                                status = TranslationStatus.ERROR,
+                                providerLabel = loadingLabel,
+                                targetLang = targetLang,
+                                isManual = isManual,
+                                errorMessage = err.message ?: err::class.java.simpleName,
+                            )
+                            )
+                    }
                 }
-            }.onFailure { err ->
-                _translations.update { current ->
-                    current + (
-                        message.id to MessageTranslationState(
-                            status = TranslationStatus.ERROR,
-                            providerLabel = prefs.providerDisplayTag(),
-                            targetLang = targetLang,
-                            isManual = isManual,
-                            errorMessage = err.message ?: err::class.java.simpleName,
-                        )
-                        )
+            } finally {
+                if (!isManual) {
+                    activeAutoJobs.remove(message.id)
                 }
             }
+        }
+        if (!isManual) {
+            activeAutoJobs.put(message.id, job)?.cancel()
         }
     }
 
     fun clearMessageTranslation(messageId: String) {
-        _translations.update { it - messageId }
+        activeAutoJobs.remove(messageId)?.cancel()
+        transientTranslations.update { it - messageId }
+        hiddenMessageTranslations.update { it + messageId }
+        val targetLang = uiState.value.preferences.translation.targetLanguageForChannel(channelId)
+        viewModelScope.launch {
+            repository.deleteMessageTranslation(messageId, targetLang)
+        }
     }
 
     fun triggerAutoTranslateForMessages(messages: List<ChatMessage>) {
         val prefs = uiState.value.preferences.translation
         if (!prefs.enabled || channelId !in prefs.autoTranslateChannels) return
-        val targetLang = prefs.effectiveTargetLanguage()
-        val currentMap = _translations.value
+        val targetLang = prefs.targetLanguageForChannel(channelId)
+        val currentMap = translations.value
+        val hidden = hiddenMessageTranslations.value
 
         messages.asSequence()
             .filter { msg ->
                 !msg.isMine &&
                     msg.kind != MessageKind.SYSTEM &&
-                    msg.kind != MessageKind.NOTICE
+                    msg.kind != MessageKind.NOTICE &&
+                    msg.id !in hidden
             }
             .filter { msg ->
                 val state = currentMap[msg.id]
-                state == null || (state.status == TranslationStatus.SUCCESS && state.targetLang != targetLang)
+                state == null || (state.status == TranslationStatus.SUCCESS && !state.targetLang.equals(targetLang, ignoreCase = true))
             }
             .filter { msg ->
                 val plain = IrcTextFormatter.stripFormatting(msg.rawContent)
@@ -309,11 +385,36 @@ class ChatViewModel @Inject constructor(
     }
 
     fun toggleAutoTranslateChannel() {
+        val currentlyActive = channelId in uiState.value.preferences.translation.autoTranslateChannels
+        if (currentlyActive) {
+            cancelAutoTranslateJobs()
+            // Remove any transient loading/error states for auto-translated items
+            transientTranslations.update { map -> map.filterValues { it.isManual } }
+        } else {
+            hiddenMessageTranslations.value = emptySet()
+        }
         viewModelScope.launch {
             repository.updatePreferences { prefs ->
                 val current = prefs.translation.autoTranslateChannels
                 val nextChannels = if (channelId in current) current - channelId else current + channelId
-                prefs.copy(translation = prefs.translation.copy(autoTranslateChannels = nextChannels))
+                prefs.copy(
+                    translation = prefs.translation.copy(
+                        autoTranslateChannels = nextChannels,
+                        dismissedAutoTranslateBannerChannels = prefs.translation.dismissedAutoTranslateBannerChannels - channelId,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun dismissAutoTranslateBanner() {
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                prefs.copy(
+                    translation = prefs.translation.copy(
+                        dismissedAutoTranslateBannerChannels = prefs.translation.dismissedAutoTranslateBannerChannels + channelId,
+                    ),
+                )
             }
         }
     }
@@ -327,22 +428,56 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun setGlobalTargetLanguage(langCode: String) {
-        _translations.value = emptyMap()
+    fun setChannelTargetLanguage(langCode: String) {
+        cancelAutoTranslateJobs()
+        transientTranslations.value = emptyMap()
+        hiddenMessageTranslations.value = emptySet()
         viewModelScope.launch {
             repository.updatePreferences { prefs ->
-                prefs.copy(translation = prefs.translation.copy(targetLanguage = langCode))
+                val updatedMap = if (langCode.isBlank()) {
+                    prefs.translation.perChannelTargetLang - channelId
+                } else {
+                    prefs.translation.perChannelTargetLang + (channelId to langCode)
+                }
+                prefs.copy(translation = prefs.translation.copy(perChannelTargetLang = updatedMap))
             }
         }
     }
 
     fun setTranslationProvider(provider: TranslationProvider) {
-        _translations.value = emptyMap()
+        cancelAutoTranslateJobs()
+        transientTranslations.value = emptyMap()
         viewModelScope.launch {
             repository.updatePreferences { prefs ->
                 prefs.copy(translation = prefs.translation.copy(provider = provider))
             }
         }
+    }
+
+    fun translateTopic(topic: String) {
+        val clean = IrcTextFormatter.stripFormatting(topic).trim()
+        if (clean.isEmpty() || _isTranslatingTopic.value) return
+        val prefs = uiState.value.preferences.translation
+        val targetLang = prefs.targetLanguageForChannel(channelId)
+        _isTranslatingTopic.value = true
+        viewModelScope.launch {
+            val result = translationEngine.translate(
+                text = clean,
+                targetLang = targetLang,
+                prefs = prefs,
+                isManual = true,
+            )
+            _isTranslatingTopic.value = false
+            result.onSuccess { (translated, _) ->
+                _translatedTopic.value = translated
+            }.onFailure { err ->
+                _translationNotice.value = err.message ?: err::class.java.simpleName
+            }
+        }
+    }
+
+    fun clearTranslatedTopic() {
+        _translatedTopic.value = null
     }
 
     fun translateDraft(draft: String, onTranslated: (String) -> Unit) {
@@ -356,6 +491,7 @@ class ChatViewModel @Inject constructor(
                 text = clean,
                 targetLang = targetLang,
                 prefs = prefs,
+                isManual = true,
             )
             _isTranslatingDraft.value = false
             result.onSuccess { (translated, _) ->
@@ -372,16 +508,95 @@ class ChatViewModel @Inject constructor(
         _translationNotice.value = null
     }
 
-    private fun buildTranslationContext(messageId: String, contextSize: Int): List<String> {
+    private fun cancelAutoTranslateJobs() {
+        activeAutoJobs.values.forEach { it.cancel() }
+        activeAutoJobs.clear()
+    }
+
+    /**
+     * Ported from NagramX MessageTrans.kt `buildLlmContext`:
+     * Combines channel title/topic + IRCv3 reply chain (oldest -> newest) + chronological nearby
+     * context messages while deduplicating and skipping URL/symbol-only noise.
+     */
+    private fun buildStructuredLlmContext(target: ChatMessage, contextSize: Int): String? {
+        val maxMessages = contextSize.coerceIn(1, 10)
         val msgs = uiState.value.messages
-        val idx = msgs.indexOfFirst { it.id == messageId }
-        if (idx <= 0) return emptyList()
-        val fromIdx = (idx - contextSize.coerceIn(1, 10)).coerceAtLeast(0)
-        return msgs.subList(fromIdx, idx)
-            .filter { it.kind == MessageKind.CHAT || it.kind == MessageKind.ACTION }
-            .map { msg ->
-                val clean = IrcTextFormatter.stripFormatting(msg.rawContent).take(220)
-                "${msg.senderNick}: $clean"
+        val byMsgId = msgs.asSequence().filter { it.msgId.isNotBlank() }.associateBy { it.msgId }
+        val seenIds = HashSet<String>(maxMessages * 2)
+        seenIds.add(target.id)
+
+        fun cleanContextText(msg: ChatMessage): String? {
+            if (msg.kind != MessageKind.CHAT && msg.kind != MessageKind.ACTION) return null
+            if (!seenIds.add(msg.id)) return null
+            val stripped = IrcTextFormatter.stripFormatting(msg.rawContent).trim()
+            if (stripped.length < 2 || stripped.none { it.isLetter() }) return null
+            return "${msg.senderNick}: ${stripped.take(220)}"
+        }
+
+        val replyChain = ArrayList<String>()
+        var directReplyIncluded = false
+        var cursorReply = target.replyTo
+        while (cursorReply != null && replyChain.size < maxMessages) {
+            val matched = cursorReply.msgId.takeIf { it.isNotBlank() }?.let { byMsgId[it] }
+            if (matched != null) {
+                val text = cleanContextText(matched)
+                if (text != null) {
+                    replyChain.add(text)
+                    if (cursorReply == target.replyTo) directReplyIncluded = true
+                }
+                cursorReply = matched.replyTo
+            } else {
+                val excerpt = IrcTextFormatter.stripFormatting(cursorReply.excerpt).trim()
+                if (excerpt.length >= 2 && excerpt.any { it.isLetter() }) {
+                    val nick = cursorReply.senderNick.ifBlank { "user" }
+                    replyChain.add("$nick: ${excerpt.take(220)}")
+                    if (cursorReply == target.replyTo) directReplyIncluded = true
+                }
+                break
             }
+        }
+        replyChain.reverse()
+
+        val chronological = ArrayList<String>()
+        val targetIdx = msgs.indexOfFirst { it.id == target.id }
+        if (targetIdx > 0) {
+            val remaining = maxMessages - replyChain.size
+            var idx = targetIdx - 1
+            while (idx >= 0 && chronological.size < remaining) {
+                cleanContextText(msgs[idx])?.let { chronological.add(it) }
+                idx--
+            }
+            chronological.reverse()
+        }
+
+        if (replyChain.isEmpty() && chronological.isEmpty()) return null
+
+        return buildString {
+            val channel = uiState.value.channel
+            if (channel != null) {
+                append("Channel: ").append(channel.displayName)
+                val topic = IrcTextFormatter.stripFormatting(channel.topic).trim().take(160)
+                if (topic.isNotEmpty()) {
+                    append(" — Topic: ").append(topic)
+                }
+                append("\n\n")
+            }
+            if (replyChain.isNotEmpty()) {
+                append("Reply chain (oldest -> newest):\n")
+                replyChain.forEachIndexed { i, line ->
+                    append("R").append(i + 1).append(": ").append(line).append('\n')
+                }
+                if (directReplyIncluded) {
+                    append("Message to translate replies to: R").append(replyChain.size).append('\n')
+                }
+                append('\n')
+            }
+            if (chronological.isNotEmpty()) {
+                append("Recent channel messages (chronological):\n")
+                chronological.forEachIndexed { i, line ->
+                    append("C").append(i + 1).append(": ").append(line).append('\n')
+                }
+            }
+        }.trim().takeIf { it.isNotEmpty() }
     }
 }

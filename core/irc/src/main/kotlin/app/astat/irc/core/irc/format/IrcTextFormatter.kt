@@ -18,6 +18,7 @@ object IrcTextFormatter {
 
     private val FENCED_CODE_REGEX = Regex("```([a-zA-Z0-9_+-]*)\\n?([\\s\\S]*?)```")
     private val INLINE_CODE_REGEX = Regex("`([^`\\n]+)`")
+    private val MARKDOWN_BOLD_REGEX = Regex("\\*\\*(?!\\s)([^*\n]+?)(?<!\\s)\\*\\*")
     private val URL_REGEX = Regex("https?://[^\\s<>()\"']+")
     private val CHANNEL_REGEX = Regex("(?<=^|[\\s(\\[{\"'<,])([#&][A-Za-z0-9_\\-+]{1,49})")
 
@@ -74,6 +75,39 @@ object IrcTextFormatter {
             mediaAttachments = media.toImmutableList(),
             previewExcerpt = excerpt,
         )
+    }
+
+    /**
+     * Parses translated message text into clickable rich [FormattedSpan]s (URLs, #channels,
+     * inline code, code blocks, and optional Markdown **bold** -> mIRC bold).
+     */
+    fun formatTranslated(text: String, keepMarkdown: Boolean = true): ImmutableList<FormattedSpan> {
+        if (text.isEmpty()) return emptyList<FormattedSpan>().toImmutableList()
+        if (!keepMarkdown) {
+            return format(text.replace("`", "")).spans
+        }
+        val normalized = convertMarkdownBoldOutsideCode(text)
+        return format(normalized).spans
+    }
+
+    private fun convertMarkdownBoldOutsideCode(text: String): String {
+        if (!text.contains("**")) return text
+        val out = StringBuilder(text.length)
+        var cursor = 0
+        val codeRegex = Regex("```[\\s\\S]*?```|`[^`\\n]+`|https?://[^\\s<>()\"']+")
+        for (match in codeRegex.findAll(text)) {
+            if (match.range.first > cursor) {
+                val plain = text.substring(cursor, match.range.first)
+                out.append(MARKDOWN_BOLD_REGEX.replace(plain) { "\u0002${it.groupValues[1]}\u0002" })
+            }
+            out.append(match.value)
+            cursor = match.range.last + 1
+        }
+        if (cursor < text.length) {
+            val tail = text.substring(cursor)
+            out.append(MARKDOWN_BOLD_REGEX.replace(tail) { "\u0002${it.groupValues[1]}\u0002" })
+        }
+        return out.toString()
     }
 
     private fun parseInlineSegment(

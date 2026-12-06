@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import app.astat.irc.core.database.dao.AstatDao
 import app.astat.irc.core.database.entity.ChannelEntity
 import app.astat.irc.core.database.entity.MessageEntity
+import app.astat.irc.core.database.entity.MessageTranslationEntity
 import app.astat.irc.core.database.entity.ReactionEntity
 import app.astat.irc.core.database.entity.ServerEntity
 import dagger.Module
@@ -24,8 +25,9 @@ import javax.inject.Singleton
         ChannelEntity::class,
         MessageEntity::class,
         ReactionEntity::class,
+        MessageTranslationEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AstatDatabase : RoomDatabase() {
@@ -69,6 +71,33 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `message_translations` (
+                `messageId` TEXT NOT NULL,
+                `channelId` TEXT NOT NULL,
+                `targetLang` TEXT NOT NULL,
+                `translatedText` TEXT NOT NULL,
+                `providerLabel` TEXT NOT NULL,
+                `isManual` INTEGER NOT NULL,
+                `updatedAtEpochMs` INTEGER NOT NULL,
+                PRIMARY KEY(`messageId`, `targetLang`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_message_translations_channelId_targetLang` " +
+                "ON `message_translations` (`channelId`, `targetLang`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_message_translations_updatedAtEpochMs` " +
+                "ON `message_translations` (`updatedAtEpochMs`)",
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -81,7 +110,7 @@ object DatabaseModule {
             AstatDatabase::class.java,
             "astat_irc.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
 
     @Provides

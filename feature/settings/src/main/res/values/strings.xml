@@ -111,4 +111,20 @@
     <string name="translator_llm_test_fail">Failed: %1$s</string>
     <string name="translator_close">Close</string>
     <string name="translator_show_secret">Toggle visibility</string>
+    <string name="translator_status_ready">Ready</string>
+    <string name="translator_status_llm_ready">LLM Ready</string>
+    <string name="translator_status_key_needed">Key Needed</string>
+    <string name="translator_keep_markdown">Keep Markdown &amp; Code Formatting</string>
+    <string name="translator_keep_markdown_desc">Preserve inline code, links, #channels, and bold spans in translations</string>
+    <string name="translator_clear_cache">Clear Translation Cache</string>
+    <string name="translator_clear_cache_done">Translation cache cleared</string>
+    <string name="translator_get_api_key">Get Key ↗</string>
+    <string name="translator_google_exp">Prefer Google PA Endpoint</string>
+    <string name="translator_google_exp_desc">Alternative low-rate-limit endpoint with automatic fallback</string>
+    <string name="translator_llm_model_hint_filter">Smart text-model filtering · :free priority</string>
+    <string name="translator_llm_search_models">Search models…</string>
+    <string name="translator_llm_show_all_models">Show non-text models</string>
+    <string name="translator_llm_default_badge">Default</string>
+    <string name="translator_llm_free_badge">FREE</string>
+    <string name="translator_llm_temp_unsupported">Temperature is automatically managed by this reasoning model</string>
 </resources>

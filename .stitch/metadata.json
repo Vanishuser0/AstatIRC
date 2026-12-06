@@ -109,11 +109,11 @@
     },
     {
       "slug": "settings-translator",
-      "screenId": "be2e93d3c2e54340afbe3bb7bb155a7f",
-      "title": "AstatIRC Translation & AI Engine Settings",
+      "screenId": "605d62ca32414cfc8a9771f02b31a99a",
+      "title": "AstatIRC Translation & AI Engine Settings (NagramX)",
       "deviceType": "MOBILE",
       "width": 780,
-      "height": 2522
+      "height": 3176
     }
   ]
 }

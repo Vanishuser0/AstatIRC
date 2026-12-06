@@ -70,14 +70,21 @@
     <string name="chat_translate_toggle">全频道自动翻译</string>
     <string name="chat_translate_settings">翻译与 AI 引擎设置</string>
     <string name="chat_auto_translate_banner">自动翻译 → %1$s</string>
-    <string name="chat_auto_translate_off">关闭</string>
+    <string name="chat_auto_translate_prompt">翻译此频道为 %1$s</string>
+    <string name="chat_auto_translate_off">显示原文</string>
+    <string name="chat_auto_translate_dismiss">不再提示</string>
     <string name="chat_translating">翻译中…</string>
     <string name="chat_translated_by">译 · %1$s</string>
     <string name="chat_translate_retry">翻译失败 · 点击重试</string>
-    <string name="chat_translate_target_title">选择翻译目标语言</string>
+    <string name="chat_translate_target_title">当前频道目标语言</string>
     <string name="chat_translate_input_title">发送前翻译目标语言</string>
     <string name="chat_translate_provider_title">切换翻译引擎</string>
     <string name="chat_translate_draft_pill">译→%1$s</string>
     <string name="chat_translate_draft_desc">轻触翻译输入框内容；长按切换目标语言</string>
-    <string name="chat_lang_system_default">跟随系统</string>
+    <string name="chat_translate_draft_undo">撤回原草稿</string>
+    <string name="chat_lang_system_default">跟随全局默认</string>
+    <string name="chat_action_translate_ai">使用 AI 翻译 (%1$s)</string>
+    <string name="chat_action_translate_other_engine">换用其他引擎重译…</string>
+    <string name="chat_action_copy_translation">复制译文</string>
+    <string name="chat_topic_translate">翻译频道主题</string>
 </resources>

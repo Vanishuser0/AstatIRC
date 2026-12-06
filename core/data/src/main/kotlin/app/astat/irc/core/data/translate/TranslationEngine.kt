@@ -5,6 +5,7 @@ import app.astat.irc.core.model.LlmTestResult
 import app.astat.irc.core.model.TranslationPreferences
 import app.astat.irc.core.model.TranslationProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -26,6 +28,7 @@ import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -35,6 +38,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -46,8 +50,9 @@ import kotlin.coroutines.resumeWithException
 import kotlin.random.Random
 
 /**
- * Multi-provider translation engine ported from risin42/NagramX (`Translator.kt` & `translate/source`).
- * Supports Google, Microsoft Bing, DeepL, Yandex, LingoCloud, Tencent TranSmart, and OpenAI-compatible LLMs.
+ * Multi-provider translation engine ported and optimized from risin42/NagramX (`Translator.kt` & `translate/source`).
+ * Supports Google (free + experimental translate-pa + Cloud v2), Microsoft Bing, DeepL (official :fx / Pro),
+ * Yandex, LingoCloud, Tencent TranSmart, OpenAI-compatible LLMs, and native Google Vertex Gemini.
  */
 @Singleton
 class TranslationEngine @Inject constructor() {
@@ -61,9 +66,21 @@ class TranslationEngine @Inject constructor() {
         .followRedirects(true)
         .build()
 
-    private val cache = ConcurrentHashMap<String, String>()
+    // Bounded 2048-entry LRU cache (access-ordered) + in-flight request coalescing
+    private val cacheLock = Any()
+    private val lruCache = object : LinkedHashMap<String, String>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+            size > MAX_LRU_CACHE_SIZE
+    }
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<Pair<String, String>>>()
+
+    // Priority separation: manual/draft translations never queue behind background channel auto-translate
+    private val manualThrottle = Semaphore(permits = 6)
     private val autoThrottle = Semaphore(permits = 3)
     private val llmKeyIndex = AtomicInteger(0)
+
+    // Remember baseUrl|model pairs that reject optional parameters (temperature / reasoning_effort) with HTTP 400
+    private val optionalParametersDisabledModels = ConcurrentHashMap.newKeySet<String>()
 
     // Bing Translator session tokens (port of NagramX BingTranslatorRaw.java)
     private val bingLock = Any()
@@ -78,47 +95,85 @@ class TranslationEngine @Inject constructor() {
     private val yandexUuid: String = UUID.randomUUID().toString().replace("-", "")
 
     fun clearCache() {
-        cache.clear()
+        synchronized(cacheLock) {
+            lruCache.clear()
+        }
     }
 
     suspend fun translate(
         text: String,
         targetLang: String,
         prefs: TranslationPreferences,
+        contextBlock: String? = null,
         contextLines: List<String> = emptyList(),
         providerOverride: TranslationProvider? = null,
+        isManual: Boolean = true,
     ): Result<Pair<String, String>> {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return Result.success("" to prefs.providerDisplayTag())
 
         val provider = providerOverride ?: prefs.provider
         val normalizedTarget = targetLang.trim().ifBlank { prefs.effectiveTargetLanguage() }
+        val resolvedContext = contextBlock?.takeIf { it.isNotBlank() }
+            ?: contextLines.takeIf { it.isNotEmpty() }?.joinToString("\n")
         val cacheKey = buildCacheKey(provider, prefs, normalizedTarget, cleanText)
-        cache[cacheKey]?.let { cached ->
+
+        synchronized(cacheLock) { lruCache[cacheKey] }?.let { cached ->
             return Result.success(cached to providerTag(provider, prefs))
         }
 
-        return autoThrottle.withPermit {
-            runCatching {
+        // Coalesce identical concurrent requests
+        val existingDeferred = inFlight[cacheKey]
+        if (existingDeferred != null) {
+            return runCatching { existingDeferred.await() }
+        }
+
+        val deferred = CompletableDeferred<Pair<String, String>>()
+        val raceWinner = inFlight.putIfAbsent(cacheKey, deferred)
+        if (raceWinner != null) {
+            return runCatching { raceWinner.await() }
+        }
+
+        val throttle = if (isManual) manualThrottle else autoThrottle
+        return try {
+            val pair = throttle.withPermit {
                 val translated = withContext(Dispatchers.IO) {
                     executeTranslate(
                         provider = provider,
                         targetLang = normalizedTarget,
                         text = cleanText,
                         prefs = prefs,
-                        contextLines = contextLines,
+                        contextText = resolvedContext,
                     )
                 }
                 if (translated.isNotBlank()) {
-                    if (cache.size > 1200) cache.clear()
-                    cache[cacheKey] = translated
+                    synchronized(cacheLock) {
+                        lruCache[cacheKey] = translated
+                    }
                 }
                 translated to providerTag(provider, prefs)
             }
+            deferred.complete(pair)
+            Result.success(pair)
+        } catch (ce: CancellationException) {
+            deferred.cancel(ce)
+            throw ce
+        } catch (t: Throwable) {
+            deferred.completeExceptionally(t)
+            Result.failure(t)
+        } finally {
+            inFlight.remove(cacheKey, deferred)
         }
     }
 
-    suspend fun fetchLlmModels(baseUrl: String, apiKeyRaw: String): Result<List<String>> = runCatching {
+    suspend fun fetchLlmModels(
+        preset: LlmPreset,
+        baseUrl: String,
+        apiKeyRaw: String,
+    ): Result<List<String>> = runCatching {
+        if (preset == LlmPreset.GOOGLE_VERTEX) {
+            return@runCatching LlmModelUtil.VERTEX_DEFAULT_MODELS
+        }
         withContext(Dispatchers.IO) {
             val normalizedBase = LlmUrlNormalizer.normalizeBaseUrl(baseUrl)
             require(normalizedBase.isNotEmpty() && LlmUrlNormalizer.isValidBaseUrl(normalizedBase)) {
@@ -141,17 +196,49 @@ class TranslationEngine @Inject constructor() {
                 raw
             }
 
-            val root = json.parseToJsonElement(body).jsonObject
-            val dataArray = root["data"] as? JsonArray ?: emptyList<JsonElement>()
-            val isGeminiEndpoint = normalizedBase.contains("generativelanguage.googleapis.com", ignoreCase = true)
-            val models = dataArray.mapNotNull { el ->
-                val id = (el as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull?.trim()
-                    ?: return@mapNotNull null
-                if (isGeminiEndpoint) id.removePrefix("models/") else id
-            }.distinct().sorted()
-            if (models.isEmpty()) error("No models returned by endpoint")
-            models
+            val parsed = parseModelIdsFromResponse(body, normalizedBase)
+            if (parsed.isEmpty()) error("No models returned by endpoint")
+            LlmModelUtil.sortModelsForPreset(preset, parsed)
         }
+    }
+
+    internal fun parseModelIdsFromResponse(body: String, baseUrl: String): List<String> {
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val isGeminiEndpoint = baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
+        val rawIds = LinkedHashSet<String>()
+
+        fun extractFromArray(arr: JsonArray) {
+            for (el in arr) {
+                val id = when (el) {
+                    is JsonObject -> el["id"]?.jsonPrimitive?.contentOrNull?.trim()
+                        ?: el["name"]?.jsonPrimitive?.contentOrNull?.trim()
+                    is JsonPrimitive -> el.contentOrNull?.trim()
+                    else -> null
+                }
+                if (!id.isNullOrEmpty()) {
+                    rawIds.add(if (isGeminiEndpoint) id.removePrefix("models/") else id)
+                }
+            }
+        }
+
+        val root = json.parseToJsonElement(trimmed)
+        when (root) {
+            is JsonArray -> extractFromArray(root)
+            is JsonObject -> {
+                when (val data = root["data"]) {
+                    is JsonArray -> extractFromArray(data)
+                    is JsonObject -> {
+                        data["id"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                            rawIds.add(if (isGeminiEndpoint) it.removePrefix("models/") else it)
+                        }
+                    }
+                    else -> (root["models"] as? JsonArray)?.let { extractFromArray(it) }
+                }
+            }
+            else -> Unit
+        }
+        return rawIds.toList()
     }
 
     suspend fun testLlmConnection(prefs: TranslationPreferences): LlmTestResult = withContext(Dispatchers.IO) {
@@ -162,7 +249,7 @@ class TranslationEngine @Inject constructor() {
                 targetLanguageDisplayName = targetName,
                 rawText = "Hello, world!",
                 prefs = prefs.copy(llmFallbackToGoogle = false),
-                contextLines = emptyList(),
+                contextText = null,
                 targetLangCode = prefs.effectiveTargetLanguage(),
             )
             LlmTestResult(
@@ -195,7 +282,7 @@ class TranslationEngine @Inject constructor() {
         targetLang: String,
         text: String,
         prefs: TranslationPreferences,
-        contextLines: List<String>,
+        contextText: String?,
     ): String {
         val providerLang = TranslationLanguageCatalog.normalizeTargetLangForProvider(targetLang, provider)
         if (provider == TranslationProvider.LLM) {
@@ -203,7 +290,7 @@ class TranslationEngine @Inject constructor() {
                 targetLanguageDisplayName = providerLang,
                 rawText = text,
                 prefs = prefs,
-                contextLines = contextLines,
+                contextText = contextText,
                 targetLangCode = targetLang,
             )
         }
@@ -211,7 +298,12 @@ class TranslationEngine @Inject constructor() {
         val protected = IrcTranslationTokenProtector.protect(text)
         val query = protected.maskedText
         val rawTranslated = when (provider) {
-            TranslationProvider.GOOGLE -> translateGoogle(providerLang, query, prefs.googleCloudApiKey.trim())
+            TranslationProvider.GOOGLE -> translateGoogle(
+                targetLang = providerLang,
+                query = query,
+                cloudApiKey = prefs.googleCloudApiKey.trim(),
+                preferExperimental = prefs.googleExperimentalEndpoint,
+            )
             TranslationProvider.MICROSOFT_BING -> translateMicrosoftBing(providerLang, query)
             TranslationProvider.DEEPL -> translateDeepL(providerLang, query, prefs.deepLApiKey.trim())
             TranslationProvider.YANDEX -> translateYandex(providerLang, query)
@@ -222,7 +314,12 @@ class TranslationEngine @Inject constructor() {
         return IrcTranslationTokenProtector.restore(rawTranslated, protected.tokens)
     }
 
-    private suspend fun translateGoogle(targetLang: String, query: String, cloudApiKey: String): String {
+    private suspend fun translateGoogle(
+        targetLang: String,
+        query: String,
+        cloudApiKey: String,
+        preferExperimental: Boolean = false,
+    ): String {
         if (cloudApiKey.isNotEmpty()) {
             val payload = buildJsonObject {
                 put("q", query)
@@ -246,6 +343,22 @@ class TranslationEngine @Inject constructor() {
             }
         }
 
+        val result = if (preferExperimental) {
+            runCatching { translateGoogleExperimentalPa(targetLang, query) }
+                .getOrElse { translateGoogleSingle(targetLang, query) }
+        } else {
+            runCatching { translateGoogleSingle(targetLang, query) }
+                .getOrElse { translateGoogleExperimentalPa(targetLang, query) }
+        }
+
+        return if (targetLang.lowercase(Locale.ROOT).startsWith("zh")) {
+            fixChineseNewlines(query, result)
+        } else {
+            result
+        }
+    }
+
+    private suspend fun translateGoogleSingle(targetLang: String, query: String): String {
         val url = "https://translate.google.com/translate_a/single?dj=1" +
             "&q=${encodeQuery(query)}" +
             "&sl=auto&tl=${encodeQuery(targetLang)}" +
@@ -270,6 +383,37 @@ class TranslationEngine @Inject constructor() {
                 append(item.jsonObject["trans"]?.jsonPrimitive?.contentOrNull.orEmpty())
             }
         }
+    }
+
+    private suspend fun translateGoogleExperimentalPa(targetLang: String, query: String): String {
+        val httpUrl = HttpUrl.Builder()
+            .scheme("https")
+            .host("translate-pa.googleapis.com")
+            .addPathSegments("v1/translate")
+            .addQueryParameter("params.client", "gtx")
+            .addQueryParameter("query.source_language", "auto")
+            .addQueryParameter("query.target_language", targetLang)
+            .addQueryParameter("query.display_language", "en-US")
+            .addQueryParameter("data_types", "TRANSLATION")
+            .addQueryParameter("key", GOOGLE_PA_PUBLIC_KEY)
+            .addQueryParameter("query.text", query)
+            .build()
+
+        val request = Request.Builder()
+            .url(httpUrl)
+            .get()
+            .header("Accept", "*/*")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .header("User-Agent", BING_USER_AGENT)
+            .build()
+
+        val body = httpClient.newCall(request).await().use { resp ->
+            val raw = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) error("Google PA HTTP ${resp.code}: $raw")
+            raw
+        }
+        return json.parseToJsonElement(body).jsonObject["translation"]?.jsonPrimitive?.contentOrNull
+            ?: error("Google PA response missing translation")
     }
 
     private suspend fun translateMicrosoftBing(targetLang: String, query: String): String {
@@ -501,7 +645,7 @@ class TranslationEngine @Inject constructor() {
         targetLanguageDisplayName: String,
         rawText: String,
         prefs: TranslationPreferences,
-        contextLines: List<String>,
+        contextText: String?,
         targetLangCode: String,
     ): String {
         val keys = prefs.llmApiKeyList()
@@ -511,7 +655,12 @@ class TranslationEngine @Inject constructor() {
                     targetLangCode,
                     TranslationProvider.GOOGLE,
                 )
-                return translateGoogle(fallbackLang, rawText, prefs.googleCloudApiKey.trim())
+                return translateGoogle(
+                    targetLang = fallbackLang,
+                    query = rawText,
+                    cloudApiKey = prefs.googleCloudApiKey.trim(),
+                    preferExperimental = prefs.googleExperimentalEndpoint,
+                )
             }
             throw IllegalStateException("LLM API key is not configured")
         }
@@ -529,69 +678,60 @@ class TranslationEngine @Inject constructor() {
             ?.replace("@toLang", targetLanguageDisplayName)
             ?: "Translate to $targetLanguageDisplayName: <TEXT>$rawText</TEXT>"
 
-        val contextBlock = if (prefs.llmUseContext && contextLines.isNotEmpty()) {
-            "Context for reference only (do not translate or repeat it):\n<CONTEXT>\n${contextLines.joinToString("\n")}\n</CONTEXT>"
+        val contextBlock = if (prefs.llmUseContext && !contextText.isNullOrBlank()) {
+            "Context for reference only (do not translate or repeat it):\n<CONTEXT>\n${contextText.trim()}\n</CONTEXT>"
         } else {
             null
         }
 
-        val messagesJson = buildJsonArray {
-            add(
-                buildJsonObject {
-                    put("role", "system")
-                    put("content", sysPrompt)
-                },
-            )
-            if (contextBlock != null) {
-                add(
-                    buildJsonObject {
-                        put("role", "user")
-                        put("content", contextBlock)
-                    },
-                )
-            }
-            add(
-                buildJsonObject {
-                    put("role", "user")
-                    put("content", userPrompt)
-                },
-            )
-        }
-
+        val modelOptKey = "$normalizedBase|${model.trim()}"
         var attempt = 0
-        var includeOptionalTemp = true
+        var includeOptionalParams = modelOptKey !in optionalParametersDisabledModels
+
         while (attempt < MAX_LLM_RETRIES) {
             val apiKey = keys[Math.floorMod(llmKeyIndex.getAndIncrement(), keys.size)]
-            val bodyJson = buildJsonObject {
-                put("model", model)
-                put("messages", messagesJson)
-                if (includeOptionalTemp) {
-                    put("temperature", prefs.llmTemperature)
-                }
-            }.toString()
-
-            val request = Request.Builder()
-                .url("$normalizedBase/chat/completions")
-                .header("Authorization", "Bearer $apiKey")
-                .post(bodyJson.toRequestBody(mediaTypeJson))
-                .build()
+            val request = if (prefs.llmPreset == LlmPreset.GOOGLE_VERTEX) {
+                buildVertexGeminiRequest(
+                    baseUrl = normalizedBase,
+                    apiKey = apiKey,
+                    model = model,
+                    sysPrompt = sysPrompt,
+                    contextBlock = contextBlock,
+                    userPrompt = userPrompt,
+                )
+            } else {
+                buildOpenAiCompatRequest(
+                    preset = prefs.llmPreset,
+                    baseUrl = normalizedBase,
+                    apiKey = apiKey,
+                    model = model,
+                    sysPrompt = sysPrompt,
+                    contextBlock = contextBlock,
+                    userPrompt = userPrompt,
+                    temperature = prefs.llmTemperature,
+                    includeOptionalParams = includeOptionalParams,
+                )
+            }
 
             try {
                 val (code, respBody) = httpClient.newCall(request).await().use { resp ->
                     resp.code to resp.body?.string().orEmpty()
                 }
                 if (code in 200..299) {
-                    val content = extractChatCompletionContent(respBody)
+                    val content = if (prefs.llmPreset == LlmPreset.GOOGLE_VERTEX) {
+                        extractVertexCandidateContent(respBody)
+                    } else {
+                        extractChatCompletionContent(respBody)
+                    }
                     if (content.isNotBlank()) {
-                        return cleanLlmTranslationOutput(content)
+                        return LlmModelUtil.stripThinkingAndWrapper(content)
                     }
                     throw IOException("LLM API returned empty content")
                 }
                 val errMsg = extractErrorMessage(respBody).ifBlank { "HTTP $code" }
-                if (code == 400 && includeOptionalTemp &&
-                    errMsg.contains("temperature", ignoreCase = true)
-                ) {
-                    includeOptionalTemp = false
+                if (code == 400 && includeOptionalParams && prefs.llmPreset != LlmPreset.GOOGLE_VERTEX) {
+                    optionalParametersDisabledModels.add(modelOptKey)
+                    includeOptionalParams = false
                     continue
                 }
                 if (code == 429) {
@@ -602,7 +742,12 @@ class TranslationEngine @Inject constructor() {
                                 targetLangCode,
                                 TranslationProvider.GOOGLE,
                             )
-                            return translateGoogle(googleLang, rawText, prefs.googleCloudApiKey.trim())
+                            return translateGoogle(
+                                targetLang = googleLang,
+                                query = rawText,
+                                cloudApiKey = prefs.googleCloudApiKey.trim(),
+                                preferExperimental = prefs.googleExperimentalEndpoint,
+                            )
                         }
                         throw LlmHttpException(code, "Rate limit exceeded (429): $errMsg")
                     }
@@ -626,7 +771,12 @@ class TranslationEngine @Inject constructor() {
                             targetLangCode,
                             TranslationProvider.GOOGLE,
                         )
-                        return translateGoogle(googleLang, rawText, prefs.googleCloudApiKey.trim())
+                        return translateGoogle(
+                            targetLang = googleLang,
+                            query = rawText,
+                            cloudApiKey = prefs.googleCloudApiKey.trim(),
+                            preferExperimental = prefs.googleExperimentalEndpoint,
+                        )
                     }
                     throw io
                 }
@@ -636,11 +786,129 @@ class TranslationEngine @Inject constructor() {
         throw IllegalStateException("LLM translation retries exhausted")
     }
 
+    private fun buildOpenAiCompatRequest(
+        preset: LlmPreset,
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        sysPrompt: String,
+        contextBlock: String?,
+        userPrompt: String,
+        temperature: Float,
+        includeOptionalParams: Boolean,
+    ): Request {
+        val messagesJson = buildJsonArray {
+            add(buildJsonObject {
+                put("role", "system")
+                put("content", sysPrompt)
+            })
+            if (contextBlock != null) {
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", contextBlock)
+                })
+            }
+            add(buildJsonObject {
+                put("role", "user")
+                put("content", userPrompt)
+            })
+        }
+
+        val bodyJson = buildJsonObject {
+            put("model", model)
+            put("messages", messagesJson)
+            if (includeOptionalParams) {
+                if (LlmModelUtil.supportsTemperature(model, preset)) {
+                    put("temperature", temperature)
+                }
+                LlmModelUtil.applyOpenAiReasoningParameters(this, preset, baseUrl, model)
+            }
+        }.toString()
+
+        return Request.Builder()
+            .url("$baseUrl/chat/completions")
+            .header("Authorization", "Bearer $apiKey")
+            .post(bodyJson.toRequestBody(mediaTypeJson))
+            .build()
+    }
+
+    private fun buildVertexGeminiRequest(
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        sysPrompt: String,
+        contextBlock: String?,
+        userPrompt: String,
+    ): Request {
+        val cleanModel = model.trim()
+        val modelPath = when {
+            cleanModel.startsWith("publishers/") -> cleanModel
+            cleanModel.startsWith("models/") -> "publishers/google/$cleanModel"
+            cleanModel.startsWith("google/") -> "publishers/google/models/${cleanModel.removePrefix("google/")}"
+            else -> "publishers/google/models/$cleanModel"
+        }
+        val bodyJson = buildJsonObject {
+            put(
+                "systemInstruction",
+                buildJsonObject {
+                    put("parts", buildJsonArray { add(buildJsonObject { put("text", sysPrompt) }) })
+                },
+            )
+            put(
+                "contents",
+                buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put("role", "user")
+                            put(
+                                "parts",
+                                buildJsonArray {
+                                    if (contextBlock != null) {
+                                        add(buildJsonObject { put("text", contextBlock) })
+                                    }
+                                    add(buildJsonObject { put("text", userPrompt) })
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+            if (!LlmModelUtil.isNonReasoningModel(cleanModel)) {
+                put(
+                    "generationConfig",
+                    buildJsonObject {
+                        put("thinkingConfig", LlmModelUtil.buildGeminiThinkingConfig(cleanModel))
+                    },
+                )
+            }
+        }.toString()
+
+        return Request.Builder()
+            .url("$baseUrl/$modelPath:generateContent")
+            .header("x-goog-api-key", apiKey)
+            .post(bodyJson.toRequestBody(mediaTypeJson))
+            .build()
+    }
+
     private fun extractChatCompletionContent(respBody: String): String {
         val root = json.parseToJsonElement(respBody).jsonObject
         val choices = root["choices"]?.jsonArray ?: return ""
         val msg = choices.firstOrNull()?.jsonObject?.get("message")?.jsonObject ?: return ""
         return msg["content"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+    }
+
+    private fun extractVertexCandidateContent(respBody: String): String {
+        val root = json.parseToJsonElement(respBody).jsonObject
+        val candidates = root["candidates"]?.jsonArray ?: return ""
+        val parts = candidates.firstOrNull()?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray
+            ?: return ""
+        return buildString {
+            for (partEl in parts) {
+                val part = partEl as? JsonObject ?: continue
+                if (part["thought"]?.jsonPrimitive?.booleanOrNull == true) continue
+                part["text"]?.jsonPrimitive?.contentOrNull?.let { append(it) }
+            }
+        }.trim()
     }
 
     private fun extractErrorMessage(respBody: String): String {
@@ -651,12 +919,6 @@ class TranslationEngine @Inject constructor() {
         } ?: parsed["message"]?.jsonPrimitive?.contentOrNull
             ?: respBody
     }
-
-    private fun cleanLlmTranslationOutput(output: String): String =
-        output.trim()
-            .removePrefix("<TEXT>")
-            .removeSuffix("</TEXT>")
-            .trim()
 
     private fun buildCacheKey(
         provider: TranslationProvider,
@@ -717,10 +979,44 @@ class TranslationEngine @Inject constructor() {
 
     companion object {
         private const val MAX_LLM_RETRIES = 3
+        private const val MAX_LRU_CACHE_SIZE = 2048
+        private const val GOOGLE_PA_PUBLIC_KEY = "AIzaSyDLEeFI5OtFBwYBIoK_jj5m32rZK5CkCXA"
         private const val BING_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
         private const val MOBILE_SAFARI_UA =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
+        /**
+         * Ported from NagramX GoogleTranslator.kt: restores exact newline counts when Google
+         * expands single `\n` breaks into `\n\n` in Chinese translations.
+         */
+        fun fixChineseNewlines(original: String, translated: String): String {
+            val pattern = mutableListOf<Int>()
+            var i = 0
+            while (i < original.length) {
+                if (original[i] == '\n') {
+                    var count = 0
+                    while (i < original.length && original[i] == '\n') {
+                        count++
+                        i++
+                    }
+                    pattern.add(count)
+                } else {
+                    i++
+                }
+            }
+            if (pattern.isEmpty()) return translated
+            val parts = translated.split(Regex("\n+"))
+            if (parts.size <= 1) return translated
+            return buildString {
+                for (j in parts.indices) {
+                    append(parts[j])
+                    if (j < parts.size - 1 && j < pattern.size) {
+                        repeat(pattern[j]) { append('\n') }
+                    }
+                }
+            }
+        }
 
         private val DEFAULT_LLM_SYSTEM_PROMPT = """
             You are a seamless translation engine embedded in a chat application. Your goal is to bridge language barriers while preserving the emotional nuance and technical structure of the message.

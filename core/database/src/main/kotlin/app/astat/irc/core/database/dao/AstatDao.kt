@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import app.astat.irc.core.database.entity.ChannelEntity
 import app.astat.irc.core.database.entity.MessageEntity
+import app.astat.irc.core.database.entity.MessageTranslationEntity
 import app.astat.irc.core.database.entity.ReactionEntity
 import app.astat.irc.core.database.entity.ServerEntity
 import kotlinx.coroutines.flow.Flow
@@ -168,4 +169,36 @@ interface AstatDao {
         emoji: String,
         senderNick: String,
     )
+
+    @Query(
+        "SELECT * FROM message_translations WHERE channelId = :channelId AND LOWER(targetLang) = LOWER(:targetLang)",
+    )
+    fun observeChannelTranslations(
+        channelId: String,
+        targetLang: String,
+    ): Flow<List<MessageTranslationEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMessageTranslation(entity: MessageTranslationEntity)
+
+    @Query(
+        "DELETE FROM message_translations WHERE messageId = :messageId AND LOWER(targetLang) = LOWER(:targetLang)",
+    )
+    suspend fun deleteMessageTranslation(messageId: String, targetLang: String)
+
+    @Query("DELETE FROM message_translations WHERE channelId = :channelId")
+    suspend fun deleteTranslationsForChannel(channelId: String)
+
+    @Query("DELETE FROM message_translations WHERE channelId LIKE :serverPrefix || '%'")
+    suspend fun deleteTranslationsForServer(serverPrefix: String)
+
+    @Query("DELETE FROM message_translations")
+    suspend fun clearAllMessageTranslations()
+
+    @Query(
+        "DELETE FROM message_translations WHERE rowid NOT IN (" +
+            "SELECT rowid FROM message_translations ORDER BY updatedAtEpochMs DESC LIMIT :keepLimit" +
+            ")",
+    )
+    suspend fun pruneOldMessageTranslations(keepLimit: Int = 3000)
 }

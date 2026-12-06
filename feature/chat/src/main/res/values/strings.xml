@@ -70,14 +70,21 @@
     <string name="chat_translate_toggle">Auto-translate channel</string>
     <string name="chat_translate_settings">Translation &amp; AI settings</string>
     <string name="chat_auto_translate_banner">Auto-translate → %1$s</string>
-    <string name="chat_auto_translate_off">Off</string>
+    <string name="chat_auto_translate_prompt">Translate channel to %1$s</string>
+    <string name="chat_auto_translate_off">Show Original</string>
+    <string name="chat_auto_translate_dismiss">Dismiss</string>
     <string name="chat_translating">Translating…</string>
     <string name="chat_translated_by">Translated · %1$s</string>
     <string name="chat_translate_retry">Translation failed · Tap to retry</string>
-    <string name="chat_translate_target_title">Target Language</string>
+    <string name="chat_translate_target_title">Channel Target Language</string>
     <string name="chat_translate_input_title">Compose Translation Target</string>
     <string name="chat_translate_provider_title">Translation Engine</string>
     <string name="chat_translate_draft_pill">译→%1$s</string>
     <string name="chat_translate_draft_desc">Tap to translate draft; long-press to choose language</string>
-    <string name="chat_lang_system_default">System Default</string>
+    <string name="chat_translate_draft_undo">Restore original draft</string>
+    <string name="chat_lang_system_default">Global Default</string>
+    <string name="chat_action_translate_ai">Translate with AI (%1$s)</string>
+    <string name="chat_action_translate_other_engine">Retranslate with another engine…</string>
+    <string name="chat_action_copy_translation">Copy translation</string>
+    <string name="chat_topic_translate">Translate topic</string>
 </resources>
