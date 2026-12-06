@@ -236,6 +236,7 @@ fun ChatRoute(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val translations by viewModel.translations.collectAsStateWithLifecycle()
+    val isAutoTranslating by viewModel.isAutoTranslating.collectAsStateWithLifecycle()
     val isTranslatingDraft by viewModel.isTranslatingDraft.collectAsStateWithLifecycle()
     val translatedTopic by viewModel.translatedTopic.collectAsStateWithLifecycle()
     val isTranslatingTopic by viewModel.isTranslatingTopic.collectAsStateWithLifecycle()
@@ -926,6 +927,7 @@ fun ChatRoute(
                         ) {
                             AutoTranslateBannerStrip(
                                 isActive = autoTranslateEnabled,
+                                isTranslating = isAutoTranslating,
                                 targetLangName = TranslationLanguageCatalog.displayNameForCode(channelTargetLang),
                                 providerLabel = translationPrefs.providerDisplayTag(),
                                 hazeState = hazeState,
@@ -1456,6 +1458,7 @@ fun ChatRoute(
 @Composable
 private fun AutoTranslateBannerStrip(
     isActive: Boolean,
+    isTranslating: Boolean,
     targetLangName: String,
     providerLabel: String,
     hazeState: dev.chrisbanes.haze.HazeState,
@@ -1482,12 +1485,25 @@ private fun AutoTranslateBannerStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Translate,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                Box(
                     modifier = Modifier.size(16.dp),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isTranslating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 1.8.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Translate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
                 Text(
                     text = stringResource(R.string.chat_auto_translate_banner, targetLangName),
                     style = MaterialTheme.typography.labelMedium,
