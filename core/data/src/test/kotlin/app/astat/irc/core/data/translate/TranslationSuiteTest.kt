@@ -236,8 +236,8 @@ class TranslationSuiteTest {
             keepMarkdown = true,
         )
         assertThat(spans.any { it is FormattedSpan.InlineCode && it.text == "msgid" }).isTrue()
-        assertThat(spans.any { it is FormattedSpan.ChannelLink && it.channel == "#ircv3-spec" }).isTrue()
-        assertThat(spans.any { it is FormattedSpan.Url && it.url == "https://ircv3.net/specs" }).isTrue()
+        assertThat(spans.any { it is FormattedSpan.ChannelLink && it.channelName == "#ircv3-spec" }).isTrue()
+        assertThat(spans.any { it is FormattedSpan.Link && it.url == "https://ircv3.net/specs" }).isTrue()
         assertThat(spans.any { it is FormattedSpan.StyledText && it.bold && it.text == "CHATHISTORY" }).isTrue()
     }
 
