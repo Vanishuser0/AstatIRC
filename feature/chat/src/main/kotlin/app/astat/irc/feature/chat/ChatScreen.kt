@@ -1396,60 +1396,60 @@ fun ChatRoute(
                 },
             )
         }
+    }
 
-        if (showTargetLangDialog) {
-            TranslationLanguagePickerDialog(
-                title = stringResource(R.string.chat_translate_target_title),
-                selectedCode = translationPrefs.perChannelTargetLang[uiState.channelId].orEmpty(),
-                includeSystemDefault = true,
-                preferredCodes = translationPrefs.preferredTargetLanguages,
-                onSelect = { code ->
-                    viewModel.setChannelTargetLanguage(code)
-                    showTargetLangDialog = false
-                },
-                onDismiss = { showTargetLangDialog = false },
-            )
-        }
+    if (showTargetLangDialog) {
+        TranslationLanguagePickerDialog(
+            title = stringResource(R.string.chat_translate_target_title),
+            selectedCode = translationPrefs.perChannelTargetLang[uiState.channelId].orEmpty(),
+            includeSystemDefault = true,
+            preferredCodes = translationPrefs.preferredTargetLanguages,
+            onSelect = { code ->
+                viewModel.setChannelTargetLanguage(code)
+                showTargetLangDialog = false
+            },
+            onDismiss = { showTargetLangDialog = false },
+        )
+    }
 
-        if (showInputLangDialog) {
-            TranslationLanguagePickerDialog(
-                title = stringResource(R.string.chat_translate_input_title),
-                selectedCode = translationPrefs.inputLanguageForChannel(uiState.channelId),
-                includeSystemDefault = false,
-                preferredCodes = translationPrefs.preferredTargetLanguages,
-                onSelect = { code ->
-                    viewModel.setChannelInputLanguage(code)
-                    showInputLangDialog = false
-                },
-                onDismiss = { showInputLangDialog = false },
-            )
-        }
+    if (showInputLangDialog) {
+        TranslationLanguagePickerDialog(
+            title = stringResource(R.string.chat_translate_input_title),
+            selectedCode = translationPrefs.inputLanguageForChannel(uiState.channelId),
+            includeSystemDefault = false,
+            preferredCodes = translationPrefs.preferredTargetLanguages,
+            onSelect = { code ->
+                viewModel.setChannelInputLanguage(code)
+                showInputLangDialog = false
+            },
+            onDismiss = { showInputLangDialog = false },
+        )
+    }
 
-        if (showProviderDialog) {
-            TranslationProviderPickerDialog(
-                selectedProvider = translationPrefs.provider,
-                onSelect = { provider ->
-                    viewModel.setTranslationProvider(provider)
-                    showProviderDialog = false
-                },
-                onDismiss = { showProviderDialog = false },
-            )
-        }
+    if (showProviderDialog) {
+        TranslationProviderPickerDialog(
+            selectedProvider = translationPrefs.provider,
+            onSelect = { provider ->
+                viewModel.setTranslationProvider(provider)
+                showProviderDialog = false
+            },
+            onDismiss = { showProviderDialog = false },
+        )
+    }
 
-        retranslateProviderMessage?.let { targetMsg ->
-            TranslationProviderPickerDialog(
-                selectedProvider = translationPrefs.provider,
-                onSelect = { provider ->
-                    viewModel.translateMessage(
-                        message = targetMsg,
-                        isManual = true,
-                        providerOverride = provider,
-                    )
-                    retranslateProviderMessage = null
-                },
-                onDismiss = { retranslateProviderMessage = null },
-            )
-        }
+    retranslateProviderMessage?.let { targetMsg ->
+        TranslationProviderPickerDialog(
+            selectedProvider = translationPrefs.provider,
+            onSelect = { provider ->
+                viewModel.translateMessage(
+                    message = targetMsg,
+                    isManual = true,
+                    providerOverride = provider,
+                )
+                retranslateProviderMessage = null
+            },
+            onDismiss = { retranslateProviderMessage = null },
+        )
     }
 }
 
@@ -1477,7 +1477,8 @@ private fun AutoTranslateBannerStrip(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .height(40.dp)
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1495,36 +1496,43 @@ private fun AutoTranslateBannerStrip(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(onClick = onPickTargetLang),
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onPickTargetLang)
+                        .padding(vertical = 4.dp),
                 )
-                Surface(
-                    onClick = onPickProvider,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f))
+                        .clickable(onClick = onPickProvider)
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = providerLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        maxLines = 1,
                     )
                 }
                 Text(
                     text = stringResource(R.string.chat_auto_translate_off),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(onClick = onTurnOff)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
         } else {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(40.dp)
                     .clickable(onClick = onEnableAutoTranslate)
-                    .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 12.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1543,9 +1551,12 @@ private fun AutoTranslateBannerStrip(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
-                    onClick = onDismissPrompt,
-                    modifier = Modifier.size(28.dp),
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismissPrompt),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
