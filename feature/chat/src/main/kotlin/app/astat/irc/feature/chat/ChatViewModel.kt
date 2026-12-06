@@ -522,6 +522,7 @@ class ChatViewModel @Inject constructor(
         val maxMessages = contextSize.coerceIn(1, 10)
         val msgs = uiState.value.messages
         val byMsgId = msgs.asSequence().filter { it.msgId.isNotBlank() }.associateBy { it.msgId }
+        val byId = msgs.associateBy { it.id }
         val seenIds = HashSet<String>(maxMessages * 2)
         seenIds.add(target.id)
 
@@ -537,7 +538,9 @@ class ChatViewModel @Inject constructor(
         var directReplyIncluded = false
         var cursorReply = target.replyTo
         while (cursorReply != null && replyChain.size < maxMessages) {
-            val matched = cursorReply.msgId.takeIf { it.isNotBlank() }?.let { byMsgId[it] }
+            val matched = cursorReply.messageId.takeIf { it.isNotBlank() }?.let { ref ->
+                byMsgId[ref] ?: byId[ref]
+            }
             if (matched != null) {
                 val text = cleanContextText(matched)
                 if (text != null) {
@@ -574,7 +577,7 @@ class ChatViewModel @Inject constructor(
         return buildString {
             val channel = uiState.value.channel
             if (channel != null) {
-                append("Channel: ").append(channel.displayName)
+                append("Channel: ").append(channel.target)
                 val topic = IrcTextFormatter.stripFormatting(channel.topic).trim().take(160)
                 if (topic.isNotEmpty()) {
                     append(" — Topic: ").append(topic)
