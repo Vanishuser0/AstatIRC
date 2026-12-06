@@ -9,8 +9,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -27,6 +25,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dispatcher
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -59,11 +58,28 @@ class TranslationEngine @Inject constructor() {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaTypeJson = "application/json; charset=utf-8".toMediaType()
+    // Matches NagramX HttpClient.instance: default OkHttp Dispatcher (5 concurrent/host, 64 total)
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
+        .build()
+
+    // Matches NagramX HttpClient.llmInstance + LlmTransport (no 5-per-host cap on LLM endpoints; relies on 429 backoff)
+    private val llmHttpClient: OkHttpClient = httpClient.newBuilder()
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 64
+                maxRequestsPerHost = 64
+            },
+        )
+        .callTimeout(40, TimeUnit.SECONDS)
+        .build()
+
+    private val llmTestHttpClient: OkHttpClient = llmHttpClient.newBuilder()
+        .callTimeout(20, TimeUnit.SECONDS)
         .build()
 
     // Bounded 2048-entry LRU cache (access-ordered) + in-flight request coalescing
@@ -74,9 +90,6 @@ class TranslationEngine @Inject constructor() {
     }
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<Pair<String, String>>>()
 
-    // Priority separation: manual/draft translations never queue behind background channel auto-translate
-    private val manualThrottle = Semaphore(permits = 6)
-    private val autoThrottle = Semaphore(permits = 3)
     private val llmKeyIndex = AtomicInteger(0)
 
     // Remember baseUrl|model pairs that reject optional parameters (temperature / reasoning_effort) with HTTP 400
@@ -134,25 +147,22 @@ class TranslationEngine @Inject constructor() {
             return runCatching { raceWinner.await() }
         }
 
-        val throttle = if (isManual) manualThrottle else autoThrottle
         return try {
-            val pair = throttle.withPermit {
-                val translated = withContext(Dispatchers.IO) {
-                    executeTranslate(
-                        provider = provider,
-                        targetLang = normalizedTarget,
-                        text = cleanText,
-                        prefs = prefs,
-                        contextText = resolvedContext,
-                    )
-                }
-                if (translated.isNotBlank()) {
-                    synchronized(cacheLock) {
-                        lruCache[cacheKey] = translated
-                    }
-                }
-                translated to providerTag(provider, prefs)
+            val translated = withContext(Dispatchers.IO) {
+                executeTranslate(
+                    provider = provider,
+                    targetLang = normalizedTarget,
+                    text = cleanText,
+                    prefs = prefs,
+                    contextText = resolvedContext,
+                )
             }
+            if (translated.isNotBlank()) {
+                synchronized(cacheLock) {
+                    lruCache[cacheKey] = translated
+                }
+            }
+            val pair = translated to providerTag(provider, prefs)
             deferred.complete(pair)
             Result.success(pair)
         } catch (ce: CancellationException) {
@@ -188,7 +198,7 @@ class TranslationEngine @Inject constructor() {
                 .get()
                 .build()
 
-            val body = httpClient.newCall(request).await().use { response ->
+            val body = llmHttpClient.newCall(request).await().use { response ->
                 val raw = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     error("HTTP ${response.code}: ${extractErrorMessage(raw).ifBlank { raw.take(240) }}")
@@ -251,6 +261,7 @@ class TranslationEngine @Inject constructor() {
                 prefs = prefs.copy(llmFallbackToGoogle = false),
                 contextText = null,
                 targetLangCode = prefs.effectiveTargetLanguage(),
+                client = llmTestHttpClient,
             )
             LlmTestResult(
                 success = true,
@@ -647,6 +658,7 @@ class TranslationEngine @Inject constructor() {
         prefs: TranslationPreferences,
         contextText: String?,
         targetLangCode: String,
+        client: OkHttpClient = llmHttpClient,
     ): String {
         val keys = prefs.llmApiKeyList()
         if (keys.isEmpty()) {
@@ -714,7 +726,7 @@ class TranslationEngine @Inject constructor() {
             }
 
             try {
-                val (code, respBody) = httpClient.newCall(request).await().use { resp ->
+                val (code, respBody) = client.newCall(request).await().use { resp ->
                     resp.code to resp.body?.string().orEmpty()
                 }
                 if (code in 200..299) {
