@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Translation &amp; AI - AstatIRC</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#1d1f27",
+            "surface-dim": "#11131b",
+            "surface": "#11131b",
+            "on-primary-container": "#ffffff",
+            "inverse-primary": "#0056d0",
+            "incoming-bubble-slate": "#162230",
+            "on-secondary-fixed-variant": "#3c4759",
+            "outline": "#8c90a0",
+            "on-secondary": "#253142",
+            "surface-bright": "#373941",
+            "primary-fixed": "#dae2ff",
+            "background": "#11131b",
+            "on-tertiary-container": "#ffffff",
+            "on-error": "#690005",
+            "on-error-container": "#ffdad6",
+            "secondary-fixed-dim": "#bbc7dc",
+            "secondary": "#bbc7dc",
+            "on-primary-fixed": "#001847",
+            "tertiary": "#ffb691",
+            "on-background": "#e1e2ed",
+            "error": "#ffb4ab",
+            "cobalt-signal-blue": "#2F6FED",
+            "secondary-fixed": "#d7e3f9",
+            "surface-container-low": "#191b23",
+            "on-tertiary-fixed-variant": "#793100",
+            "on-secondary-fixed": "#101c2c",
+            "inverse-on-surface": "#2e3038",
+            "surface-variant": "#32343d",
+            "secondary-container": "#3c4759",
+            "error-container": "#93000a",
+            "surface-container-lowest": "#0c0e15",
+            "on-primary": "#002c72",
+            "tertiary-container": "#c45400",
+            "tertiary-fixed": "#ffdbcb",
+            "outline-variant": "#424654",
+            "primary-fixed-dim": "#b1c5ff",
+            "surface-container-high": "#272a32",
+            "on-secondary-container": "#aab6cb",
+            "signal-emerald": "#22C55E",
+            "on-tertiary-fixed": "#341100",
+            "alert-crimson": "#EF4444",
+            "crisp-frost-ink": "#F2F6FC",
+            "on-surface": "#e1e2ed",
+            "on-tertiary": "#552000",
+            "inverse-surface": "#e1e2ed",
+            "whisper-divider": "#1D2B3B",
+            "primary-container": "#2f6fed",
+            "primary": "#b1c5ff",
+            "surface-container-highest": "#32343d",
+            "cobalt-highlight-text": "#EBF2FF",
+            "mention-amber": "#F59E0B",
+            "steel-slate-muted": "#8BA0B8",
+            "obsidian-slate-canvas": "#0B121B",
+            "tertiary-fixed-dim": "#ffb691",
+            "on-surface-variant": "#c2c6d7",
+            "elevated-slate-glass": "#182434",
+            "on-primary-fixed-variant": "#0040a0",
+            "midnight-harbor-surface": "#131D2A",
+            "surface-tint": "#b1c5ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "16px",
+            "gutter": "12px",
+            "space-xs": "3px",
+            "margin": "16px",
+            "space-sm": "6px",
+            "space-xl": "24px",
+            "space-md": "12px"
+          },
+          "fontFamily": {
+            "headline-sm": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-sm": ["JetBrains Mono"],
+            "label-md": ["JetBrains Mono"],
+            "headline-lg": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "headline-md": ["Space Grotesk"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-specular {
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 12px 32px -8px rgba(0, 0, 0, 0.65);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1D2B3B;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 9999px;
+      background: #2F6FED;
+      margin-top: -6px;
+      border: 2px solid #F2F6FC;
+      cursor: pointer;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased min-h-screen selection:bg-primary-container selection:text-on-primary-container">
+<!-- 1. Floating Top Glass Header Island -->
+<header class="fixed top-0 left-0 right-0 z-50 mx-4 mt-2">
+<div class="bg-elevated-slate-glass/80 backdrop-blur-md rounded-lg px-3 py-2.5 flex items-center justify-between glass-specular">
+<div class="flex items-center gap-2">
+<button aria-label="Back" class="w-11 h-11 rounded-full flex items-center justify-center text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm text-crisp-frost-ink tracking-tight">Translation &amp; AI</h1>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high/80">
+<span class="w-2 h-2 rounded-full bg-signal-emerald"></span>
+<span class="font-label-sm text-label-sm text-signal-emerald">LLM Ready</span>
+</div>
+</div>
+</header>
+<!-- Main Scrollable Content -->
+<main class="pt-20 pb-10 px-4 space-y-6 max-w-md mx-auto">
+<!-- 2. General Translation Section -->
+<section aria-labelledby="general-translation-heading">
+<div class="px-2 mb-2 flex items-center justify-between">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider" id="general-translation-heading">GENERAL TRANSLATION</h2>
+</div>
+<div class="bg-midnight-harbor-surface rounded-lg overflow-hidden divide-y divide-whisper-divider">
+<!-- Master Switch Row -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-crisp-frost-ink">Enable Translation</div>
+<div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Show translate actions in chat and message menu</div>
+</div>
+<button aria-checked="true" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="toggle-enable-translation" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-container shadow-sm transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Provider Selector Row -->
+<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Translation Engine</span>
+<div class="flex items-center gap-1.5 text-primary">
+<span class="font-body-sm text-body-sm font-medium">LLM AI Translator</span>
+<span class="material-symbols-outlined text-[20px] text-steel-slate-muted">chevron_right</span>
+</div>
+</button>
+<!-- Target Language Row -->
+<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Target Language</span>
+<div class="flex items-center gap-1.5 text-steel-slate-muted">
+<span class="font-body-sm text-body-sm text-on-surface-variant">简体中文 (zh-CN)</span>
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</div>
+</button>
+<!-- Excluded Languages Row -->
+<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Do Not Translate</span>
+<div class="flex items-center gap-1.5 text-steel-slate-muted">
+<span class="font-body-sm text-body-sm text-on-surface-variant">中文, 粤语</span>
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</div>
+</button>
+<!-- Bilingual Display Mode Selector -->
+<div class="px-4 py-3.5 space-y-2.5">
+<div class="font-body-md text-body-md text-crisp-frost-ink">Bilingual Display Mode</div>
+<div class="bg-obsidian-slate-canvas/80 p-1 rounded-full grid grid-cols-3 gap-1" id="bilingual-mode-control">
+<button class="mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-mode="replace" type="button">Replace</button>
+<button class="mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-mode="manual" type="button">Manual Bilingual</button>
+<button class="mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm bg-primary-container text-on-primary-container font-semibold transition-all" data-mode="always" type="button">Always Bilingual</button>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. AI / LLM Translator Configuration Section -->
+<section aria-labelledby="llm-engine-heading">
+<div class="px-2 mb-2 flex items-center justify-between gap-2">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider" id="llm-engine-heading">AI / LLM ENGINE</h2>
+<span class="font-label-sm text-label-sm text-steel-slate-muted/80">OpenAI-compatible &amp; Gemini</span>
+</div>
+<div class="bg-midnight-harbor-surface rounded-lg overflow-hidden divide-y divide-whisper-divider">
+<!-- Horizontal Scrollable LLM Preset Chips -->
+<div class="px-4 py-3.5">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="preset-chips">
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.openai.com/v1" data-model="gpt-4o-mini" data-preset="OpenAI" type="button">OpenAI</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-2.0-flash" data-preset="Gemini" type="button">Gemini</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container font-semibold transition-all" data-endpoint="https://api.deepseek.com/v1" data-model="deepseek-chat" data-preset="DeepSeek" type="button">DeepSeek</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.groq.com/openai/v1" data-model="llama-3.3-70b-versatile" data-preset="Groq" type="button">Groq</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.x.ai/v1" data-model="grok-2-latest" data-preset="xAI" type="button">xAI</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://openrouter.ai/api/v1" data-model="deepseek/deepseek-chat" data-preset="OpenRouter" type="button">OpenRouter</button>
+<button class="preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all" data-endpoint="https://api.example.com/v1" data-model="custom-model" data-preset="Custom" type="button">Custom</button>
+</div>
+</div>
+<!-- API Endpoint Field -->
+<div class="px-4 py-3.5 space-y-1.5">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted" for="api-endpoint">API Endpoint</label>
+<input class="w-full bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="api-endpoint" type="url" value="https://api.deepseek.com/v1"/>
+</div>
+<!-- API Keys Field -->
+<div class="px-4 py-3.5 space-y-1.5">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted" for="api-keys">API Keys</label>
+<input class="w-full bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="api-keys" type="text" value="sk-••••••••••••, sk-••••••"/>
+<p class="font-body-sm text-body-sm text-steel-slate-muted">Comma-separated keys rotate automatically</p>
+</div>
+<!-- Model Name Row -->
+<div class="px-4 py-3.5 space-y-1.5">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted" for="model-name">Model Name</label>
+<div class="flex items-center gap-2">
+<input class="flex-1 min-w-0 bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2.5 font-label-md text-label-md text-crisp-frost-ink focus:outline-none focus:border-primary-container transition-colors" id="model-name" type="text" value="deepseek-chat"/>
+<button class="shrink-0 min-h-[42px] px-4 rounded-DEFAULT bg-surface-container-high text-primary font-label-md text-label-md hover:bg-surface-bright active:scale-95 transition-all" type="button">Fetch</button>
+</div>
+</div>
+<!-- Context-Aware Translation Toggle + Count Selector -->
+<div class="px-4 py-3.5 space-y-3">
+<div class="flex items-center justify-between gap-3">
+<div>
+<div class="font-body-md text-body-md font-medium text-crisp-frost-ink">Use Chat Context</div>
+<div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Include recent channel messages</div>
+</div>
+<button aria-checked="true" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" id="toggle-chat-context" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-container shadow-sm transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<div class="bg-obsidian-slate-canvas/80 p-1 rounded-full grid grid-cols-5 gap-1" id="context-count-control">
+<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">1</button>
+<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">3</button>
+<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container font-semibold transition-all" type="button">5</button>
+<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">7</button>
+<button class="ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all" type="button">10</button>
+</div>
+</div>
+<!-- Temperature Slider Row -->
+<div class="px-4 py-3.5 space-y-2">
+<div class="flex items-center justify-between">
+<label class="font-body-md text-body-md text-crisp-frost-ink" for="temperature-slider">Temperature</label>
+<span class="font-label-md text-label-md text-primary bg-obsidian-slate-canvas/80 px-2.5 py-0.5 rounded-full" id="temperature-value">0.3</span>
+</div>
+<input class="w-full" id="temperature-slider" max="1" min="0" step="0.1" type="range" value="0.3"/>
+</div>
+<!-- Expandable Custom Prompts Row -->
+<button class="w-full px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 text-left hover:bg-surface-container-high/40 active:scale-[0.99] transition-all" type="button">
+<div>
+<div class="font-body-md text-body-md text-crisp-frost-ink">Custom Prompts</div>
+<div class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">System &amp; User Prompt templates</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-steel-slate-muted">chevron_right</span>
+</button>
+</div>
+</section>
+<!-- 4. Test Connection Footer Bar -->
+<section aria-label="Test Connection" class="space-y-3 pt-1">
+<button class="w-full min-h-[44px] py-3 px-4 rounded-full bg-primary-container text-on-primary-container font-body-md text-body-md font-semibold flex items-center justify-center gap-2 hover:bg-cobalt-signal-blue/90 active:scale-[0.98] transition-all" id="test-translation-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">bolt</span>
+<span>Test Translation</span>
+</button>
+<div class="rounded-DEFAULT bg-signal-emerald/10 border border-signal-emerald/25 px-3.5 py-2.5 flex items-center justify-between gap-2" id="telemetry-card">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-2 h-2 rounded-full bg-signal-emerald shrink-0"></span>
+<span class="font-label-md text-label-md text-signal-emerald truncate">HTTP 200 · 412ms · 你好，世界！</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-signal-emerald shrink-0">check_circle</span>
+</div>
+</section>
+</main>
+<script>
+    // Toggle switches
+    document.querySelectorAll('[role="switch"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        btn.setAttribute('aria-checked', String(!isChecked));
+        const knob = btn.querySelector('span');
+        if (!isChecked) {
+          btn.classList.remove('bg-surface-container-highest');
+          btn.classList.add('bg-primary-container');
+          knob.classList.remove('translate-x-0');
+          knob.classList.add('translate-x-5');
+        } else {
+          btn.classList.remove('bg-primary-container');
+          btn.classList.add('bg-surface-container-highest');
+          knob.classList.remove('translate-x-5');
+          knob.classList.add('translate-x-0');
+        }
+      });
+    });
+
+    // Bilingual mode segmented control
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => {
+          b.className = 'mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm text-steel-slate-muted hover:text-crisp-frost-ink transition-all';
+        });
+        btn.className = 'mode-btn py-2 px-2 rounded-full font-label-sm text-label-sm bg-primary-container text-on-primary-container font-semibold transition-all';
+      });
+    });
+
+    // Preset chips
+    const presetChips = document.querySelectorAll('.preset-chip');
+    const endpointInput = document.getElementById('api-endpoint');
+    const modelInput = document.getElementById('model-name');
+    presetChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        presetChips.forEach(c => {
+          c.className = 'preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink transition-all';
+        });
+        chip.className = 'preset-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container font-semibold transition-all';
+        endpointInput.value = chip.dataset.endpoint;
+        modelInput.value = chip.dataset.model;
+      });
+    });
+
+    // Context count selector
+    const ctxBtns = document.querySelectorAll('.ctx-btn');
+    ctxBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        ctxBtns.forEach(b => {
+          b.className = 'ctx-btn py-1.5 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all';
+        });
+        btn.className = 'ctx-btn py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container font-semibold transition-all';
+      });
+    });
+
+    // Temperature slider
+    const tempSlider = document.getElementById('temperature-slider');
+    const tempVal = document.getElementById('temperature-value');
+    tempSlider.addEventListener('input', (e) => {
+      tempVal.textContent = parseFloat(e.target.value).toFixed(1);
+    });
+  </script>
+</body></html>

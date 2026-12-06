@@ -3,20 +3,26 @@ package app.astat.irc.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.astat.irc.core.data.repository.AstatRepository
+import app.astat.irc.core.data.translate.TranslationEngine
 import app.astat.irc.core.model.AccentPreset
 import app.astat.irc.core.model.AppPreferences
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.KeepAlivePolicy
+import app.astat.irc.core.model.LlmPreset
+import app.astat.irc.core.model.LlmTestResult
 import app.astat.irc.core.model.MediaPrivacyPolicy
 import app.astat.irc.core.model.MessageLayoutMode
 import app.astat.irc.core.model.ServerStateSummary
 import app.astat.irc.core.model.ThemeMode
+import app.astat.irc.core.model.TranslationPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,7 +36,23 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: AstatRepository,
+    private val translationEngine: TranslationEngine,
 ) : ViewModel() {
+
+    private val _llmTestResult = MutableStateFlow<LlmTestResult?>(null)
+    val llmTestResult: StateFlow<LlmTestResult?> = _llmTestResult.asStateFlow()
+
+    private val _isTestingLlm = MutableStateFlow(false)
+    val isTestingLlm: StateFlow<Boolean> = _isTestingLlm.asStateFlow()
+
+    private val _fetchedLlmModels = MutableStateFlow<List<String>>(emptyList())
+    val fetchedLlmModels: StateFlow<List<String>> = _fetchedLlmModels.asStateFlow()
+
+    private val _isFetchingModels = MutableStateFlow(false)
+    val isFetchingModels: StateFlow<Boolean> = _isFetchingModels.asStateFlow()
+
+    private val _fetchModelsError = MutableStateFlow<String?>(null)
+    val fetchModelsError: StateFlow<String?> = _fetchModelsError.asStateFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         repository.observePreferences(),
@@ -103,6 +125,53 @@ class SettingsViewModel @Inject constructor(
 
     fun moveServerDown(serverId: String) {
         viewModelScope.launch { repository.moveServer(serverId, direction = 1) }
+    }
+
+    fun updateTranslation(transform: (TranslationPreferences) -> TranslationPreferences) {
+        translationEngine.clearCache()
+        update { prefs -> prefs.copy(translation = transform(prefs.translation)) }
+    }
+
+    fun applyLlmPreset(preset: LlmPreset) {
+        updateTranslation { t -> t.copy(llmPreset = preset) }
+    }
+
+    fun fetchLlmModels() {
+        if (_isFetchingModels.value) return
+        val prefs = uiState.value.preferences.translation
+        viewModelScope.launch {
+            _isFetchingModels.value = true
+            _fetchModelsError.value = null
+            translationEngine.fetchLlmModels(
+                baseUrl = prefs.effectiveLlmBaseUrl(),
+                apiKeyRaw = prefs.savedLlmApiKeys(),
+            ).onSuccess { models ->
+                _fetchedLlmModels.value = models
+            }.onFailure { err ->
+                _fetchModelsError.value = err.message ?: "Failed to fetch models"
+            }
+            _isFetchingModels.value = false
+        }
+    }
+
+    fun clearFetchedModels() {
+        _fetchedLlmModels.value = emptyList()
+        _fetchModelsError.value = null
+    }
+
+    fun testLlmTranslation() {
+        if (_isTestingLlm.value) return
+        val prefs = uiState.value.preferences.translation
+        viewModelScope.launch {
+            _isTestingLlm.value = true
+            _llmTestResult.value = null
+            _llmTestResult.value = translationEngine.testLlmConnection(prefs)
+            _isTestingLlm.value = false
+        }
+    }
+
+    fun clearLlmTestResult() {
+        _llmTestResult.value = null
     }
 
     private fun update(transform: (AppPreferences) -> AppPreferences) {

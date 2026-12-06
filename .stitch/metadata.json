@@ -98,6 +98,22 @@
       "deviceType": "MOBILE",
       "width": 780,
       "height": 1768
+    },
+    {
+      "slug": "active-chat-translation",
+      "screenId": "d88dcd1dc56a49a49065b08746ce5764",
+      "title": "AstatIRC #ircv3-spec Live Translation Chat",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "settings-translator",
+      "screenId": "be2e93d3c2e54340afbe3bb7bb155a7f",
+      "title": "AstatIRC Translation & AI Engine Settings",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2522
     }
   ]
 }

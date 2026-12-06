@@ -22,6 +22,7 @@ import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.feature.chat.ChatRoute
 import app.astat.irc.feature.home.HomeRoute
 import app.astat.irc.feature.settings.SettingsContent
+import app.astat.irc.feature.settings.TranslatorSettingsRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -29,6 +30,9 @@ data object HomeRouteDestination
 
 @Serializable
 data class ChatRouteDestination(val channelId: String)
+
+@Serializable
+data object TranslatorSettingsDestination
 
 @Composable
 fun AstatNavHost(
@@ -110,7 +114,14 @@ fun AstatNavHost(
                         }
                     },
                     settingsTabContent = { padding ->
-                        SettingsContent(contentPadding = padding)
+                        SettingsContent(
+                            contentPadding = padding,
+                            onOpenTranslatorSettings = {
+                                navController.navigate(TranslatorSettingsDestination) {
+                                    launchSingleTop = true
+                                }
+                            },
+                        )
                     },
                     prefillServer = pendingPrefillServer,
                     onConsumedPrefill = onConsumedPrefill,
@@ -125,6 +136,17 @@ fun AstatNavHost(
                             launchSingleTop = true
                         }
                     },
+                    onOpenTranslatorSettings = {
+                        navController.navigate(TranslatorSettingsDestination) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+
+            composable<TranslatorSettingsDestination> {
+                TranslatorSettingsRoute(
+                    onBack = { navController.popBackStack() },
                 )
             }
         }

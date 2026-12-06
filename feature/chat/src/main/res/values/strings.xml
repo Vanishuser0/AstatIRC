@@ -24,6 +24,8 @@
     <string name="chat_action_whois">Whois %1$s</string>
     <string name="chat_select_hint">Drag text above to select and copy a portion</string>
     <string name="chat_action_raw">Inspect raw IRCv3 frame</string>
+    <string name="chat_action_translate">Translate message</string>
+    <string name="chat_action_show_original">Show original</string>
     <string name="chat_raw_frame_title">Raw IRCv3 Frame</string>
     <string name="chat_close">Close</string>
     <string name="chat_role_ops">Operators</string>
@@ -65,4 +67,17 @@
     <string name="chat_cmd_desc_quote">Send a raw IRC protocol command</string>
     <string name="chat_topic_label">Topic</string>
     <string name="chat_members_summary">%1$s · %2$d members</string>
+    <string name="chat_translate_toggle">Auto-translate channel</string>
+    <string name="chat_translate_settings">Translation &amp; AI settings</string>
+    <string name="chat_auto_translate_banner">Auto-translate → %1$s</string>
+    <string name="chat_auto_translate_off">Off</string>
+    <string name="chat_translating">Translating…</string>
+    <string name="chat_translated_by">Translated · %1$s</string>
+    <string name="chat_translate_retry">Translation failed · Tap to retry</string>
+    <string name="chat_translate_target_title">Target Language</string>
+    <string name="chat_translate_input_title">Compose Translation Target</string>
+    <string name="chat_translate_provider_title">Translation Engine</string>
+    <string name="chat_translate_draft_pill">译→%1$s</string>
+    <string name="chat_translate_draft_desc">Tap to translate draft; long-press to choose language</string>
+    <string name="chat_lang_system_default">System Default</string>
 </resources>

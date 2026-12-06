@@ -13,9 +13,12 @@ import app.astat.irc.core.model.KeepAlivePolicy
 import app.astat.irc.core.model.MediaPrivacyPolicy
 import app.astat.irc.core.model.MessageLayoutMode
 import app.astat.irc.core.model.ThemeMode
+import app.astat.irc.core.model.TranslationPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +28,11 @@ private val Context.relayDataStore: DataStore<Preferences> by preferencesDataSto
 class PreferencesStorage @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
+    private val translationJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
@@ -35,35 +43,16 @@ class PreferencesStorage @Inject constructor(
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val DEFAULT_NICK = stringPreferencesKey("default_nick")
         val HAS_SEEDED_DEMO_SANDBOX = booleanPreferencesKey("has_seeded_demo_sandbox")
+        val TRANSLATION_PREFS_JSON = stringPreferencesKey("translation_prefs_json")
     }
 
     val preferences: Flow<AppPreferences> = context.relayDataStore.data.map { prefs ->
-        AppPreferences(
-            themeMode = enumOrDefault(prefs[Keys.THEME_MODE], ThemeMode.SYSTEM),
-            dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: true,
-            accentPreset = enumOrDefault(prefs[Keys.ACCENT_PRESET], AccentPreset.OCEAN_INDIGO),
-            messageLayoutMode = enumOrDefault(prefs[Keys.MESSAGE_LAYOUT], MessageLayoutMode.MODERN_BUBBLE),
-            mediaPrivacyPolicy = enumOrDefault(prefs[Keys.MEDIA_PRIVACY], MediaPrivacyPolicy.TRUSTED_HTTPS_ONLY),
-            keepAlivePolicy = enumOrDefault(prefs[Keys.KEEP_ALIVE], KeepAlivePolicy.SMART_DUAL),
-            reduceMotionOverride = prefs[Keys.REDUCE_MOTION] ?: false,
-            defaultNickname = prefs[Keys.DEFAULT_NICK]?.takeIf { it.isNotBlank() } ?: "AstatUser",
-            hasSeededDemoSandbox = prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] ?: false,
-        )
+        decodeAppPreferences(prefs)
     }
 
     suspend fun update(transform: (AppPreferences) -> AppPreferences) {
         context.relayDataStore.edit { prefs ->
-            val current = AppPreferences(
-                themeMode = enumOrDefault(prefs[Keys.THEME_MODE], ThemeMode.SYSTEM),
-                dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: true,
-                accentPreset = enumOrDefault(prefs[Keys.ACCENT_PRESET], AccentPreset.OCEAN_INDIGO),
-                messageLayoutMode = enumOrDefault(prefs[Keys.MESSAGE_LAYOUT], MessageLayoutMode.MODERN_BUBBLE),
-                mediaPrivacyPolicy = enumOrDefault(prefs[Keys.MEDIA_PRIVACY], MediaPrivacyPolicy.TRUSTED_HTTPS_ONLY),
-                keepAlivePolicy = enumOrDefault(prefs[Keys.KEEP_ALIVE], KeepAlivePolicy.SMART_DUAL),
-                reduceMotionOverride = prefs[Keys.REDUCE_MOTION] ?: false,
-                defaultNickname = prefs[Keys.DEFAULT_NICK] ?: "AstatUser",
-                hasSeededDemoSandbox = prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] ?: false,
-            )
+            val current = decodeAppPreferences(prefs)
             val next = transform(current)
             prefs[Keys.THEME_MODE] = next.themeMode.name
             prefs[Keys.DYNAMIC_COLOR] = next.dynamicColorEnabled
@@ -74,7 +63,26 @@ class PreferencesStorage @Inject constructor(
             prefs[Keys.REDUCE_MOTION] = next.reduceMotionOverride
             prefs[Keys.DEFAULT_NICK] = next.defaultNickname
             prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] = next.hasSeededDemoSandbox
+            prefs[Keys.TRANSLATION_PREFS_JSON] = translationJson.encodeToString(next.translation)
         }
+    }
+
+    private fun decodeAppPreferences(prefs: Preferences): AppPreferences {
+        val translation = prefs[Keys.TRANSLATION_PREFS_JSON]?.let { raw ->
+            runCatching { translationJson.decodeFromString<TranslationPreferences>(raw) }.getOrNull()
+        } ?: TranslationPreferences()
+        return AppPreferences(
+            themeMode = enumOrDefault(prefs[Keys.THEME_MODE], ThemeMode.SYSTEM),
+            dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            accentPreset = enumOrDefault(prefs[Keys.ACCENT_PRESET], AccentPreset.OCEAN_INDIGO),
+            messageLayoutMode = enumOrDefault(prefs[Keys.MESSAGE_LAYOUT], MessageLayoutMode.MODERN_BUBBLE),
+            mediaPrivacyPolicy = enumOrDefault(prefs[Keys.MEDIA_PRIVACY], MediaPrivacyPolicy.TRUSTED_HTTPS_ONLY),
+            keepAlivePolicy = enumOrDefault(prefs[Keys.KEEP_ALIVE], KeepAlivePolicy.SMART_DUAL),
+            reduceMotionOverride = prefs[Keys.REDUCE_MOTION] ?: false,
+            defaultNickname = prefs[Keys.DEFAULT_NICK]?.takeIf { it.isNotBlank() } ?: "AstatUser",
+            hasSeededDemoSandbox = prefs[Keys.HAS_SEEDED_DEMO_SANDBOX] ?: false,
+            translation = translation,
+        )
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, fallback: T): T =

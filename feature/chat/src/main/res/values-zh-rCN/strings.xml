@@ -24,6 +24,8 @@
     <string name="chat_action_whois">查询 %1$s 信息 (Whois)</string>
     <string name="chat_select_hint">长按并拖动上方文本即可自由选择复制其中一部分</string>
     <string name="chat_action_raw">查看原始 IRCv3 帧</string>
+    <string name="chat_action_translate">翻译消息</string>
+    <string name="chat_action_show_original">隐藏译文</string>
     <string name="chat_raw_frame_title">原始 IRCv3 协议帧</string>
     <string name="chat_close">关闭</string>
     <string name="chat_role_ops">管理员</string>
@@ -65,4 +67,17 @@
     <string name="chat_cmd_desc_quote">直接发送原始 IRC 协议命令</string>
     <string name="chat_topic_label">频道主题</string>
     <string name="chat_members_summary">%1$s · %2$d 位成员</string>
+    <string name="chat_translate_toggle">全频道自动翻译</string>
+    <string name="chat_translate_settings">翻译与 AI 引擎设置</string>
+    <string name="chat_auto_translate_banner">自动翻译 → %1$s</string>
+    <string name="chat_auto_translate_off">关闭</string>
+    <string name="chat_translating">翻译中…</string>
+    <string name="chat_translated_by">译 · %1$s</string>
+    <string name="chat_translate_retry">翻译失败 · 点击重试</string>
+    <string name="chat_translate_target_title">选择翻译目标语言</string>
+    <string name="chat_translate_input_title">发送前翻译目标语言</string>
+    <string name="chat_translate_provider_title">切换翻译引擎</string>
+    <string name="chat_translate_draft_pill">译→%1$s</string>
+    <string name="chat_translate_draft_desc">轻触翻译输入框内容；长按切换目标语言</string>
+    <string name="chat_lang_system_default">跟随系统</string>
 </resources>

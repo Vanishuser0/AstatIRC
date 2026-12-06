@@ -41,4 +41,5 @@ data class AppPreferences(
     val reduceMotionOverride: Boolean = false,
     val defaultNickname: String = "AstatUser",
     val hasSeededDemoSandbox: Boolean = false,
+    val translation: TranslationPreferences = TranslationPreferences(),
 )
