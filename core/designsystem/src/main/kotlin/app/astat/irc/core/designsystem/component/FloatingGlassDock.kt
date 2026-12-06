@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import dev.chrisbanes.haze.HazeState
 
 data class DockDestination(
@@ -70,12 +71,16 @@ fun FloatingGlassDock(
     val reduceMotion = LocalReduceMotion.current
     val haptics = LocalHapticFeedback.current
     val astatColors = LocalAstatColors.current
+    val windowMetrics = LocalAstatWindowMetrics.current
+    val dockHeight = if (windowMetrics.isShortHeight || windowMetrics.isExtraSmallWidth) 58.dp else 64.dp
+    val cornerRadius = if (windowMetrics.isShortHeight || windowMetrics.isExtraSmallWidth) 29.dp else 32.dp
+    val indicatorCorner = if (windowMetrics.isShortHeight || windowMetrics.isExtraSmallWidth) 24.dp else 27.dp
 
     GlassSurface(
         modifier = modifier
-            .height(64.dp),
+            .height(dockHeight),
         hazeState = hazeState,
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(cornerRadius),
         elevation = 12.dp,
     ) {
         BoxWithConstraints(
@@ -85,6 +90,7 @@ fun FloatingGlassDock(
         ) {
             val count = destinations.size.coerceAtLeast(1)
             val tabWidth = maxWidth / count
+            val compactTabs = tabWidth < 78.dp
             val indicatorOffset by animateDpAsState(
                 targetValue = tabWidth * selectedIndex.coerceIn(0, count - 1),
                 animationSpec = AstatMotion.snappySpring(reduceMotion),
@@ -97,7 +103,7 @@ fun FloatingGlassDock(
                     .offset(x = indicatorOffset)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(27.dp))
+                    .clip(RoundedCornerShape(indicatorCorner))
                     .background(MaterialTheme.colorScheme.primary),
             )
 
@@ -130,7 +136,7 @@ fun FloatingGlassDock(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(27.dp))
+                            .clip(RoundedCornerShape(indicatorCorner))
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -144,7 +150,7 @@ fun FloatingGlassDock(
                                     onSelect(index)
                                 }
                             }
-                            .padding(horizontal = 4.dp),
+                            .padding(horizontal = if (compactTabs) 2.dp else 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -153,7 +159,7 @@ fun FloatingGlassDock(
                                 imageVector = item.icon,
                                 contentDescription = item.label,
                                 tint = contentColor,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(if (compactTabs) 18.dp else 20.dp),
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = item.badgeCount > 0,
@@ -165,7 +171,7 @@ fun FloatingGlassDock(
                                     animationSpec = AstatMotion.exitTween(reduceMotion, 130),
                                     targetScale = 0.88f,
                                 ) + fadeOut(AstatMotion.exitTween(reduceMotion, 120)),
-                                modifier = Modifier.offset(x = 11.dp, y = (-5).dp),
+                                modifier = Modifier.offset(x = if (compactTabs) 8.dp else 11.dp, y = (-5).dp),
                             ) {
                                 val badgeText = if (item.badgeCount > 99) "99+" else item.badgeCount.toString()
                                 Box(
@@ -190,12 +196,12 @@ fun FloatingGlassDock(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(if (compactTabs) 1.dp else 2.dp))
                         Text(
                             text = item.label,
                             color = contentColor,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
+                                fontSize = if (compactTabs) 10.sp else 11.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             maxLines = 1,

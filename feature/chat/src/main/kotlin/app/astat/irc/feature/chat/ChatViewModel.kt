@@ -12,9 +12,13 @@ import app.astat.irc.core.model.AppPreferences
 import app.astat.irc.core.model.ChannelMember
 import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChatMessage
+import app.astat.irc.core.model.ConnectionState
 import app.astat.irc.core.model.MessageKind
 import app.astat.irc.core.model.MessageLayoutMode
 import app.astat.irc.core.model.MessageTranslationState
+import app.astat.irc.core.model.ServerStateSummary
+import app.astat.irc.core.model.TopicEditBlockReason
+import app.astat.irc.core.model.TopicPermissionChecker
 import app.astat.irc.core.model.TranslationProvider
 import app.astat.irc.core.model.TranslationStatus
 import app.astat.irc.core.model.TypingUser
@@ -49,7 +53,12 @@ data class ChatUiState(
     val preferences: AppPreferences = AppPreferences(),
     val replyingTo: ChatMessage? = null,
     val unlockedMediaUrls: Set<String> = emptySet(),
-)
+    val myNick: String = "",
+    val isConnected: Boolean = false,
+    val topicEditBlockReason: TopicEditBlockReason? = TopicEditBlockReason.DISCONNECTED,
+) {
+    val canEditTopic: Boolean get() = topicEditBlockReason == null
+}
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
@@ -105,6 +114,7 @@ class ChatViewModel @Inject constructor(
         repository.observeChannelMembers(channelId),
         repository.observeTypingUsers(channelId),
         repository.observePreferences(),
+        repository.observeServers(),
         replyingTo,
         unlockedMediaUrls,
     ) { args ->
@@ -117,9 +127,23 @@ class ChatViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val typing = args[3] as ImmutableList<TypingUser>
         val prefs = args[4] as AppPreferences
-        val reply = args[5] as ChatMessage?
         @Suppress("UNCHECKED_CAST")
-        val unlocked = args[6] as Set<String>
+        val servers = args[5] as ImmutableList<ServerStateSummary>
+        val reply = args[6] as ChatMessage?
+        @Suppress("UNCHECKED_CAST")
+        val unlocked = args[7] as Set<String>
+
+        val serverId = channel?.serverId ?: channelId.substringBefore("::")
+        val serverSummary = servers.firstOrNull { it.config.id == serverId }
+        val myNick = serverSummary?.config?.nickname.orEmpty()
+        val isConnected = serverSummary?.connectionState is ConnectionState.Connected ||
+            serverSummary?.connectionState is ConnectionState.SyncingHistory
+        val blockReason = TopicPermissionChecker.topicEditBlockReason(
+            channel = channel,
+            members = members,
+            myNick = myNick,
+            isConnected = isConnected,
+        )
 
         ChatUiState(
             channelId = channelId,
@@ -130,6 +154,9 @@ class ChatViewModel @Inject constructor(
             preferences = prefs,
             replyingTo = reply,
             unlockedMediaUrls = unlocked,
+            myNick = myNick,
+            isConnected = isConnected,
+            topicEditBlockReason = blockReason,
         )
     }.stateIn(
         scope = viewModelScope,

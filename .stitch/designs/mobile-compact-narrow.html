@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — #design-motion</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#ffdad6",
+            "background": "#11131b",
+            "surface-container-highest": "#32343d",
+            "cobalt-highlight-text": "#EBF2FF",
+            "cobalt-signal-blue": "#2F6FED",
+            "surface-container-low": "#191b23",
+            "tertiary-container": "#c45400",
+            "whisper-divider": "#1D2B3B",
+            "tertiary-fixed-dim": "#ffb691",
+            "secondary-fixed-dim": "#bbc7dc",
+            "on-secondary-container": "#aab6cb",
+            "on-primary-container": "#ffffff",
+            "on-surface": "#e1e2ed",
+            "surface-container-lowest": "#0c0e15",
+            "on-tertiary-fixed": "#341100",
+            "inverse-surface": "#e1e2ed",
+            "alert-crimson": "#EF4444",
+            "outline": "#8c90a0",
+            "tertiary-fixed": "#ffdbcb",
+            "surface-container": "#1d1f27",
+            "on-error": "#690005",
+            "tertiary": "#ffb691",
+            "elevated-slate-glass": "#182434",
+            "error-container": "#93000a",
+            "primary-fixed": "#dae2ff",
+            "secondary-container": "#3c4759",
+            "on-tertiary-container": "#ffffff",
+            "mention-amber": "#F59E0B",
+            "error": "#ffb4ab",
+            "primary-fixed-dim": "#b1c5ff",
+            "on-tertiary": "#552000",
+            "on-background": "#e1e2ed",
+            "steel-slate-muted": "#8BA0B8",
+            "primary": "#b1c5ff",
+            "on-surface-variant": "#c2c6d7",
+            "signal-emerald": "#22C55E",
+            "surface-container-high": "#272a32",
+            "secondary": "#bbc7dc",
+            "inverse-primary": "#0056d0",
+            "midnight-harbor-surface": "#131D2A",
+            "crisp-frost-ink": "#F2F6FC",
+            "secondary-fixed": "#d7e3f9",
+            "on-primary": "#002c72",
+            "primary-container": "#2f6fed",
+            "inverse-on-surface": "#2e3038",
+            "incoming-bubble-slate": "#162230",
+            "on-primary-fixed-variant": "#0040a0",
+            "surface": "#11131b",
+            "obsidian-slate-canvas": "#0B121B",
+            "on-secondary": "#253142",
+            "outline-variant": "#424654",
+            "on-primary-fixed": "#001847",
+            "surface-bright": "#373941",
+            "surface-dim": "#11131b",
+            "surface-variant": "#32343d",
+            "surface-tint": "#b1c5ff",
+            "on-secondary-fixed-variant": "#3c4759",
+            "on-secondary-fixed": "#101c2c",
+            "on-tertiary-fixed-variant": "#793100"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "12px",
+            "margin": "16px",
+            "space-xs": "3px",
+            "space-lg": "16px",
+            "space-md": "12px",
+            "space-sm": "6px",
+            "space-xl": "24px"
+          },
+          "fontFamily": {
+            "body-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "label-sm": ["JetBrains Mono", "monospace"],
+            "headline-lg": ["Space Grotesk", "sans-serif"],
+            "label-lg": ["JetBrains Mono", "monospace"],
+            "body-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "label-md": ["JetBrains Mono", "monospace"],
+            "headline-md": ["Space Grotesk", "sans-serif"],
+            "body-md": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-sm": ["Space Grotesk", "sans-serif"]
+          },
+          "fontSize": {
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-sm text-body-sm antialiased flex justify-center min-h-screen">
+<div class="relative w-[320px] min-h-screen bg-obsidian-slate-canvas flex flex-col overflow-x-hidden shadow-2xl">
+<header class="fixed top-0 w-[304px] mx-2 mt-2 z-50 bg-elevated-slate-glass/80 backdrop-blur-md rounded-lg shadow-lg border-[0.5px] border-crisp-frost-ink/15 px-2 py-2 flex items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5 min-w-0 flex-1">
+<button aria-label="Back" class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="arrow_back">arrow_back</span>
+</button>
+<div class="w-8 h-8 shrink-0 rounded-full bg-cobalt-signal-blue/20 border-[0.5px] border-cobalt-signal-blue/40 flex items-center justify-center font-headline-sm text-headline-sm text-primary">
+          #
+        </div>
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-[14px] leading-[18px] font-semibold tracking-tight text-crisp-frost-ink whitespace-nowrap">#design-motion</span>
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald shrink-0" title="Online"></span>
+</div>
+<span class="font-label-sm text-label-sm text-steel-slate-muted truncate">ircv3 • libera.chat</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="h-6 px-2 rounded-full bg-midnight-harbor-surface/90 border-[0.5px] border-whisper-divider flex items-center gap-1 text-steel-slate-muted hover:text-crisp-frost-ink active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined !text-[14px]" data-icon="group">group</span>
+<span class="font-label-sm text-label-sm text-crisp-frost-ink">6</span>
+</button>
+<button aria-label="Channel options" class="w-8 h-8 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200" id="overflowBtn" type="button">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</header>
+<div class="hidden fixed top-[62px] right-2 w-48 z-50 bg-elevated-slate-glass/95 backdrop-blur-md rounded-DEFAULT shadow-xl border-[0.5px] border-crisp-frost-ink/15 p-1.5 flex flex-col gap-0.5" id="overflowMenu">
+<button class="w-full px-3 py-2 rounded-lg text-left font-body-sm text-body-sm text-crisp-frost-ink hover:bg-surface-container-high flex items-center justify-between" type="button">
+<span>Auto-translate</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">OFF</span>
+</button>
+<button class="w-full px-3 py-2 rounded-lg text-left font-body-sm text-body-sm text-crisp-frost-ink hover:bg-surface-container-high flex items-center justify-between" type="button">
+<span>Compact layout</span>
+<span class="font-label-sm text-label-sm text-primary">ON</span>
+</button>
+<button class="w-full px-3 py-2 rounded-lg text-left font-body-sm text-body-sm text-crisp-frost-ink hover:bg-surface-container-high" type="button">
+        Channel topic &amp; modes
+      </button>
+</div>
+<main class="flex-1 px-2 pt-[68px] pb-[76px] flex flex-col gap-3 overflow-y-auto no-scrollbar" id="chatStream">
+<div class="flex justify-center my-1">
+<span class="px-2.5 py-0.5 rounded-full bg-midnight-harbor-surface/90 border-[0.5px] border-whisper-divider font-label-sm text-label-sm text-steel-slate-muted">
+          Today • 14:18
+        </span>
+</div>
+<div class="flex items-end gap-2">
+<div class="w-8 h-8 shrink-0 rounded-full bg-secondary-container border-[0.5px] border-crisp-frost-ink/15 flex items-center justify-center font-label-md text-label-md text-crisp-frost-ink">
+          kl
+        </div>
+<div class="max-w-[240px] bg-incoming-bubble-slate border-[0.5px] border-whisper-divider rounded-2xl rounded-bl-sm px-3 py-2">
+<div class="font-label-sm text-label-sm text-primary mb-0.5">kaelen</div>
+<p class="font-body-sm text-body-sm text-crisp-frost-ink break-words">
+            Testing <span class="font-label-sm text-label-sm text-cobalt-highlight-text bg-cobalt-signal-blue/20 px-1 rounded">spring(DampingRatioLowBouncy)</span> on the floating glass composer. Feels super crisp at 120Hz.
+            <span class="inline-block align-bottom ml-1.5 font-label-sm text-label-sm text-steel-slate-muted whitespace-nowrap">14:19</span>
+</p>
+</div>
+</div>
+<div class="flex items-end gap-2">
+<div class="w-8 h-8 shrink-0 rounded-full bg-tertiary-container/40 border-[0.5px] border-tertiary/30 flex items-center justify-center font-label-md text-label-md text-tertiary">
+          nx
+        </div>
+<div class="max-w-[240px] bg-incoming-bubble-slate border-[0.5px] border-whisper-divider rounded-2xl rounded-bl-sm px-3 py-2">
+<div class="font-label-sm text-label-sm text-tertiary mb-0.5">nyx_dev</div>
+<p class="font-body-sm text-body-sm text-crisp-frost-ink break-words">
+            Nice! Are you pairing it with Haze blur (<span class="font-label-sm text-label-sm text-cobalt-highlight-text">hazeChild</span>) behind the header island? Watch out for overdraw on 320dp devices.
+            <span class="inline-block align-bottom ml-1.5 font-label-sm text-label-sm text-steel-slate-muted whitespace-nowrap">14:21</span>
+</p>
+</div>
+</div>
+<div class="flex items-end justify-end gap-2">
+<div class="max-w-[240px] bg-cobalt-signal-blue rounded-2xl rounded-br-sm px-3 py-2 shadow-md">
+<p class="font-body-sm text-body-sm text-cobalt-highlight-text break-words">
+            Yep! Using <span class="font-label-sm text-label-sm bg-obsidian-slate-canvas/25 px-1 rounded">HazeStyle</span> with 18dp blurRadius and a 0.5px hairline tint. Zero frame drops so far ✨
+            <span class="inline-block align-bottom ml-1.5 font-label-sm text-label-sm text-cobalt-highlight-text/75 whitespace-nowrap">14:22</span>
+</p>
+</div>
+</div>
+<div class="flex items-end gap-2">
+<div class="w-8 h-8 shrink-0 rounded-full bg-secondary-container border-[0.5px] border-crisp-frost-ink/15 flex items-center justify-center font-label-md text-label-md text-crisp-frost-ink">
+          kl
+        </div>
+<div class="max-w-[240px] bg-incoming-bubble-slate border-[0.5px] border-whisper-divider rounded-2xl rounded-bl-sm px-3 py-2">
+<div class="font-label-sm text-label-sm text-primary mb-0.5">kaelen</div>
+<p class="font-body-sm text-body-sm text-crisp-frost-ink break-words">
+            Drop the <span class="font-label-sm text-label-sm text-cobalt-highlight-text">SpringSpec</span> stiffness value when you push—<span class="font-label-sm text-label-sm text-mention-amber">@nyx_dev</span> and I can benchmark it on Pixel.
+            <span class="inline-block align-bottom ml-1.5 font-label-sm text-label-sm text-steel-slate-muted whitespace-nowrap">14:24</span>
+</p>
+</div>
+</div>
+</main>
+<footer class="fixed bottom-0 w-[304px] mx-2 mb-2 z-50 bg-elevated-slate-glass/80 backdrop-blur-md rounded-full shadow-lg border-[0.5px] border-crisp-frost-ink/15 p-1.5 flex items-center gap-1.5">
+<button aria-label="Slash command" class="w-9 h-9 shrink-0 rounded-full bg-midnight-harbor-surface border-[0.5px] border-whisper-divider flex items-center justify-center font-label-lg text-label-lg text-primary hover:bg-surface-container-high active:scale-95 transition-all" id="slashBtn" type="button">
+        /
+      </button>
+<input class="flex-1 min-w-0 bg-transparent border-none focus:ring-0 p-0 px-1 font-body-sm text-body-sm text-crisp-frost-ink placeholder:text-steel-slate-muted" id="messageInput" placeholder="Message #design-motion" type="text"/>
+<button aria-label="Send message" class="w-9 h-9 shrink-0 rounded-full bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center hover:bg-primary-container active:scale-95 transition-all" id="sendBtn" type="button">
+<span class="material-symbols-outlined !text-[18px]" data-icon="send">send</span>
+</button>
+</footer>
+</div>
+<script>
+    const overflowBtn = document.getElementById('overflowBtn');
+    const overflowMenu = document.getElementById('overflowMenu');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const slashBtn = document.getElementById('slashBtn');
+    const chatStream = document.getElementById('chatStream');
+
+    overflowBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      overflowMenu.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', () => {
+      overflowMenu.classList.add('hidden');
+    });
+
+    slashBtn.addEventListener('click', () => {
+      if (!messageInput.value.startsWith('/')) {
+        messageInput.value = '/' + messageInput.value;
+      }
+      messageInput.focus();
+    });
+
+    function appendMessage(text) {
+      if (!text.trim()) return;
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 5);
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex items-end justify-end gap-2';
+      wrapper.innerHTML = `
+        <div class="max-w-[240px] bg-cobalt-signal-blue rounded-2xl rounded-br-sm px-3 py-2 shadow-md">
+          <p class="font-body-sm text-body-sm text-cobalt-highlight-text break-words">
+            ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+            <span class="inline-block align-bottom ml-1.5 font-label-sm text-label-sm text-cobalt-highlight-text/75 whitespace-nowrap">${time}</span>
+          </p>
+        </div>
+      `;
+      chatStream.appendChild(wrapper);
+      chatStream.scrollTop = chatStream.scrollHeight;
+      messageInput.value = '';
+    }
+
+    sendBtn.addEventListener('click', () => appendMessage(messageInput.value));
+    messageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') appendMessage(messageInput.value);
+    });
+  </script>
+</body></html>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AstatIRC</string>
+    <string name="split_empty_title">Select a conversation</string>
+    <string name="split_empty_subtitle">Pick a channel or direct message from the sidebar to view live messages and translation tools.</string>
 </resources>

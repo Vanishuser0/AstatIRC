@@ -87,4 +87,7 @@
     <string name="chat_action_translate_other_engine">换用其他引擎重译…</string>
     <string name="chat_action_copy_translation">复制译文</string>
     <string name="chat_topic_translate">翻译频道主题</string>
+    <string name="chat_topic_locked_op_only">仅频道管理员 (+t) 可修改此主题</string>
+    <string name="chat_topic_locked_offline">连接网络后才可修改频道主题</string>
+    <string name="chat_topic_locked_not_joined">加入频道后才可修改频道主题</string>
 </resources>

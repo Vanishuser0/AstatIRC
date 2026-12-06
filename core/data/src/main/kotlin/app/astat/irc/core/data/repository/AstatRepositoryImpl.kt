@@ -18,6 +18,7 @@ import app.astat.irc.core.database.prefs.PreferencesStorage
 import app.astat.irc.core.irc.command.ParsedSlashCommand
 import app.astat.irc.core.irc.command.SlashCommandParser
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.protocol.IrcModeParser
 import app.astat.irc.core.irc.sandbox.DemoSandboxIrcSession
 import app.astat.irc.core.irc.session.ClientCertificateProvider
 import app.astat.irc.core.irc.session.IrcEvent
@@ -90,6 +91,7 @@ class AstatRepositoryImpl @Inject constructor(
     private val connectionStates = MutableStateFlow<Map<String, ConnectionState>>(emptyMap())
     private val serverLogsMap = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     private val membersMap = MutableStateFlow<Map<String, List<ChannelMember>>>(emptyMap())
+    private val channelModesMap = MutableStateFlow<Map<String, ChannelModeSnapshot>>(emptyMap())
     private val typingMap = MutableStateFlow<Map<String, List<TypingUser>>>(emptyMap())
     private val directoryMap = MutableStateFlow<Map<String, List<ChannelDirectoryEntry>>>(emptyMap())
     private val messageLimitMap = MutableStateFlow<Map<String, Int>>(emptyMap())
@@ -212,12 +214,40 @@ class AstatRepositoryImpl @Inject constructor(
         serverLogsMap.map { it[serverId].orEmpty().toImmutableList() }
 
     override fun observeChannels(): Flow<ImmutableList<ChannelSummary>> =
-        dao.observeJoinedChannels().map { list ->
-            list.map { it.toModel() }.toImmutableList()
+        combine(
+            dao.observeJoinedChannels(),
+            channelModesMap,
+        ) { list, modes ->
+            list.map { entity ->
+                val base = entity.toModel()
+                val modeSnapshot = modes[base.id]
+                if (modeSnapshot != null) {
+                    base.copy(
+                        activeModes = modeSnapshot.activeModes,
+                        isTopicProtected = modeSnapshot.isTopicProtected,
+                    )
+                } else {
+                    base
+                }
+            }.toImmutableList()
         }
 
     override fun observeChannel(channelId: String): Flow<ChannelSummary?> =
-        dao.observeChannel(channelId).map { it?.toModel() }
+        combine(
+            dao.observeChannel(channelId),
+            channelModesMap,
+        ) { entity, modes ->
+            val base = entity?.toModel() ?: return@combine null
+            val modeSnapshot = modes[base.id]
+            if (modeSnapshot != null) {
+                base.copy(
+                    activeModes = modeSnapshot.activeModes,
+                    isTopicProtected = modeSnapshot.isTopicProtected,
+                )
+            } else {
+                base
+            }
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeMessages(channelId: String): Flow<ImmutableList<ChatMessage>> {
@@ -675,6 +705,12 @@ class AstatRepositoryImpl @Inject constructor(
         when (event) {
             is IrcEvent.ConnectionStateChanged -> {
                 connectionStates.update { it + (event.serverId to event.state) }
+                if (event.state is ConnectionState.Disconnected) {
+                    val prefix = "${event.serverId}::"
+                    channelModesMap.update { current ->
+                        current.filterKeys { !it.startsWith(prefix) }
+                    }
+                }
                 syncForegroundServiceState()
             }
             is IrcEvent.LogLine -> {
@@ -690,6 +726,7 @@ class AstatRepositoryImpl @Inject constructor(
             is IrcEvent.SelfPartedChannel -> {
                 val channelId = ChannelSummary.channelId(event.serverId, event.target)
                 dao.updateChannelJoined(channelId, false)
+                channelModesMap.update { it - channelId }
                 notificationHelper.clearChannel(channelId)
             }
             is IrcEvent.SelfNickChanged -> {
@@ -846,8 +883,40 @@ class AstatRepositoryImpl @Inject constructor(
             is IrcEvent.ChannelDirectoryUpdated -> {
                 directoryMap.update { it + (event.serverId to event.entries) }
             }
+            is IrcEvent.ChannelModeStateUpdated -> {
+                val channelId = ChannelSummary.channelId(event.serverId, event.target)
+                channelModesMap.update { current ->
+                    current + (
+                        channelId to ChannelModeSnapshot(
+                            activeModes = event.activeModes,
+                            isTopicProtected = event.isTopicProtected,
+                        )
+                        )
+                }
+            }
+            is IrcEvent.MemberModesChanged -> {
+                val channelId = ChannelSummary.channelId(event.serverId, event.target)
+                membersMap.update { current ->
+                    val existing = current[channelId] ?: return@update current
+                    val changesByNick = event.changes.groupBy { it.nick.lowercase() }
+                    val updated = existing.map { member ->
+                        val memberChanges = changesByNick[member.nick.lowercase()]
+                        if (memberChanges.isNullOrEmpty()) {
+                            member
+                        } else {
+                            IrcModeParser.applyMemberModeChanges(member, memberChanges)
+                        }
+                    }.sortedWith(compareBy<ChannelMember> { it.rolePriority }.thenBy { it.nick.lowercase() })
+                    current + (channelId to updated)
+                }
+            }
         }
     }
+
+    private data class ChannelModeSnapshot(
+        val activeModes: String,
+        val isTopicProtected: Boolean,
+    )
 
     private suspend fun persistMessages(
         server: IrcServerConfig,

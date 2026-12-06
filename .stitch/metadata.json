@@ -114,6 +114,30 @@
       "deviceType": "MOBILE",
       "width": 780,
       "height": 3176
+    },
+    {
+      "slug": "active-chat-topic-readonly",
+      "screenId": "b4c3df135d31400da25ff36d70b3ad52",
+      "title": "AstatIRC #design-motion Channel Topic (Locked)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "tablet-split-workspace",
+      "screenId": "8e46e42fd195468d92e60f65df8d2c01",
+      "title": "AstatIRC Tablet Dual-Pane Landscape",
+      "deviceType": "TABLET",
+      "width": 2560,
+      "height": 2048
+    },
+    {
+      "slug": "mobile-compact-narrow",
+      "screenId": "2ea485eb7ac24007a683a080ec760ce0",
+      "title": "AstatIRC #design-motion (320dp Compact)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
     }
   ]
 }

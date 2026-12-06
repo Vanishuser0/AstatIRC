@@ -82,6 +82,7 @@ import app.astat.irc.core.designsystem.component.ServerConfigSheet
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.model.AccentPreset
 import app.astat.irc.core.model.ConnectionState
 import app.astat.irc.core.model.IrcServerConfig
@@ -103,6 +104,7 @@ fun SettingsContent(
     val reduceMotion = LocalReduceMotion.current
 
     val astatColors = LocalAstatColors.current
+    val windowMetrics = LocalAstatWindowMetrics.current
     var editingServer by remember { mutableStateOf<IrcServerConfig?>(null) }
     var logsServerId by remember { mutableStateOf<String?>(null) }
     var reorderServersMode by remember { mutableStateOf(false) }
@@ -787,7 +789,7 @@ fun SettingsContent(
                                 lineHeight = 16.sp,
                             ),
                             modifier = Modifier
-                                .heightIn(max = 320.dp)
+                                .heightIn(max = windowMetrics.maxDialogHeightDp.dp)
                                 .verticalScroll(rememberScrollState()),
                         )
                     }

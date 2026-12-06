@@ -114,6 +114,8 @@ data class ChannelSummary(
     val mentionCount: Int = 0,
     val memberCount: Int = 0,
     val isJoined: Boolean = true,
+    val activeModes: String = "",
+    val isTopicProtected: Boolean? = null,
 ) {
     companion object {
         fun normalizeChannelName(rawChannel: String): String {
@@ -133,6 +135,7 @@ data class ChannelMember(
     val rolePriority: Int = 5,
     val isAway: Boolean = false,
     val accountName: String? = null,
+    val prefixSymbols: String = prefixSymbol,
 )
 
 data class TypingUser(

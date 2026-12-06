@@ -87,4 +87,7 @@
     <string name="chat_action_translate_other_engine">Retranslate with another engine…</string>
     <string name="chat_action_copy_translation">Copy translation</string>
     <string name="chat_topic_translate">Translate topic</string>
+    <string name="chat_topic_locked_op_only">Only channel operators (+t) can edit this topic</string>
+    <string name="chat_topic_locked_offline">Connect to network to modify this topic</string>
+    <string name="chat_topic_locked_not_joined">Join this channel to modify the topic</string>
 </resources>

@@ -135,10 +135,12 @@ fun AstatTheme(
     } else {
         lightExtendedColors(colorScheme.primary)
     }
+    val windowMetrics = rememberAstatWindowMetrics()
 
     CompositionLocalProvider(
         LocalAstatColors provides extendedColors,
         LocalReduceMotion provides reduceMotion,
+        LocalAstatWindowMetrics provides windowMetrics,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

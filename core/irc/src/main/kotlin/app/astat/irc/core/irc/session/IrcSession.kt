@@ -1,5 +1,6 @@
 package app.astat.irc.core.irc.session
 
+import app.astat.irc.core.irc.protocol.MemberModeChange
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelMember
 import app.astat.irc.core.model.ChatMessage
@@ -121,6 +122,19 @@ sealed interface IrcEvent {
     data class ChannelDirectoryUpdated(
         override val serverId: String,
         val entries: List<ChannelDirectoryEntry>,
+    ) : IrcEvent
+
+    data class ChannelModeStateUpdated(
+        override val serverId: String,
+        val target: String,
+        val activeModes: String,
+        val isTopicProtected: Boolean,
+    ) : IrcEvent
+
+    data class MemberModesChanged(
+        override val serverId: String,
+        val target: String,
+        val changes: List<MemberModeChange>,
     ) : IrcEvent
 }
 

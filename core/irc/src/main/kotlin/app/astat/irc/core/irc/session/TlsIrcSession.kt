@@ -2,7 +2,10 @@ package app.astat.irc.core.irc.session
 
 import app.astat.irc.core.irc.auth.ScramSha256Authenticator
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.protocol.ChanModesSpec
 import app.astat.irc.core.irc.protocol.IrcMessageParser
+import app.astat.irc.core.irc.protocol.IrcModeParser
+import app.astat.irc.core.irc.protocol.PrefixSpec
 import app.astat.irc.core.irc.protocol.RawIrcFrame
 import app.astat.irc.core.irc.protocol.ZncPlaybackMarker
 import app.astat.irc.core.irc.protocol.ZncProtocolHelper
@@ -111,6 +114,9 @@ class TlsIrcSession(
     private var registered = false
     private var negotiatedServerName: String? = null
     private var channelTypes: String = "#&"
+    private var prefixSpec: PrefixSpec = PrefixSpec.DEFAULT
+    private var chanModesSpec: ChanModesSpec = ChanModesSpec.DEFAULT
+    private val channelSimpleModes = ConcurrentHashMap<String, MutableSet<Char>>()
     private var pingSentAtMs = 0L
     private var lastLatencyMs: Int? = null
 
@@ -741,12 +747,32 @@ class TlsIrcSession(
                 _events.emit(IrcEvent.ChannelDirectoryUpdated(config.id, channelListBuffer.toList()))
                 channelListBuffer.clear()
             }
+            "324" -> {
+                val channel = frame.params.getOrNull(1) ?: return
+                val modeParams = frame.params.drop(2)
+                val parsed = IrcModeParser.parseChannelModes(modeParams, prefixSpec, chanModesSpec)
+                val modeSet = linkedSetOf<Char>().apply {
+                    addAll(parsed.addedSimpleModes)
+                }
+                channelSimpleModes[channel.lowercase()] = modeSet
+                val activeModesStr = if (modeSet.isEmpty()) "" else "+${modeSet.sorted().joinToString("")}"
+                emitLog("<- Mode for $channel: ${modeParams.joinToString(" ")}")
+                _events.emit(
+                    IrcEvent.ChannelModeStateUpdated(
+                        serverId = config.id,
+                        target = channel,
+                        activeModes = activeModesStr,
+                        isTopicProtected = 't' in modeSet,
+                    ),
+                )
+            }
             "JOIN" -> {
                 val nick = frame.prefix?.nick ?: return
                 val channel = frame.params.firstOrNull() ?: return
                 if (nick.equals(currentNick, ignoreCase = true)) {
                     emitLog("<- Joined $channel")
                     _events.emit(IrcEvent.SelfJoinedChannel(config.id, channel))
+                    sendRaw("MODE $channel")
                 }
                 _events.emit(
                     IrcEvent.MemberJoined(
@@ -815,10 +841,37 @@ class TlsIrcSession(
             }
             "MODE" -> {
                 val target = frame.params.getOrNull(0) ?: return
-                val modes = frame.params.drop(1).joinToString(" ")
+                val modeParams = frame.params.drop(1)
+                val modes = modeParams.joinToString(" ")
                 val setter = frame.prefix?.nick ?: config.host
                 emitLog("<- MODE $target $modes (by $setter)")
                 if (isChannelTarget(target) && modes.isNotBlank()) {
+                    val parsed = IrcModeParser.parseChannelModes(modeParams, prefixSpec, chanModesSpec)
+                    if (parsed.addedSimpleModes.isNotEmpty() || parsed.removedSimpleModes.isNotEmpty()) {
+                        val modeSet = channelSimpleModes.getOrPut(target.lowercase()) {
+                            linkedSetOf('n', 't')
+                        }
+                        modeSet.addAll(parsed.addedSimpleModes)
+                        modeSet.removeAll(parsed.removedSimpleModes)
+                        val activeModesStr = if (modeSet.isEmpty()) "" else "+${modeSet.sorted().joinToString("")}"
+                        _events.emit(
+                            IrcEvent.ChannelModeStateUpdated(
+                                serverId = config.id,
+                                target = target,
+                                activeModes = activeModesStr,
+                                isTopicProtected = 't' in modeSet,
+                            ),
+                        )
+                    }
+                    if (parsed.memberChanges.isNotEmpty()) {
+                        _events.emit(
+                            IrcEvent.MemberModesChanged(
+                                serverId = config.id,
+                                target = target,
+                                changes = parsed.memberChanges,
+                            ),
+                        )
+                    }
                     emitSystemNotice(target, "$setter set mode $modes", frame)
                 }
             }
@@ -1215,6 +1268,12 @@ class TlsIrcSession(
                 "CHANTYPES" -> if (value.isNotBlank()) {
                     channelTypes = value
                 }
+                "PREFIX" -> if (value.isNotBlank()) {
+                    prefixSpec = PrefixSpec.parseISupportPrefix(value)
+                }
+                "CHANMODES" -> if (value.isNotBlank()) {
+                    chanModesSpec = ChanModesSpec.parseISupportChanModes(value)
+                }
             }
         }
         emitLog("<- ISUPPORT: ${rawTokens.joinToString(" ")}")
@@ -1264,29 +1323,8 @@ class TlsIrcSession(
         )
     }
 
-    private fun parseMemberToken(token: String): ChannelMember {
-        var idx = 0
-        var bestSymbol = ""
-        var bestPriority = 5
-        while (idx < token.length) {
-            val ch = token[idx]
-            val priority = when (ch) {
-                '~' -> 0
-                '&' -> 1
-                '@' -> 2
-                '%' -> 3
-                '+' -> 4
-                else -> null
-            } ?: break
-            if (priority < bestPriority) {
-                bestPriority = priority
-                bestSymbol = ch.toString()
-            }
-            idx++
-        }
-        val nick = token.substring(idx).ifEmpty { token }
-        return ChannelMember(nick = nick, prefixSymbol = bestSymbol, rolePriority = bestPriority)
-    }
+    private fun parseMemberToken(token: String): ChannelMember =
+        IrcModeParser.parseMemberToken(token, prefixSpec)
 
     private suspend fun sendRaw(line: String, redactInLog: Boolean = false) {
         val written = withContext(Dispatchers.IO) {
@@ -1331,6 +1369,9 @@ class TlsIrcSession(
         registeredAtEpochMs = 0L
         negotiatedServerName = null
         channelTypes = "#&"
+        prefixSpec = PrefixSpec.DEFAULT
+        chanModesSpec = ChanModesSpec.DEFAULT
+        channelSimpleModes.clear()
         pingSentAtMs = 0L
         lastLatencyMs = null
         namesBuffer.clear()

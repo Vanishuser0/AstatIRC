@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -163,6 +164,7 @@ import app.astat.irc.core.designsystem.component.AstatAvatarBadge
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.designsystem.theme.nickAccentColor
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.model.BilingualDisplayMode
@@ -177,6 +179,7 @@ import app.astat.irc.core.model.MessageKind
 import app.astat.irc.core.model.MessageLayoutMode
 import app.astat.irc.core.model.MessageTranslationState
 import app.astat.irc.core.model.ReactionCount
+import app.astat.irc.core.model.TopicEditBlockReason
 import app.astat.irc.core.model.TranslationProvider
 import app.astat.irc.core.model.TranslationStatus
 import app.astat.irc.core.model.TypingUser
@@ -233,6 +236,7 @@ fun ChatRoute(
     onBack: () -> Unit,
     onNavigateToChannel: (String) -> Unit,
     onOpenTranslatorSettings: () -> Unit = {},
+    showBackButton: Boolean = true,
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -364,6 +368,9 @@ fun ChatRoute(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
+    val windowMetrics = LocalAstatWindowMetrics.current
+    val tightHeader = windowMetrics.isTightHeader
+    val outerHorizontalPadding = windowMetrics.horizontalOuterPaddingDp.dp
     val hasTopicStrip = isChannel && !channel?.topic.isNullOrBlank()
     var topChromeHeightPx by remember { mutableIntStateOf(0) }
     val fallbackChromeHeight = if (hasTopicStrip) 114.dp else 72.dp
@@ -372,7 +379,7 @@ fun ChatRoute(
     } else {
         fallbackChromeHeight
     }
-    val topMessagePadding = statusBarTop + 8.dp + measuredChromeHeight + 8.dp
+    val topMessagePadding = statusBarTop + (if (windowMetrics.isShortHeight) 4.dp else 8.dp) + measuredChromeHeight + 8.dp
 
     // Scroll to latest message when new message arrives if near bottom
     val reversedMessages = remember(uiState.messages) { uiState.messages.asReversed() }
@@ -478,23 +485,27 @@ fun ChatRoute(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .hazeSource(state = hazeState),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     LazyColumn(
                         state = listState,
                         reverseLayout = true,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(state = hazeState),
+                            .fillMaxHeight()
+                            .widthIn(max = windowMetrics.maxContentWidthDp.dp)
+                            .fillMaxWidth(),
                         contentPadding = PaddingValues(
                             top = topMessagePadding,
                             bottom = 14.dp,
-                            start = 12.dp,
-                            end = 12.dp,
+                            start = outerHorizontalPadding,
+                            end = outerHorizontalPadding,
                         ),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
@@ -677,8 +688,13 @@ fun ChatRoute(
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .widthIn(max = windowMetrics.maxContentWidthDp.dp)
                             .fillMaxWidth()
-                            .padding(top = statusBarTop + 8.dp, start = 12.dp, end = 12.dp)
+                            .padding(
+                                top = statusBarTop + (if (windowMetrics.isShortHeight) 4.dp else 8.dp),
+                                start = outerHorizontalPadding,
+                                end = outerHorizontalPadding,
+                            )
                             .onSizeChanged { topChromeHeightPx = it.height },
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -691,14 +707,24 @@ fun ChatRoute(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                        .padding(
+                                            horizontal = if (tightHeader) 4.dp else 6.dp,
+                                            vertical = if (windowMetrics.isShortHeight) 4.dp else 6.dp,
+                                        ),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                IconButton(onClick = onBack) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(R.string.chat_back),
-                                    )
+                                if (showBackButton) {
+                                    IconButton(
+                                        onClick = onBack,
+                                        modifier = if (tightHeader) Modifier.size(36.dp) else Modifier,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = stringResource(R.string.chat_back),
+                                        )
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.width(6.dp))
                                 }
 
                                 val isZncModuleTarget = !isChannel && channelTarget.startsWith("*") && channelTarget.length > 1
@@ -708,14 +734,15 @@ fun ChatRoute(
                                     isChannel = isChannel,
                                     showOnlineDot = !isChannel && !isZncModuleTarget,
                                     isSystemModule = isZncModuleTarget,
-                                    size = 38.dp,
+                                    size = if (tightHeader) 32.dp else 38.dp,
                                 )
 
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(if (tightHeader) 7.dp else 10.dp))
 
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
+                                        .widthIn(min = if (tightHeader) 72.dp else 96.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable(enabled = isChannel) { showTopicDialog = true }
                                         .padding(vertical = 2.dp),
@@ -743,40 +770,16 @@ fun ChatRoute(
                                     }
                                 }
 
-                            IconButton(onClick = viewModel::toggleLayoutMode) {
-                                Icon(
-                                    imageVector = if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
-                                        Icons.Rounded.ViewStream
-                                    } else {
-                                        Icons.Rounded.ViewAgenda
-                                    },
-                                    contentDescription = stringResource(R.string.chat_toggle_layout),
-                                )
-                            }
-
-                            if (translationPrefs.enabled) {
-                                Surface(
-                                    onClick = viewModel::toggleAutoTranslateChannel,
-                                    shape = CircleShape,
-                                    color = if (autoTranslateEnabled) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                    modifier = Modifier.size(34.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Translate,
-                                            contentDescription = stringResource(R.string.chat_translate_toggle),
-                                            tint = if (autoTranslateEnabled) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
+                            if (!tightHeader) {
+                                IconButton(onClick = viewModel::toggleLayoutMode) {
+                                    Icon(
+                                        imageVector = if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
+                                            Icons.Rounded.ViewStream
+                                        } else {
+                                            Icons.Rounded.ViewAgenda
+                                        },
+                                        contentDescription = stringResource(R.string.chat_toggle_layout),
+                                    )
                                 }
                             }
 
@@ -789,29 +792,38 @@ fun ChatRoute(
                                     modifier = Modifier.padding(end = 2.dp),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(
+                                            horizontal = if (tightHeader) 7.dp else 10.dp,
+                                            vertical = if (tightHeader) 4.dp else 5.dp,
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(if (tightHeader) 3.dp else 5.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Group,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(15.dp),
+                                            modifier = Modifier.size(if (tightHeader) 13.dp else 15.dp),
                                         )
                                         Text(
                                             text = stringResource(
                                                 R.string.chat_members_count,
                                                 uiState.members.size.coerceAtLeast(channel?.memberCount ?: 0),
                                             ),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = if (tightHeader) 12.sp else 13.sp,
+                                            ),
                                         )
                                     }
                                 }
                             }
 
                             Box {
-                                IconButton(onClick = { showMoreMenu = true }) {
+                                IconButton(
+                                    onClick = { showMoreMenu = true },
+                                    modifier = if (tightHeader) Modifier.size(36.dp) else Modifier,
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
                                         contentDescription = stringResource(R.string.chat_more_actions),
@@ -821,6 +833,25 @@ fun ChatRoute(
                                     expanded = showMoreMenu,
                                     onDismissRequest = { showMoreMenu = false },
                                 ) {
+                                    if (tightHeader) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.chat_toggle_layout)) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
+                                                        Icons.Rounded.ViewStream
+                                                    } else {
+                                                        Icons.Rounded.ViewAgenda
+                                                    },
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                viewModel.toggleLayoutMode()
+                                            },
+                                        )
+                                    }
                                     if (isChannel) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.chat_topic_title)) },
@@ -965,9 +996,10 @@ fun ChatRoute(
                 if (autocompleteMembers.isNotEmpty()) {
                     LazyRow(
                         modifier = Modifier
+                            .widthIn(max = windowMetrics.maxContentWidthDp.dp)
                             .fillMaxWidth()
                             .padding(bottom = 4.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        contentPadding = PaddingValues(horizontal = outerHorizontalPadding),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(autocompleteMembers, key = { "nick_${it.nick.lowercase()}" }) { member ->
@@ -1183,6 +1215,13 @@ fun ChatRoute(
     if (showTopicDialog) {
         var editableTopic by remember(channel?.topic) { mutableStateOf(channel?.topic.orEmpty()) }
         val currentTopicText = channel?.topic.orEmpty()
+        val canEditTopic = uiState.canEditTopic
+        val lockReasonRes = when (uiState.topicEditBlockReason) {
+            TopicEditBlockReason.DISCONNECTED -> R.string.chat_topic_locked_offline
+            TopicEditBlockReason.NOT_JOINED -> R.string.chat_topic_locked_not_joined
+            TopicEditBlockReason.TOPIC_LOCKED_NEEDS_OP -> R.string.chat_topic_locked_op_only
+            TopicEditBlockReason.NOT_A_CHANNEL, null -> null
+        }
         AlertDialog(
             onDismissRequest = {
                 showTopicDialog = false
@@ -1191,7 +1230,12 @@ fun ChatRoute(
             shape = RoundedCornerShape(26.dp),
             title = { Text(stringResource(R.string.chat_topic_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = windowMetrics.maxDialogHeightDp.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     SelectionContainer {
                         Text(
                             text = currentTopicText.takeIf { it.isNotBlank() }
@@ -1240,7 +1284,7 @@ fun ChatRoute(
                             }
                         }
                     }
-                    if (isChannel) {
+                    if (canEditTopic) {
                         OutlinedTextField(
                             value = editableTopic,
                             onValueChange = { editableTopic = it },
@@ -1249,11 +1293,36 @@ fun ChatRoute(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    } else if (isChannel && lockReasonRes != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(0.5.dp, LocalAstatColors.current.bubbleBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = stringResource(lockReasonRes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             },
             confirmButton = {
-                if (isChannel) {
+                if (canEditTopic) {
                     Button(
                         onClick = {
                             viewModel.setTopic(editableTopic)
@@ -1275,8 +1344,8 @@ fun ChatRoute(
                     }
                 }
             },
-            dismissButton = {
-                if (isChannel) {
+            dismissButton = if (canEditTopic) {
+                {
                     TextButton(
                         onClick = {
                             showTopicDialog = false
@@ -1286,6 +1355,8 @@ fun ChatRoute(
                         Text(stringResource(R.string.chat_close))
                     }
                 }
+            } else {
+                null
             },
         )
     }
@@ -1316,7 +1387,7 @@ fun ChatRoute(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 280.dp),
+                                    .heightIn(max = minOf(280, windowMetrics.maxDialogHeightDp).dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 items(searchResults, key = { "search_${it.id}" }) { match ->
@@ -1391,7 +1462,7 @@ fun ChatRoute(
                                     lineHeight = 16.sp,
                                 ),
                                 modifier = Modifier
-                                    .heightIn(max = 320.dp)
+                                    .heightIn(max = windowMetrics.maxDialogHeightDp.dp)
                                     .verticalScroll(rememberScrollState()),
                             )
                         }
@@ -1606,9 +1677,10 @@ private fun TranslationLanguagePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
+            val dialogMetrics = LocalAstatWindowMetrics.current
             Column(
                 modifier = Modifier
-                    .heightIn(max = 380.dp)
+                    .heightIn(max = dialogMetrics.maxDialogHeightDp.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -2072,7 +2144,7 @@ private fun ModernBubbleRow(
 
         Column(
             horizontalAlignment = if (message.isMine) Alignment.End else Alignment.Start,
-            modifier = Modifier.widthIn(max = 318.dp),
+            modifier = Modifier.widthIn(max = LocalAstatWindowMetrics.current.maxBubbleWidthDp.dp),
         ) {
             Surface(
                 shape = bubbleShape,
@@ -2592,10 +2664,16 @@ private fun SlashCommandGlassDrawer(
         }
     }
 
+    val drawerMetrics = LocalAstatWindowMetrics.current
     Box(
         modifier = Modifier
+            .widthIn(max = drawerMetrics.maxContentWidthDp.dp)
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+            .padding(
+                start = drawerMetrics.horizontalOuterPaddingDp.dp,
+                end = drawerMetrics.horizontalOuterPaddingDp.dp,
+                bottom = 4.dp,
+            ),
     ) {
         GlassSurface(
             hazeState = hazeState,
@@ -2671,7 +2749,7 @@ private fun SlashCommandGlassDrawer(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 224.dp),
+                        .heightIn(max = minOf(224, (drawerMetrics.screenHeightDp * 0.34f).toInt().coerceAtLeast(136)).dp),
                 ) {
                     itemsIndexed(visibleCommands, key = { _, spec -> spec.command }) { index, spec ->
                         val isTopMatch = index == 0
@@ -3246,11 +3324,16 @@ private fun ChatComposerBar(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val astatColors = LocalAstatColors.current
+    val windowMetrics = LocalAstatWindowMetrics.current
 
     Box(
         modifier = Modifier
+            .widthIn(max = windowMetrics.maxContentWidthDp.dp)
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(
+                horizontal = windowMetrics.horizontalOuterPaddingDp.dp,
+                vertical = if (windowMetrics.isShortHeight) 4.dp else 8.dp,
+            ),
     ) {
         // Unified Bottom Floating Glass Island (Integrated Reply Strip + Composer Input)
         GlassSurface(
@@ -3568,13 +3651,14 @@ private fun MessageContextMenuOverlay(
 
             // Sharp Focused Message Bubble with partial text selection support
             val bubbleShape = RoundedCornerShape(20.dp)
+            val overlayMetrics = LocalAstatWindowMetrics.current
             Surface(
                 shape = bubbleShape,
                 color = if (message.isMine) Color.Transparent else astatColors.incomingBubble,
                 border = if (message.isMine) null else BorderStroke(0.5.dp, astatColors.bubbleBorder),
                 shadowElevation = 12.dp,
                 modifier = Modifier
-                    .widthIn(max = 328.dp)
+                    .widthIn(max = overlayMetrics.maxFocusBubbleWidthDp.dp)
                     .fillMaxWidth()
                     .clip(bubbleShape)
                     .then(if (message.isMine) Modifier.background(outgoingBrush) else Modifier),
@@ -3621,7 +3705,7 @@ private fun MessageContextMenuOverlay(
                             color = primaryTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 200.dp)
+                                .heightIn(max = minOf(200, (overlayMetrics.maxDialogHeightDp * 0.55f).toInt().coerceAtLeast(110)).dp)
                                 .verticalScroll(rememberScrollState()),
                         )
                     }
@@ -3640,7 +3724,10 @@ private fun MessageContextMenuOverlay(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
                 border = BorderStroke(0.5.dp, astatColors.bubbleBorder),
                 shadowElevation = 12.dp,
-                modifier = Modifier.widthIn(min = 232.dp, max = 276.dp),
+                modifier = Modifier.widthIn(
+                    min = minOf(232, overlayMetrics.maxContextMenuWidthDp).dp,
+                    max = overlayMetrics.maxContextMenuWidthDp.dp,
+                ),
             ) {
                 Column {
                     ContextActionRow(

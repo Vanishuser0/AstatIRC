@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -81,6 +83,7 @@ import app.astat.irc.core.data.translate.LlmUrlNormalizer
 import app.astat.irc.core.data.translate.TranslationLanguageCatalog
 import app.astat.irc.core.designsystem.component.AstatSegmentedControl
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.model.BilingualDisplayMode
 import app.astat.irc.core.model.LlmPreset
 import app.astat.irc.core.model.TranslationProvider
@@ -103,6 +106,7 @@ fun TranslatorSettingsRoute(
 
     val prefs = uiState.preferences.translation
     val astatColors = LocalAstatColors.current
+    val windowMetrics = LocalAstatWindowMetrics.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
@@ -124,7 +128,13 @@ fun TranslatorSettingsRoute(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.translator_title)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.translator_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -167,16 +177,23 @@ fun TranslatorSettingsRoute(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
-        LazyColumn(
+        Box(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 36.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = windowMetrics.maxContentWidthDp.dp)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = if (windowMetrics.isExtraSmallWidth) 12.dp else 16.dp,
+                    end = if (windowMetrics.isExtraSmallWidth) 12.dp else 16.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 36.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             item(key = "master_toggle") {
                 SettingsCard {
                     Row(
@@ -810,6 +827,7 @@ fun TranslatorSettingsRoute(
                 }
             }
         }
+        }
     }
 
     if (showProviderDialog) {
@@ -847,7 +865,7 @@ fun TranslatorSettingsRoute(
             text = {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 360.dp)
+                        .heightIn(max = windowMetrics.maxDialogHeightDp.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -886,7 +904,7 @@ fun TranslatorSettingsRoute(
             text = {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 360.dp)
+                        .heightIn(max = windowMetrics.maxDialogHeightDp.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -1007,9 +1025,10 @@ private fun SearchableModelPickerDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val dialogWindowMetrics = LocalAstatWindowMetrics.current
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 310.dp)
+                        .heightIn(max = minOf(310, dialogWindowMetrics.maxDialogHeightDp).dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {

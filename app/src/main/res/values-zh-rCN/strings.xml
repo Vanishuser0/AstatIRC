@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AstatIRC</string>
+    <string name="split_empty_title">选择一个会话</string>
+    <string name="split_empty_subtitle">从左侧频道或私聊列表中打开对话，即可查看实时消息流与翻译工具。</string>
 </resources>

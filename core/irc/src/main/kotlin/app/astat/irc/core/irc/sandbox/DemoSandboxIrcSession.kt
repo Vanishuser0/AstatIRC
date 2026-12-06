@@ -216,6 +216,22 @@ class DemoSandboxIrcSession(
     }
 
     override suspend fun setTopic(channel: String, topic: String?) {
+        val isProtected = when (channel.lowercase()) {
+            "#android-dev" -> false
+            else -> true
+        }
+        val isSelfOp = channel.equals("#ircv3-spec", ignoreCase = true)
+        if (isProtected && !isSelfOp) {
+            val err = buildMessage(
+                target = channel,
+                sender = "*",
+                text = "[482] $channel: You're not channel operator (+t)",
+                timestamp = System.currentTimeMillis(),
+                kind = MessageKind.SYSTEM,
+            )
+            _events.emit(IrcEvent.MessageReceived(config.id, err))
+            return
+        }
         val next = topic?.trim() ?: return
         _events.emit(IrcEvent.TopicChanged(config.id, channel, next))
     }
@@ -375,19 +391,26 @@ class DemoSandboxIrcSession(
         _events.emit(IrcEvent.ReactionUpdated(config.id, "#design-motion", m1.msgId, "❤️", "Mina", removed = false))
         _events.emit(IrcEvent.ReactionUpdated(config.id, "#design-motion", m3.msgId, "👍", "Elena", removed = false))
 
-        _events.emit(IrcEvent.MembersSnapshot(config.id, "#design-motion", defaultMembers()))
-        _events.emit(IrcEvent.MembersSnapshot(config.id, "#android-dev", defaultMembers()))
-        _events.emit(IrcEvent.MembersSnapshot(config.id, "#ircv3-spec", defaultMembers()))
+        _events.emit(IrcEvent.MembersSnapshot(config.id, "#design-motion", defaultMembers(selfIsOp = false)))
+        _events.emit(IrcEvent.MembersSnapshot(config.id, "#android-dev", defaultMembers(selfIsOp = false)))
+        _events.emit(IrcEvent.MembersSnapshot(config.id, "#ircv3-spec", defaultMembers(selfIsOp = true)))
+        _events.emit(IrcEvent.ChannelModeStateUpdated(config.id, "#design-motion", "+nt", isTopicProtected = true))
+        _events.emit(IrcEvent.ChannelModeStateUpdated(config.id, "#android-dev", "+n", isTopicProtected = false))
+        _events.emit(IrcEvent.ChannelModeStateUpdated(config.id, "#ircv3-spec", "+nt", isTopicProtected = true))
         requestChannelList()
     }
 
-    private fun defaultMembers(): List<ChannelMember> = listOf(
+    private fun defaultMembers(selfIsOp: Boolean = false): List<ChannelMember> = listOf(
         ChannelMember(nick = "Elena", prefixSymbol = "@", rolePriority = 2, accountName = "elena"),
         ChannelMember(nick = "Linus", prefixSymbol = "@", rolePriority = 2, accountName = "linus"),
         ChannelMember(nick = "Mina", prefixSymbol = "+", rolePriority = 4, accountName = "mina"),
         ChannelMember(nick = "Kai", prefixSymbol = "+", rolePriority = 4, accountName = "kai"),
         ChannelMember(nick = "Sora", prefixSymbol = "", rolePriority = 5, isAway = true),
-        ChannelMember(nick = config.nickname, prefixSymbol = "", rolePriority = 5),
+        ChannelMember(
+            nick = config.nickname,
+            prefixSymbol = if (selfIsOp) "@" else "",
+            rolePriority = if (selfIsOp) 2 else 5,
+        ),
     )
 
     private fun buildMessage(

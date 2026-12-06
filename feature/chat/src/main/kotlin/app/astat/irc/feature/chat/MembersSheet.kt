@@ -26,9 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.astat.irc.core.designsystem.component.AstatAvatarBadge
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.model.ChannelMember
 
@@ -52,10 +54,11 @@ fun MembersSheet(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
+        val windowMetrics = LocalAstatWindowMetrics.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = if (windowMetrics.isExtraSmallWidth) 14.dp else 20.dp)
                 .navigationBarsPadding(),
         ) {
             Text(
@@ -141,6 +144,8 @@ private fun MemberRow(
                 Text(
                     text = "${member.prefixSymbol}${member.nick}",
                     style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (member.isAway) {
                     Text(
@@ -150,6 +155,7 @@ private fun MemberRow(
                     )
                 }
             }
+            Spacer(modifier = Modifier.width(8.dp))
             FilledTonalButton(
                 onClick = { onStartDirectMessage(member.nick) },
                 shape = CircleShape,
@@ -158,6 +164,7 @@ private fun MemberRow(
                 Text(
                     text = stringResource(R.string.chat_member_start_dm),
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
                 )
             }
         }

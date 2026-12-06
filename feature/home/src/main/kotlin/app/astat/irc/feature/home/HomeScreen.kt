@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,6 +100,7 @@ import app.astat.irc.core.designsystem.effect.statusAuroraBackground
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.irc.format.IrcTextFormatter
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelSummary
@@ -118,6 +120,7 @@ import java.time.format.DateTimeFormatter
 fun HomeRoute(
     onOpenChannel: (String) -> Unit,
     settingsTabContent: @Composable (PaddingValues) -> Unit,
+    selectedChannelId: String? = null,
     prefillServer: IrcServerConfig? = null,
     onConsumedPrefill: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
@@ -155,6 +158,9 @@ fun HomeRoute(
     }
 
     val density = LocalDensity.current
+    val windowMetrics = LocalAstatWindowMetrics.current
+    val tightHeader = windowMetrics.isTightHeader
+    val outerHorizontalPadding = windowMetrics.horizontalOuterPaddingDp.dp
     var topChromeHeightPx by remember { mutableIntStateOf(0) }
     val fallbackChromeHeight = when {
         selectedTab == 3 -> 72.dp
@@ -166,8 +172,11 @@ fun HomeRoute(
     } else {
         fallbackChromeHeight
     }
-    val topContentPadding = statusBarTop + 8.dp + measuredChromeHeight + 8.dp
-    val bottomContentPadding = navBarBottom + 96.dp
+    val topVerticalMargin = if (windowMetrics.isShortHeight) 4.dp else 8.dp
+    val dockBottomMargin = if (windowMetrics.isShortHeight) 8.dp else 14.dp
+    val dockClearance = if (windowMetrics.isShortHeight || windowMetrics.isExtraSmallWidth) 86.dp else 96.dp
+    val topContentPadding = statusBarTop + topVerticalMargin + measuredChromeHeight + 8.dp
+    val bottomContentPadding = navBarBottom + dockClearance
 
     val destinations = listOf(
         DockDestination("chats", stringResource(R.string.dock_chats), Icons.Rounded.ChatBubbleOutline),
@@ -195,9 +204,14 @@ fun HomeRoute(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState),
+            contentAlignment = Alignment.TopCenter,
         ) {
             AnimatedContent(
                 targetState = selectedTab,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = windowMetrics.maxContentWidthDp.dp)
+                    .fillMaxWidth(),
                 transitionSpec = {
                     fadeIn(AstatMotion.enterTween(reduceMotion, 160)) togetherWith
                         fadeOut(AstatMotion.exitTween(reduceMotion, 110))
@@ -207,6 +221,7 @@ fun HomeRoute(
                 when (tab) {
                     0 -> ChatsTabList(
                         channels = uiState.channels,
+                        selectedChannelId = selectedChannelId,
                         contentPadding = PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
@@ -246,8 +261,8 @@ fun HomeRoute(
                         PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = outerHorizontalPadding,
+                            end = outerHorizontalPadding,
                         ),
                     )
                 }
@@ -258,8 +273,13 @@ fun HomeRoute(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .widthIn(max = windowMetrics.maxContentWidthDp.dp)
                 .fillMaxWidth()
-                .padding(top = statusBarTop + 8.dp, start = 12.dp, end = 12.dp)
+                .padding(
+                    top = statusBarTop + topVerticalMargin,
+                    start = outerHorizontalPadding,
+                    end = outerHorizontalPadding,
+                )
                 .onSizeChanged { topChromeHeightPx = it.height },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -272,17 +292,20 @@ fun HomeRoute(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .padding(
+                                horizontal = if (tightHeader) 10.dp else 14.dp,
+                                vertical = if (windowMetrics.isShortHeight) 4.dp else 6.dp,
+                            ),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 46.dp),
+                                .heightIn(min = if (windowMetrics.isShortHeight) 40.dp else 46.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
+                                    .size(if (tightHeader) 28.dp else 30.dp)
                                     .clip(RoundedCornerShape(9.dp))
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                                 contentAlignment = Alignment.Center,
@@ -291,25 +314,26 @@ fun HomeRoute(
                                     imageVector = Icons.Rounded.Terminal,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(if (tightHeader) 16.dp else 18.dp),
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(if (tightHeader) 8.dp else 10.dp))
                             Text(
                                 text = if (selectedTab == 3) {
                                     stringResource(R.string.dock_settings)
                                 } else {
                                     stringResource(R.string.home_title)
                                 },
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = if (tightHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
                             if (selectedTab != 3) {
+                                val iconBtnMod = if (tightHeader) Modifier.size(38.dp) else Modifier
                                 if (hasAnyUnread) {
-                                    IconButton(onClick = viewModel::markAllRead) {
+                                    IconButton(onClick = viewModel::markAllRead, modifier = iconBtnMod) {
                                         Icon(
                                             imageVector = Icons.Rounded.DoneAll,
                                             contentDescription = stringResource(R.string.home_mark_all_read),
@@ -317,17 +341,20 @@ fun HomeRoute(
                                         )
                                     }
                                 }
-                                IconButton(onClick = {
-                                    searchExpanded = !searchExpanded
-                                    if (!searchExpanded) viewModel.updateSearchQuery("")
-                                }) {
+                                IconButton(
+                                    onClick = {
+                                        searchExpanded = !searchExpanded
+                                        if (!searchExpanded) viewModel.updateSearchQuery("")
+                                    },
+                                    modifier = iconBtnMod,
+                                ) {
                                     Icon(
                                         imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
                                         contentDescription = stringResource(R.string.home_search_hint),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
-                                IconButton(onClick = { showAddServerSheet = true }) {
+                                IconButton(onClick = { showAddServerSheet = true }, modifier = iconBtnMod) {
                                     Icon(
                                         imageVector = Icons.Rounded.Add,
                                         contentDescription = stringResource(R.string.home_add_server),
@@ -394,7 +421,8 @@ fun HomeRoute(
             hazeState = hazeState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = navBarBottom + 14.dp, start = 16.dp, end = 16.dp)
+                .widthIn(max = windowMetrics.dockMaxWidthDp.dp)
+                .padding(bottom = navBarBottom + dockBottomMargin, start = outerHorizontalPadding, end = outerHorizontalPadding)
                 .fillMaxWidth(),
         )
     }
@@ -532,7 +560,7 @@ fun HomeRoute(
                                 lineHeight = 16.sp,
                             ),
                             modifier = Modifier
-                                .heightIn(max = 320.dp)
+                                .heightIn(max = windowMetrics.maxDialogHeightDp.dp)
                                 .verticalScroll(rememberScrollState()),
                         )
                     }
@@ -665,6 +693,7 @@ private fun ServerPill(
         label = "server_pill_border",
     )
 
+    val windowMetrics = LocalAstatWindowMetrics.current
     Surface(
         shape = CircleShape,
         color = bgColor,
@@ -672,7 +701,7 @@ private fun ServerPill(
         tonalElevation = 0.dp,
         modifier = Modifier
             .heightIn(min = 32.dp)
-            .widthIn(max = 200.dp)
+            .widthIn(max = if (windowMetrics.isExtraSmallWidth) 148.dp else 200.dp)
             .clip(CircleShape)
             .combinedClickable(
                 onClick = onClick,
@@ -691,7 +720,10 @@ private fun ServerPill(
             ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
+            modifier = Modifier.padding(
+                horizontal = if (windowMetrics.isExtraSmallWidth) 10.dp else 13.dp,
+                vertical = 5.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -725,6 +757,7 @@ private fun ServerPill(
 @Composable
 private fun ChatsTabList(
     channels: List<ChannelSummary>,
+    selectedChannelId: String?,
     contentPadding: PaddingValues,
     onOpenChannel: (String) -> Unit,
     onLongClickChannel: (ChannelSummary) -> Unit = {},
@@ -747,6 +780,7 @@ private fun ChatsTabList(
             ChannelSummaryRow(
                 channel = channel,
                 isLast = index == channels.lastIndex,
+                isSelected = selectedChannelId != null && selectedChannelId == channel.id,
                 onClick = { onOpenChannel(channel.id) },
                 onLongClick = { onLongClickChannel(channel) },
             )
@@ -759,17 +793,25 @@ private fun ChatsTabList(
 private fun ChannelSummaryRow(
     channel: ChannelSummary,
     isLast: Boolean,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val seed = remember(channel.id) { IrcTextFormatter.nickColorSeed(channel.target) }
     val astatColors = LocalAstatColors.current
+    val windowMetrics = LocalAstatWindowMetrics.current
     val hasAlert = channel.mentionCount > 0 || channel.unreadCount > 0
+    val selectedBg = if (isSelected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = if (astatColors.isDark) 0.14f else 0.09f)
+    } else {
+        Color.Transparent
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(selectedBg)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
@@ -781,7 +823,10 @@ private fun ChannelSummaryRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .padding(
+                    horizontal = if (windowMetrics.isExtraSmallWidth) 12.dp else 16.dp,
+                    vertical = if (windowMetrics.isShortHeight) 9.dp else 11.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val isZncModule = channel.type == ChannelType.DIRECT_MESSAGE &&
@@ -792,10 +837,10 @@ private fun ChannelSummaryRow(
                 isChannel = channel.type == ChannelType.CHANNEL,
                 showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE && !isZncModule,
                 isSystemModule = isZncModule,
-                size = 52.dp,
+                size = if (windowMetrics.isExtraSmallWidth) 46.dp else 52.dp,
             )
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(if (windowMetrics.isExtraSmallWidth) 11.dp else 14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
