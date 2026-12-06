@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Left architectural stroke -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M49.2,31.5 L58.2,31.5 L41.6,74.5 L32.2,74.5 Z" />
+
+    <!-- Right architectural stroke (separated cleanly at apex for crisp monochrome legibility) -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M59.8,35.4 L75.8,74.5 L66.2,74.5 L55.0,47.0 Z" />
+
+    <!-- Center signal slash -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M53.4,48.0 L56.8,56.2 L52.0,63.6 L48.4,63.6 Z" />
+</vector>

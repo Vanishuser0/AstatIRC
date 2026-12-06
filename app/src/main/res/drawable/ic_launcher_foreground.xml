@@ -1,13 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,34C34,29.58 37.58,26 42,26H66C70.42,26 74,29.58 74,34V54C74,58.42 70.42,62 66,62H51L39,72V62H42C37.58,62 34,58.42 34,54V34Z" />
-    <path
-        android:fillColor="#425DF8"
-        android:pathData="M45,39h18v4h-18zM45,47h12v4h-12z" />
+
+    <!-- Right architectural stroke (Cobalt Signal Blue ribbon, tucked cleanly beneath apex) -->
+    <path android:pathData="M58.2,31.5 L75.8,74.5 L66.2,74.5 L53.4,43.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="75.8"
+                android:endY="74.5"
+                android:startX="54.0"
+                android:startY="31.5"
+                android:type="linear">
+                <item
+                    android:color="#FF1E54D6"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF2F6FED"
+                    android:offset="0.48" />
+                <item
+                    android:color="#FF5E9EFF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft fold depth shadow under the white left apex -->
+    <path android:pathData="M58.2,31.5 L61.8,40.4 L55.4,47.8 L53.4,43.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="59.0"
+                android:endY="46.0"
+                android:startX="55.5"
+                android:startY="34.0"
+                android:type="linear">
+                <item
+                    android:color="#52081A4B"
+                    android:offset="0.0" />
+                <item
+                    android:color="#00081A4B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle ambient halo behind the cyan signal slash -->
+    <path android:pathData="M55.0,45.0 L60.6,45.0 L52.6,64.8 L47.0,64.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="53.8"
+                android:centerY="54.9"
+                android:gradientRadius="12"
+                android:type="radial">
+                <item
+                    android:color="#4022D3EE"
+                    android:offset="0.0" />
+                <item
+                    android:color="#0022D3EE"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Center luminous Cyan-to-Cobalt signal slash (evokes IRC crossbar & spark) -->
+    <path android:pathData="M55.6,46.0 L59.4,46.0 L52.2,63.6 L48.4,63.6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="49.5"
+                android:endY="63.6"
+                android:startX="58.5"
+                android:startY="46.0"
+                android:type="linear">
+                <item
+                    android:color="#FF38EEFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF22B8F6"
+                    android:offset="0.55" />
+                <item
+                    android:color="#FF2F6FED"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left architectural stroke (Crisp Frost White ribbon, foreground layer) -->
+    <path android:pathData="M49.2,31.5 L58.2,31.5 L41.6,74.5 L32.2,74.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="36.0"
+                android:endY="74.5"
+                android:startX="54.0"
+                android:startY="31.5"
+                android:type="linear">
+                <item
+                    android:color="#FFFFFFFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFF0F5FC"
+                    android:offset="0.55" />
+                <item
+                    android:color="#FFD8E4F5"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
