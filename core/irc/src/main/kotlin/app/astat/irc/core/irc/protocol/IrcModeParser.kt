@@ -201,7 +201,7 @@ object IrcModeParser {
     ): ChannelMember {
         val symbols = member.prefixSymbols
             .ifEmpty { member.prefixSymbol }
-            .toMutableSet()
+            .toCollection(linkedSetOf())
         for (change in changes) {
             if (change.added) {
                 symbols.add(change.prefixSymbol)
