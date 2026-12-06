@@ -69,6 +69,8 @@ class ChatViewModel @Inject constructor(
     private val transientTranslations = MutableStateFlow<Map<String, MessageTranslationState>>(emptyMap())
     private val hiddenMessageTranslations = MutableStateFlow<Set<String>>(emptySet())
     private val activeAutoJobs = ConcurrentHashMap<String, Job>()
+    private val _translatingMessageIds = MutableStateFlow<Set<String>>(emptySet())
+    val translatingMessageIds: StateFlow<Set<String>> = _translatingMessageIds.asStateFlow()
     private val _isAutoTranslating = MutableStateFlow(false)
     val isAutoTranslating: StateFlow<Boolean> = _isAutoTranslating.asStateFlow()
     private var lastAutoErrorNoticeMs: Long = 0L
@@ -280,11 +282,12 @@ class ChatViewModel @Inject constructor(
         if (plain.isEmpty()) return
 
         val targetLang = prefs.targetLanguageForChannel(channelId)
-        val existing = translations.value[message.id]
-        if (existing?.status == TranslationStatus.LOADING) return
+        if (message.id in _translatingMessageIds.value) return
         if (!isManual && activeAutoJobs.containsKey(message.id)) return
 
         hiddenMessageTranslations.update { it - message.id }
+        transientTranslations.update { it - message.id }
+        _translatingMessageIds.update { it + message.id }
 
         val effectiveProvider = providerOverride ?: prefs.provider
         val contextBlock = if (effectiveProvider == TranslationProvider.LLM && prefs.llmUseContext) {
@@ -293,18 +296,6 @@ class ChatViewModel @Inject constructor(
             null
         }
         val loadingLabel = providerOverride?.displayName() ?: prefs.providerDisplayTag()
-        if (isManual) {
-            transientTranslations.update { current ->
-                current + (
-                    message.id to MessageTranslationState(
-                        status = TranslationStatus.LOADING,
-                        providerLabel = loadingLabel,
-                        targetLang = targetLang,
-                        isManual = true,
-                    )
-                    )
-            }
-        }
         val job = viewModelScope.launch {
             try {
                 val result = translationEngine.translate(
@@ -348,6 +339,7 @@ class ChatViewModel @Inject constructor(
                     }
                 }
             } finally {
+                _translatingMessageIds.update { it - message.id }
                 if (!isManual) {
                     activeAutoJobs.remove(message.id)
                     _isAutoTranslating.value = activeAutoJobs.isNotEmpty()
@@ -362,6 +354,7 @@ class ChatViewModel @Inject constructor(
 
     fun clearMessageTranslation(messageId: String) {
         activeAutoJobs.remove(messageId)?.cancel()
+        _translatingMessageIds.update { it - messageId }
         _isAutoTranslating.value = activeAutoJobs.isNotEmpty()
         transientTranslations.update { it - messageId }
         hiddenMessageTranslations.update { it + messageId }
@@ -527,8 +520,12 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun cancelAutoTranslateJobs() {
+        val cancelledIds = activeAutoJobs.keys.toSet()
         activeAutoJobs.values.forEach { it.cancel() }
         activeAutoJobs.clear()
+        if (cancelledIds.isNotEmpty()) {
+            _translatingMessageIds.update { it - cancelledIds }
+        }
         _isAutoTranslating.value = false
     }
 

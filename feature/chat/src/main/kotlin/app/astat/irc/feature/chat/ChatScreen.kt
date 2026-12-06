@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -120,6 +121,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -236,6 +239,7 @@ fun ChatRoute(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val translations by viewModel.translations.collectAsStateWithLifecycle()
+    val translatingMessageIds by viewModel.translatingMessageIds.collectAsStateWithLifecycle()
     val isAutoTranslating by viewModel.isAutoTranslating.collectAsStateWithLifecycle()
     val isTranslatingDraft by viewModel.isTranslatingDraft.collectAsStateWithLifecycle()
     val translatedTopic by viewModel.translatedTopic.collectAsStateWithLifecycle()
@@ -537,6 +541,7 @@ fun ChatRoute(
                                             privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
                                             unlockedUrls = uiState.unlockedMediaUrls,
                                             translationState = translations[message.id],
+                                            isTranslating = message.id in translatingMessageIds,
                                             bilingualMode = translationPrefs.bilingualMode,
                                             keepMarkdown = translationPrefs.keepMarkdownFormatting,
                                             onRetryTranslate = { viewModel.translateMessage(message, isManual = true) },
@@ -558,6 +563,7 @@ fun ChatRoute(
                                             privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
                                             unlockedUrls = uiState.unlockedMediaUrls,
                                             translationState = translations[message.id],
+                                            isTranslating = message.id in translatingMessageIds,
                                             bilingualMode = translationPrefs.bilingualMode,
                                             keepMarkdown = translationPrefs.keepMarkdownFormatting,
                                             onRetryTranslate = { viewModel.translateMessage(message, isManual = true) },
@@ -1959,6 +1965,7 @@ private fun ModernBubbleRow(
     privacyPolicy: MediaPrivacyPolicy,
     unlockedUrls: Set<String>,
     translationState: MessageTranslationState?,
+    isTranslating: Boolean,
     bilingualMode: BilingualDisplayMode,
     keepMarkdown: Boolean,
     onRetryTranslate: () -> Unit,
@@ -2125,54 +2132,60 @@ private fun ModernBubbleRow(
                     }
 
                     if (showOriginal) {
-                        if (message.kind == MessageKind.ACTION) {
-                            val actionAnnotated = remember(message.senderNick, message.rawContent) {
-                                AnnotatedString("* ${message.senderNick} ${message.rawContent}")
-                            }
-                            val actionStyle = MaterialTheme.typography.bodyLarge.copy(
-                                fontStyle = FontStyle.Italic,
-                                color = textColor,
-                            )
-                            if (canInlineOriginalTime) {
-                                InlineTimestampTextLayout(
-                                    text = actionAnnotated,
-                                    textStyle = actionStyle,
-                                    timestamp = {
-                                        BubbleTimestampMeta(
-                                            epochMs = message.timestampEpochMs,
-                                            isOutgoing = message.isMine,
-                                            color = metaColor,
-                                        )
+                        TranslationShimmerOverlay(
+                            active = isTranslating,
+                            accentColor = if (message.isMine) Color.White else MaterialTheme.colorScheme.primary,
+                            reduceMotion = reduceMotion,
+                        ) {
+                            if (message.kind == MessageKind.ACTION) {
+                                val actionAnnotated = remember(message.senderNick, message.rawContent) {
+                                    AnnotatedString("* ${message.senderNick} ${message.rawContent}")
+                                }
+                                val actionStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    fontStyle = FontStyle.Italic,
+                                    color = textColor,
+                                )
+                                if (canInlineOriginalTime) {
+                                    InlineTimestampTextLayout(
+                                        text = actionAnnotated,
+                                        textStyle = actionStyle,
+                                        timestamp = {
+                                            BubbleTimestampMeta(
+                                                epochMs = message.timestampEpochMs,
+                                                isOutgoing = message.isMine,
+                                                color = metaColor,
+                                            )
+                                        },
+                                    )
+                                } else {
+                                    Text(
+                                        text = actionAnnotated,
+                                        style = actionStyle,
+                                    )
+                                }
+                            } else {
+                                MessageFormattedContent(
+                                    spans = message.formattedSpans,
+                                    textColor = textColor,
+                                    isOutgoingBubble = message.isMine,
+                                    onChannelClick = onChannelClick,
+                                    inlineTrailingTimestamp = if (canInlineOriginalTime) {
+                                        {
+                                            BubbleTimestampMeta(
+                                                epochMs = message.timestampEpochMs,
+                                                isOutgoing = message.isMine,
+                                                color = metaColor,
+                                            )
+                                        }
+                                    } else {
+                                        null
                                     },
                                 )
-                            } else {
-                                Text(
-                                    text = actionAnnotated,
-                                    style = actionStyle,
-                                )
                             }
-                        } else {
-                            MessageFormattedContent(
-                                spans = message.formattedSpans,
-                                textColor = textColor,
-                                isOutgoingBubble = message.isMine,
-                                onChannelClick = onChannelClick,
-                                inlineTrailingTimestamp = if (canInlineOriginalTime) {
-                                    {
-                                        BubbleTimestampMeta(
-                                            epochMs = message.timestampEpochMs,
-                                            isOutgoing = message.isMine,
-                                            color = metaColor,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            )
                         }
                     }
 
-                    if (translationState != null) {
+                    if (translationState != null && translationState.status != TranslationStatus.LOADING) {
                         BubbleTranslationBlock(
                             state = translationState,
                             translatedSpans = translatedSpans,
@@ -2251,6 +2264,7 @@ private fun CommunityStreamRow(
     privacyPolicy: MediaPrivacyPolicy,
     unlockedUrls: Set<String>,
     translationState: MessageTranslationState?,
+    isTranslating: Boolean,
     bilingualMode: BilingualDisplayMode,
     keepMarkdown: Boolean,
     onRetryTranslate: () -> Unit,
@@ -2350,22 +2364,28 @@ private fun CommunityStreamRow(
             }
 
             if (showOriginal) {
-                if (message.kind == MessageKind.ACTION) {
-                    Text(
-                        text = "* ${message.senderNick} ${message.rawContent}",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
-                    )
-                } else {
-                    MessageFormattedContent(
-                        spans = message.formattedSpans,
-                        textColor = MaterialTheme.colorScheme.onSurface,
-                        isOutgoingBubble = false,
-                        onChannelClick = onChannelClick,
-                    )
+                TranslationShimmerOverlay(
+                    active = isTranslating,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    reduceMotion = LocalReduceMotion.current,
+                ) {
+                    if (message.kind == MessageKind.ACTION) {
+                        Text(
+                            text = "* ${message.senderNick} ${message.rawContent}",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                        )
+                    } else {
+                        MessageFormattedContent(
+                            spans = message.formattedSpans,
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            isOutgoingBubble = false,
+                            onChannelClick = onChannelClick,
+                        )
+                    }
                 }
             }
 
-            if (translationState != null) {
+            if (translationState != null && translationState.status != TranslationStatus.LOADING) {
                 val streamTranslatedSpans = remember(translationState.translatedText, keepMarkdown) {
                     val body = translationState.translatedText.orEmpty()
                     if (body.isBlank()) persistentListOf() else IrcTextFormatter.formatTranslated(body, keepMarkdown)
@@ -3038,6 +3058,78 @@ private fun TypingIndicatorRow(users: List<TypingUser>) {
     }
 }
 
+/**
+ * Telegram / NagramX-style zero-height-shift translation shimmer drawn directly over the
+ * original message text (`ChatMessageCell.java` LoadingDrawable: 5dp rounded highlight,
+ * 5% -> 18% accent sweep, 350ms EASE_OUT_QUINT fade).
+ */
+private val EASE_OUT_QUINT = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+@Composable
+private fun TranslationShimmerOverlay(
+    active: Boolean,
+    accentColor: Color,
+    reduceMotion: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val fadeAlpha by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (reduceMotion) 0 else 350,
+            easing = EASE_OUT_QUINT,
+        ),
+        label = "translation_shimmer_alpha",
+    )
+    val sweepFraction = if ((active || fadeAlpha > 0.01f) && !reduceMotion) {
+        val infinite = rememberInfiniteTransition(label = "translation_shimmer_wave")
+        val progress by infinite.animateFloat(
+            initialValue = -0.6f,
+            targetValue = 1.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1250, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "translation_shimmer_sweep",
+        )
+        progress
+    } else {
+        0.5f
+    }
+
+    Box(
+        modifier = if (fadeAlpha > 0.01f) {
+            Modifier.drawWithContent {
+                drawContent()
+                val radiusPx = 5.dp.toPx()
+                val corner = CornerRadius(radiusPx, radiusPx)
+                val bandWidth = (size.width * 0.65f).coerceAtLeast(48.dp.toPx())
+                val centerX = size.width * sweepFraction
+                val brush = if (reduceMotion) {
+                    SolidColor(accentColor.copy(alpha = 0.12f * fadeAlpha))
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.05f * fadeAlpha),
+                            accentColor.copy(alpha = 0.22f * fadeAlpha),
+                            accentColor.copy(alpha = 0.05f * fadeAlpha),
+                        ),
+                        start = Offset(centerX - bandWidth, 0f),
+                        end = Offset(centerX + bandWidth, size.height * 0.25f),
+                    )
+                }
+                drawRoundRect(
+                    brush = brush,
+                    cornerRadius = corner,
+                )
+            }
+        } else {
+            Modifier
+        },
+    ) {
+        content()
+    }
+}
+
 @Composable
 private fun BubbleTranslationBlock(
     state: MessageTranslationState,
@@ -3061,23 +3153,7 @@ private fun BubbleTranslationBlock(
             )
         }
         when (state.status) {
-            TranslationStatus.LOADING -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(11.dp),
-                        strokeWidth = 1.5.dp,
-                        color = accentColor,
-                    )
-                    Text(
-                        text = stringResource(R.string.chat_translating),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = metaColor,
-                    )
-                }
-            }
+            TranslationStatus.LOADING -> Unit
             TranslationStatus.ERROR -> {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
