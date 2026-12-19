@@ -7,15 +7,21 @@ import app.astat.irc.core.data.repository.AstatRepository
 import app.astat.irc.core.data.repository.SendActionResult
 import app.astat.irc.core.data.translate.TranslationEngine
 import app.astat.irc.core.data.translate.TranslationLanguageCatalog
+import app.astat.irc.core.irc.filter.MessageFilterEngine
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.format.PanguSpacing
 import app.astat.irc.core.model.AppPreferences
 import app.astat.irc.core.model.ChannelMember
+import app.astat.irc.core.model.ChannelRegexFilters
 import app.astat.irc.core.model.ChannelSummary
+import app.astat.irc.core.model.ChannelType
 import app.astat.irc.core.model.ChatMessage
 import app.astat.irc.core.model.ConnectionState
+import app.astat.irc.core.model.LocalNameOverrides
 import app.astat.irc.core.model.MessageKind
 import app.astat.irc.core.model.MessageLayoutMode
 import app.astat.irc.core.model.MessageTranslationState
+import app.astat.irc.core.model.RegexFilterRule
 import app.astat.irc.core.model.ServerStateSummary
 import app.astat.irc.core.model.TopicEditBlockReason
 import app.astat.irc.core.model.TopicPermissionChecker
@@ -25,6 +31,7 @@ import app.astat.irc.core.model.TypingUser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -48,6 +55,7 @@ data class ChatUiState(
     val channelId: String = "",
     val channel: ChannelSummary? = null,
     val messages: ImmutableList<ChatMessage> = persistentListOf(),
+    val filteredMessageCount: Int = 0,
     val members: ImmutableList<ChannelMember> = persistentListOf(),
     val typingUsers: ImmutableList<TypingUser> = persistentListOf(),
     val preferences: AppPreferences = AppPreferences(),
@@ -69,6 +77,7 @@ class ChatViewModel @Inject constructor(
 
     val channelId: String = checkNotNull(savedStateHandle["channelId"])
 
+    private val filterEngine = MessageFilterEngine()
     private val replyingTo = MutableStateFlow<ChatMessage?>(null)
     private val unlockedMediaUrls = MutableStateFlow<Set<String>>(emptySet())
     private val _searchQuery = MutableStateFlow("")
@@ -99,6 +108,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             repository.ensureInitialized()
             repository.markChannelRead(channelId)
+            repository.recordRecentChannel(channelId)
         }
     }
 
@@ -145,10 +155,24 @@ class ChatViewModel @Inject constructor(
             isConnected = isConnected,
         )
 
+        val isDirectMessage = channel?.type == ChannelType.DIRECT_MESSAGE
+        val visibleMessages = if (prefs.messageFilters.enabled) {
+            filterEngine.filterMessages(
+                channelId = channelId,
+                isDirectMessage = isDirectMessage,
+                messages = messages,
+                prefs = prefs.messageFilters,
+            ).toImmutableList()
+        } else {
+            messages
+        }
+        val filteredCount = (messages.size - visibleMessages.size).coerceAtLeast(0)
+
         ChatUiState(
             channelId = channelId,
             channel = channel,
-            messages = messages,
+            messages = visibleMessages,
+            filteredMessageCount = filteredCount,
             members = members,
             typingUsers = typing,
             preferences = prefs,
@@ -162,6 +186,18 @@ class ChatViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = ChatUiState(channelId = channelId),
+    )
+
+    val recentChannels: StateFlow<ImmutableList<ChannelSummary>> = combine(
+        repository.observePreferences(),
+        repository.observeChannels(),
+    ) { prefs, allChannels ->
+        val byId = allChannels.associateBy { it.id }
+        prefs.recentChannelIds.mapNotNull { id -> byId[id] }.toImmutableList()
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = persistentListOf(),
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -205,16 +241,142 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun sendMessage(text: String) {
+    fun sendMessage(text: String, panguOverride: Boolean? = null) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
+        val applyPangu = panguOverride ?: uiState.value.preferences.panguOnSendEnabled
+        val outgoingText = if (applyPangu) {
+            PanguSpacing.formatOutgoingMessage(trimmed)
+        } else {
+            trimmed
+        }
         val replyTarget = replyingTo.value
         replyingTo.value = null
         viewModelScope.launch {
-            val result = repository.sendMessage(channelId, trimmed, replyTarget)
+            val result = repository.sendMessage(channelId, outgoingText, replyTarget)
             repository.notifyTyping(channelId, active = false)
             if (result != SendActionResult.Sent) {
                 _navigationActions.send(result)
+            }
+        }
+    }
+
+    fun clearRecentChannels() {
+        viewModelScope.launch {
+            repository.clearRecentChannels()
+        }
+    }
+
+    fun setChannelLocalAlias(alias: String) {
+        val clean = alias.trim()
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                val updated = if (clean.isEmpty()) {
+                    prefs.localNameOverrides.channelAliases - channelId
+                } else {
+                    prefs.localNameOverrides.channelAliases + (channelId to clean)
+                }
+                prefs.copy(
+                    localNameOverrides = prefs.localNameOverrides.copy(channelAliases = updated),
+                )
+            }
+        }
+    }
+
+    fun setNickLocalAlias(nick: String, alias: String) {
+        val serverId = uiState.value.channel?.serverId ?: channelId.substringBefore("::")
+        val key = LocalNameOverrides.nickKey(serverId, nick)
+        val clean = alias.trim()
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                val updated = if (clean.isEmpty()) {
+                    prefs.localNameOverrides.nickAliases - key
+                } else {
+                    prefs.localNameOverrides.nickAliases + (key to clean)
+                }
+                prefs.copy(
+                    localNameOverrides = prefs.localNameOverrides.copy(nickAliases = updated),
+                )
+            }
+        }
+    }
+
+    fun addSharedRegexFilter(pattern: String, caseInsensitive: Boolean = true) {
+        val clean = pattern.trim()
+        if (clean.isEmpty() || MessageFilterEngine.validateRegex(clean) != null) return
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                val filters = prefs.messageFilters
+                val nextShared = listOf(
+                    RegexFilterRule(pattern = clean, caseInsensitive = caseInsensitive, enabled = true),
+                ) + filters.sharedRules
+                prefs.copy(
+                    messageFilters = filters.copy(
+                        enabled = true,
+                        sharedRules = nextShared,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun addChannelRegexFilter(pattern: String, caseInsensitive: Boolean = true) {
+        val clean = pattern.trim()
+        if (clean.isEmpty() || MessageFilterEngine.validateRegex(clean) != null) return
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                val filters = prefs.messageFilters
+                val existingEntry = filters.channelRules.firstOrNull { it.channelId == channelId }
+                val newRule = RegexFilterRule(pattern = clean, caseInsensitive = caseInsensitive, enabled = true)
+                val nextChannelRules = if (existingEntry != null) {
+                    filters.channelRules.map { entry ->
+                        if (entry.channelId == channelId) entry.copy(rules = listOf(newRule) + entry.rules) else entry
+                    }
+                } else {
+                    filters.channelRules + ChannelRegexFilters(channelId = channelId, rules = listOf(newRule))
+                }
+                prefs.copy(
+                    messageFilters = filters.copy(
+                        enabled = true,
+                        channelRules = nextChannelRules,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun toggleShadowBanNick(nick: String) {
+        val clean = nick.trim().lowercase()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                val filters = prefs.messageFilters
+                val exists = filters.isShadowBanned(clean)
+                val nextNicks = if (exists) {
+                    filters.shadowBannedNicks.filterNot { it.equals(clean, ignoreCase = true) }.toSet()
+                } else {
+                    filters.shadowBannedNicks + clean
+                }
+                prefs.copy(
+                    messageFilters = filters.copy(
+                        enabled = if (!exists) true else filters.enabled,
+                        shadowBannedNicks = nextNicks,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun toggleExcludeSharedFiltersForCurrentChannel() {
+        viewModelScope.launch {
+            repository.updatePreferences { prefs ->
+                val filters = prefs.messageFilters
+                val nextExcluded = if (channelId in filters.excludedChannelIds) {
+                    filters.excludedChannelIds - channelId
+                } else {
+                    filters.excludedChannelIds + channelId
+                }
+                prefs.copy(messageFilters = filters.copy(excludedChannelIds = nextExcluded))
             }
         }
     }
@@ -317,7 +479,10 @@ class ChatViewModel @Inject constructor(
         _translatingMessageIds.update { it + message.id }
 
         val effectiveProvider = providerOverride ?: prefs.provider
-        val contextBlock = if (effectiveProvider == TranslationProvider.LLM && prefs.llmUseContext) {
+        val shouldAttachContext = effectiveProvider == TranslationProvider.LLM &&
+            prefs.llmUseContext &&
+            (isManual || prefs.llmUseContextInAutoTranslate)
+        val contextBlock = if (shouldAttachContext) {
             buildStructuredLlmContext(message, prefs.llmContextSize)
         } else {
             null

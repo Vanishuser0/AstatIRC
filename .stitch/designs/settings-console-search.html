@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — Settings Console</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error": "#690005",
+            "on-surface-variant": "#c2c6d7",
+            "crisp-frost-ink": "#F2F6FC",
+            "on-secondary-container": "#aab6cb",
+            "surface-container-low": "#191b23",
+            "signal-emerald": "#22C55E",
+            "midnight-harbor-surface": "#131D2A",
+            "surface-container-lowest": "#0c0e15",
+            "on-tertiary-fixed-variant": "#793100",
+            "surface-bright": "#373941",
+            "primary-container": "#2f6fed",
+            "on-secondary-fixed-variant": "#3c4759",
+            "on-tertiary-fixed": "#341100",
+            "outline-variant": "#424654",
+            "tertiary-container": "#c45400",
+            "mention-amber": "#F59E0B",
+            "incoming-bubble-slate": "#162230",
+            "whisper-divider": "#1D2B3B",
+            "secondary-fixed": "#d7e3f9",
+            "surface-container-highest": "#32343d",
+            "obsidian-slate-canvas": "#0B121B",
+            "tertiary": "#ffb691",
+            "on-surface": "#e1e2ed",
+            "inverse-surface": "#e1e2ed",
+            "outline": "#8c90a0",
+            "secondary": "#bbc7dc",
+            "background": "#11131b",
+            "on-background": "#e1e2ed",
+            "on-secondary-fixed": "#101c2c",
+            "steel-slate-muted": "#8BA0B8",
+            "surface-tint": "#b1c5ff",
+            "on-tertiary": "#552000",
+            "tertiary-fixed-dim": "#ffb691",
+            "surface-variant": "#32343d",
+            "surface": "#11131b",
+            "cobalt-signal-blue": "#2F6FED",
+            "secondary-container": "#3c4759",
+            "on-primary-fixed": "#001847",
+            "on-primary-fixed-variant": "#0040a0",
+            "primary-fixed": "#dae2ff",
+            "error": "#ffb4ab",
+            "error-container": "#93000a",
+            "tertiary-fixed": "#ffdbcb",
+            "alert-crimson": "#EF4444",
+            "secondary-fixed-dim": "#bbc7dc",
+            "inverse-primary": "#0056d0",
+            "on-primary": "#002c72",
+            "cobalt-highlight-text": "#EBF2FF",
+            "surface-dim": "#11131b",
+            "on-primary-container": "#ffffff",
+            "on-secondary": "#253142",
+            "elevated-slate-glass": "#182434",
+            "primary": "#b1c5ff",
+            "inverse-on-surface": "#2e3038",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#ffffff",
+            "surface-container": "#1d1f27",
+            "surface-container-high": "#272a32",
+            "primary-fixed-dim": "#b1c5ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "16px",
+            "space-md": "12px",
+            "space-sm": "6px",
+            "space-xl": "24px",
+            "space-xs": "3px",
+            "gutter": "12px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "headline-sm": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Space Grotesk"],
+            "label-lg": ["JetBrains Mono"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-md": ["JetBrains Mono"],
+            "headline-md": ["Space Grotesk"],
+            "label-sm": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .glass-specular {
+      box-shadow: inset 0 0.5px 0 0 rgba(255, 255, 255, 0.22), 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+    }
+    .hairline-divider {
+      border-bottom-width: 0.5px;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased selection:bg-cobalt-signal-blue/30 selection:text-cobalt-highlight-text min-h-screen">
+<!-- Top Floating Glass Header & Search -->
+<header class="fixed top-0 left-4 right-4 z-50 mt-2">
+<div class="bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md rounded-lg px-4 py-3 shadow-lg glass-specular flex flex-col gap-2.5">
+<!-- Top Row -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary text-[20px]">terminal</span>
+<h1 class="font-headline-md text-headline-md font-bold tracking-tight text-crisp-frost-ink">Settings</h1>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-signal-emerald bg-signal-emerald/10 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald"></span>
+            IRCv3
+          </span>
+</div>
+</div>
+<!-- Integrated Frosted Pill Search Bar -->
+<div class="relative flex items-center bg-obsidian-slate-canvas/60 rounded-full px-3.5 py-2 focus-within:ring-1 focus-within:ring-cobalt-signal-blue transition-all">
+<span class="material-symbols-outlined text-steel-slate-muted text-[18px] mr-2.5">search</span>
+<input class="w-full bg-transparent border-0 p-0 text-body-md font-body-md text-crisp-frost-ink placeholder:text-steel-slate-muted focus:ring-0 focus:outline-none" id="settings-search" placeholder="Search settings..." type="text" value="Confirm"/>
+<button aria-label="Clear search" class="ml-2 text-steel-slate-muted hover:text-crisp-frost-ink transition-colors flex items-center justify-center" id="clear-search" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+<!-- Live Search Matches Overlay Card -->
+<div class="mt-2 bg-elevated-slate-glass/90 backdrop-blur-md rounded-DEFAULT shadow-lg glass-specular overflow-hidden transition-all duration-200" id="search-results-dropdown">
+<div class="px-4 py-2 flex items-center justify-between hairline-divider border-whisper-divider">
+<span class="font-label-sm text-label-sm text-steel-slate-muted uppercase tracking-wider">Live Matches</span>
+<span class="font-label-sm text-label-sm text-cobalt-highlight-text bg-cobalt-signal-blue/20 px-2 py-0.5 rounded-full" id="match-count">2 found</span>
+</div>
+<div class="divide-y divide-whisper-divider/70" id="search-results-list">
+<button class="w-full text-left px-4 py-2.5 hover:bg-surface-container-high/50 transition-colors flex items-center justify-between" onclick="scrollToSetting('setting-confirm-links')" type="button">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+<span class="text-cobalt-signal-blue font-semibold">Confirm</span> External Links
+            </p>
+<p class="font-label-sm text-label-sm text-steel-slate-muted mt-0.5">Settings › Chat Interactions</p>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted text-[18px]">chevron_right</span>
+</button>
+<button class="w-full text-left px-4 py-2.5 hover:bg-surface-container-high/50 transition-colors flex items-center justify-between" onclick="scrollToSetting('setting-confirm-slash')" type="button">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+<span class="text-cobalt-signal-blue font-semibold">Confirm</span> Slash Commands
+            </p>
+<p class="font-label-sm text-label-sm text-steel-slate-muted mt-0.5">Settings › Chat Interactions</p>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Scrollable Settings Stream -->
+<main class="px-4 pt-[248px] pb-28 space-y-6">
+<!-- Section 1: CONTENT & FILTERS -->
+<section aria-labelledby="section-content-filters">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted uppercase tracking-wider px-1 mb-2" id="section-content-filters">
+        CONTENT &amp; FILTERS
+      </h2>
+<div class="bg-midnight-harbor-surface rounded-DEFAULT overflow-hidden">
+<!-- Message Filters & ShadowBan -->
+<button class="w-full text-left px-4 py-3.5 flex items-center justify-between hover:bg-surface-container-high/40 transition-colors hairline-divider border-whisper-divider min-h-[52px]" type="button">
+<div>
+<p class="font-body-md text-body-md text-crisp-frost-ink font-medium">Message Filters &amp; ShadowBan</p>
+<p class="font-label-sm text-label-sm text-steel-slate-muted mt-0.5">3 active rules</p>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted text-[20px]">chevron_right</span>
+</button>
+<!-- Zalgo Filter -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Zalgo Filter</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Pangu Auto-Spacing on Send -->
+<div class="px-4 py-3 flex items-center justify-between min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Pangu Auto-Spacing on Send</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- Section 2: CHAT INTERACTIONS -->
+<section aria-labelledby="section-chat-interactions">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted uppercase tracking-wider px-1 mb-2" id="section-chat-interactions">
+        CHAT INTERACTIONS
+      </h2>
+<div class="bg-midnight-harbor-surface rounded-DEFAULT overflow-hidden">
+<!-- Hide Keyboard on Scroll -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Hide Keyboard on Scroll</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Confirm External Links -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]" id="setting-confirm-links">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Confirm External Links</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Confirm Slash Commands -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]" id="setting-confirm-slash">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Confirm Slash Commands</span>
+<button aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-0 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-steel-slate-muted shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Channel Name in Input Hint -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Channel Name in Input Hint</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Remember Clicked Replies -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Remember Clicked Replies</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Harmonize Nick Colors -->
+<div class="px-4 py-3 flex items-center justify-between hairline-divider border-whisper-divider min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Harmonize Nick Colors</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+<!-- Local Name Overrides -->
+<div class="px-4 py-3 flex items-center justify-between min-h-[52px]">
+<div class="flex items-center gap-2.5">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Local Name Overrides</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted bg-elevated-slate-glass px-2 py-0.5 rounded-full" id="aliases-badge">4 aliases</span>
+</div>
+<button class="font-label-md text-label-md text-cobalt-highlight-text bg-elevated-slate-glass hover:bg-surface-container-high px-3 py-1.5 rounded-full transition-colors active:scale-95" id="reset-aliases-btn" onclick="resetAliases()" type="button">
+            Reset
+          </button>
+</div>
+</div>
+</section>
+<!-- Section 3: NETWORK & DNS -->
+<section aria-labelledby="section-network-dns">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted uppercase tracking-wider px-1 mb-2" id="section-network-dns">
+        NETWORK &amp; DNS
+      </h2>
+<div class="bg-midnight-harbor-surface rounded-DEFAULT overflow-hidden">
+<!-- DNS Resolver Concentric Segmented/Radio Selector -->
+<div class="px-4 py-3.5 hairline-divider border-whisper-divider">
+<div class="flex items-center justify-between mb-2.5">
+<span class="font-body-md text-body-md text-crisp-frost-ink">DNS Resolver</span>
+<span class="font-label-sm text-label-sm text-cobalt-signal-blue" id="dns-status-label">Custom DoH</span>
+</div>
+<div class="grid grid-cols-3 gap-1 bg-obsidian-slate-canvas/70 p-1 rounded-full" id="dns-segmented">
+<button class="dns-option py-1.5 px-2 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all text-center" data-dns="System" onclick="selectDns(this)" type="button">
+              System
+            </button>
+<button class="dns-option py-1.5 px-2 rounded-full font-label-md text-label-md text-steel-slate-muted hover:text-crisp-frost-ink transition-all text-center" data-dns="Built-in DoH" onclick="selectDns(this)" type="button">
+              Built-in DoH
+            </button>
+<button class="dns-option py-1.5 px-2 rounded-full font-label-md text-label-md bg-cobalt-signal-blue text-on-primary-container font-semibold transition-all text-center" data-dns="Custom DoH" onclick="selectDns(this)" type="button">
+              Custom DoH
+            </button>
+</div>
+</div>
+<!-- Custom DoH URL -->
+<div class="px-4 py-3.5 hairline-divider border-whisper-divider" id="custom-doh-container">
+<label class="block font-label-sm text-label-sm text-steel-slate-muted mb-1.5" for="doh-url-input">Custom DoH URL</label>
+<input class="w-full bg-obsidian-slate-canvas/70 border border-whisper-divider rounded-DEFAULT px-3 py-2 font-label-md text-label-md text-crisp-frost-ink focus:border-cobalt-signal-blue focus:ring-0 focus:outline-none transition-colors" id="doh-url-input" type="url" value="https://dns.quad9.net/dns-query"/>
+</div>
+<!-- Prefer IPv6 -->
+<div class="px-4 py-3 flex items-center justify-between min-h-[52px]">
+<span class="font-body-md text-body-md text-crisp-frost-ink">Prefer IPv6</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-cobalt-signal-blue transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow transition duration-200 ease-in-out mt-0.5 ml-0.5"></span>
+</button>
+</div>
+</div>
+</section>
+</main>
+<!-- Floating Translucent Glass BottomNavBar -->
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-4 right-4 z-50 mb-4 bg-elevated-slate-glass/80 dark:bg-elevated-slate-glass/80 backdrop-blur-md rounded-full shadow-lg dark:shadow-lg glass-specular flex justify-around items-center px-2 py-2">
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]">chat_bubble</span>
+<span class="font-label-sm text-label-sm mt-0.5">Chats</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]">alternate_email</span>
+<span class="font-label-sm text-label-sm mt-0.5">Mentions</span>
+</a>
+<a class="flex flex-col items-center justify-center text-steel-slate-muted dark:text-steel-slate-muted hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-crisp-frost-ink dark:hover:text-crisp-frost-ink rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]">explore</span>
+<span class="font-label-sm text-label-sm mt-0.5">Explore</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary-container dark:bg-primary-container text-on-primary-container dark:text-on-primary-container rounded-full px-4 py-2 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span class="font-label-sm text-label-sm mt-0.5">Settings</span>
+</a>
+</nav>
+<script>
+    function toggleSwitch(btn) {
+      const isChecked = btn.getAttribute('aria-checked') === 'true';
+      const nextState = !isChecked;
+      btn.setAttribute('aria-checked', String(nextState));
+      const thumb = btn.querySelector('span');
+      if (nextState) {
+        btn.classList.remove('bg-surface-container-highest');
+        btn.classList.add('bg-cobalt-signal-blue');
+        thumb.classList.remove('translate-x-0', 'bg-steel-slate-muted');
+        thumb.classList.add('translate-x-5', 'bg-crisp-frost-ink');
+      } else {
+        btn.classList.remove('bg-cobalt-signal-blue');
+        btn.classList.add('bg-surface-container-highest');
+        thumb.classList.remove('translate-x-5', 'bg-crisp-frost-ink');
+        thumb.classList.add('translate-x-0', 'bg-steel-slate-muted');
+      }
+    }
+
+    function selectDns(btn) {
+      const options = document.querySelectorAll('.dns-option');
+      options.forEach(opt => {
+        opt.classList.remove('bg-cobalt-signal-blue', 'text-on-primary-container', 'font-semibold');
+        opt.classList.add('text-steel-slate-muted');
+      });
+      btn.classList.remove('text-steel-slate-muted');
+      btn.classList.add('bg-cobalt-signal-blue', 'text-on-primary-container', 'font-semibold');
+      const selected = btn.getAttribute('data-dns');
+      document.getElementById('dns-status-label').textContent = selected;
+    }
+
+    function resetAliases() {
+      const badge = document.getElementById('aliases-badge');
+      const btn = document.getElementById('reset-aliases-btn');
+      badge.textContent = '0 aliases';
+      btn.textContent = 'Cleared';
+      btn.classList.add('text-steel-slate-muted');
+      setTimeout(() => {
+        btn.textContent = 'Reset';
+        btn.classList.remove('text-steel-slate-muted');
+      }, 1500);
+    }
+
+    function scrollToSetting(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('bg-cobalt-signal-blue/15');
+        setTimeout(() => el.classList.remove('bg-cobalt-signal-blue/15'), 1200);
+      }
+    }
+
+    const searchInput = document.getElementById('settings-search');
+    const clearBtn = document.getElementById('clear-search');
+    const dropdown = document.getElementById('search-results-dropdown');
+    const mainContent = document.querySelector('main');
+
+    function updateSearchState() {
+      const query = searchInput.value.trim();
+      if (query.length > 0) {
+        dropdown.classList.remove('hidden');
+        mainContent.classList.remove('pt-[136px]');
+        mainContent.classList.add('pt-[248px]');
+      } else {
+        dropdown.classList.add('hidden');
+        mainContent.classList.remove('pt-[248px]');
+        mainContent.classList.add('pt-[136px]');
+      }
+    }
+
+    searchInput.addEventListener('input', updateSearchState);
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      updateSearchState();
+      searchInput.focus();
+    });
+  </script>
+</body></html>

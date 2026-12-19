@@ -6,6 +6,7 @@ import app.astat.irc.core.data.repository.AstatRepository
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.IrcServerConfig
+import app.astat.irc.core.model.LocalNameOverrides
 import app.astat.irc.core.model.MentionItem
 import app.astat.irc.core.model.ServerStateSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,6 +31,8 @@ data class HomeUiState(
     val directory: ImmutableList<ChannelDirectoryEntry> = persistentListOf(),
     val unreadMentionCount: Int = 0,
     val defaultNickname: String = "AstatUser",
+    val localNameOverrides: LocalNameOverrides = LocalNameOverrides(),
+    val zalgoFilterEnabled: Boolean = false,
 )
 
 @HiltViewModel
@@ -69,8 +72,10 @@ class HomeViewModel @Inject constructor(
         val prefs = args[6] as app.astat.irc.core.model.AppPreferences
 
         val filteredChannels = allChannels.filter { ch ->
+            val alias = prefs.localNameOverrides.channelAliasOrNull(ch.id).orEmpty()
             (serverFilter == null || ch.serverId == serverFilter) &&
                 (query.isEmpty() || ch.target.contains(query, ignoreCase = true) ||
+                    alias.contains(query, ignoreCase = true) ||
                     ch.lastMessagePreview.contains(query, ignoreCase = true))
         }.toImmutableList()
 
@@ -95,6 +100,8 @@ class HomeViewModel @Inject constructor(
             directory = filteredDirectory,
             unreadMentionCount = allChannels.sumOf { it.mentionCount },
             defaultNickname = prefs.defaultNickname,
+            localNameOverrides = prefs.localNameOverrides,
+            zalgoFilterEnabled = prefs.zalgoFilterEnabled,
         )
     }.stateIn(
         scope = viewModelScope,

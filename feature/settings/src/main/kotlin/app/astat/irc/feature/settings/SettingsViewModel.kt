@@ -4,14 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.astat.irc.core.data.repository.AstatRepository
 import app.astat.irc.core.data.translate.TranslationEngine
+import app.astat.irc.core.irc.filter.MessageFilterEngine
+import app.astat.irc.core.irc.net.HostAddressResolver
 import app.astat.irc.core.model.AccentPreset
 import app.astat.irc.core.model.AppPreferences
+import app.astat.irc.core.model.ChannelRegexFilters
+import app.astat.irc.core.model.ChannelSummary
+import app.astat.irc.core.model.DnsResolverMode
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.core.model.KeepAlivePolicy
 import app.astat.irc.core.model.LlmPreset
 import app.astat.irc.core.model.LlmTestResult
+import app.astat.irc.core.model.LocalNameOverrides
 import app.astat.irc.core.model.MediaPrivacyPolicy
+import app.astat.irc.core.model.MessageFilterPreferences
 import app.astat.irc.core.model.MessageLayoutMode
+import app.astat.irc.core.model.RegexFilterRule
 import app.astat.irc.core.model.ServerStateSummary
 import app.astat.irc.core.model.ThemeMode
 import app.astat.irc.core.model.TranslationPreferences
@@ -31,12 +39,14 @@ import javax.inject.Inject
 data class SettingsUiState(
     val preferences: AppPreferences = AppPreferences(),
     val servers: ImmutableList<ServerStateSummary> = persistentListOf(),
+    val channels: ImmutableList<ChannelSummary> = persistentListOf(),
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: AstatRepository,
     private val translationEngine: TranslationEngine,
+    private val hostAddressResolver: HostAddressResolver,
 ) : ViewModel() {
 
     private val _llmTestResult = MutableStateFlow<LlmTestResult?>(null)
@@ -57,8 +67,9 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         repository.observePreferences(),
         repository.observeServers(),
-    ) { prefs, servers ->
-        SettingsUiState(preferences = prefs, servers = servers)
+        repository.observeChannels(),
+    ) { prefs, servers, channels ->
+        SettingsUiState(preferences = prefs, servers = servers, channels = channels)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
@@ -94,6 +105,196 @@ class SettingsViewModel @Inject constructor(
 
     fun setReduceMotion(enabled: Boolean) {
         update { it.copy(reduceMotionOverride = enabled) }
+    }
+
+    fun setZalgoFilter(enabled: Boolean) {
+        update { it.copy(zalgoFilterEnabled = enabled) }
+    }
+
+    fun setPanguOnSend(enabled: Boolean) {
+        update { it.copy(panguOnSendEnabled = enabled) }
+    }
+
+    fun setHideKeyboardOnScroll(enabled: Boolean) {
+        update { it.copy(hideKeyboardOnScroll = enabled) }
+    }
+
+    fun setConfirmBeforeOpenLink(enabled: Boolean) {
+        update { it.copy(confirmBeforeOpenLink = enabled) }
+    }
+
+    fun setConfirmBeforeSendCommand(enabled: Boolean) {
+        update { it.copy(confirmBeforeSendCommand = enabled) }
+    }
+
+    fun setComposerHintUseChannelName(enabled: Boolean) {
+        update { it.copy(composerHintUseChannelName = enabled) }
+    }
+
+    fun setRememberClickedReplies(enabled: Boolean) {
+        update { it.copy(rememberClickedReplies = enabled) }
+    }
+
+    fun setHarmonizeNickColors(enabled: Boolean) {
+        update { it.copy(harmonizeNickColors = enabled) }
+    }
+
+    fun setDnsResolverMode(mode: DnsResolverMode) {
+        hostAddressResolver.clearCache()
+        update { it.copy(dnsResolverMode = mode) }
+    }
+
+    fun setCustomDohUrls(urls: String) {
+        hostAddressResolver.clearCache()
+        update { it.copy(customDohUrls = urls.trim()) }
+    }
+
+    fun setPreferIpv6(enabled: Boolean) {
+        hostAddressResolver.clearCache()
+        update { it.copy(preferIpv6 = enabled) }
+    }
+
+    fun clearAllLocalNameOverrides() {
+        update { it.copy(localNameOverrides = LocalNameOverrides()) }
+    }
+
+    fun updateMessageFilters(transform: (MessageFilterPreferences) -> MessageFilterPreferences) {
+        update { prefs -> prefs.copy(messageFilters = transform(prefs.messageFilters)) }
+    }
+
+    fun addSharedFilter(pattern: String, caseInsensitive: Boolean): Boolean {
+        val clean = pattern.trim()
+        if (MessageFilterEngine.validateRegex(clean) != null) return false
+        updateMessageFilters { filters ->
+            filters.copy(
+                sharedRules = listOf(
+                    RegexFilterRule(pattern = clean, caseInsensitive = caseInsensitive, enabled = true),
+                ) + filters.sharedRules,
+            )
+        }
+        return true
+    }
+
+    fun updateSharedFilter(ruleId: String, pattern: String, caseInsensitive: Boolean): Boolean {
+        val clean = pattern.trim()
+        if (MessageFilterEngine.validateRegex(clean) != null) return false
+        updateMessageFilters { filters ->
+            filters.copy(
+                sharedRules = filters.sharedRules.map { rule ->
+                    if (rule.id == ruleId) rule.copy(pattern = clean, caseInsensitive = caseInsensitive) else rule
+                },
+            )
+        }
+        return true
+    }
+
+    fun toggleSharedFilter(ruleId: String, enabled: Boolean) {
+        updateMessageFilters { filters ->
+            filters.copy(
+                sharedRules = filters.sharedRules.map { rule ->
+                    if (rule.id == ruleId) rule.copy(enabled = enabled) else rule
+                },
+            )
+        }
+    }
+
+    fun removeSharedFilter(ruleId: String) {
+        updateMessageFilters { filters ->
+            filters.copy(sharedRules = filters.sharedRules.filterNot { it.id == ruleId })
+        }
+    }
+
+    fun addChannelFilter(channelId: String, pattern: String, caseInsensitive: Boolean): Boolean {
+        val clean = pattern.trim()
+        if (MessageFilterEngine.validateRegex(clean) != null) return false
+        updateMessageFilters { filters ->
+            val newRule = RegexFilterRule(pattern = clean, caseInsensitive = caseInsensitive, enabled = true)
+            val existing = filters.channelRules.firstOrNull { it.channelId == channelId }
+            val next = if (existing != null) {
+                filters.channelRules.map { entry ->
+                    if (entry.channelId == channelId) entry.copy(rules = listOf(newRule) + entry.rules) else entry
+                }
+            } else {
+                filters.channelRules + ChannelRegexFilters(channelId = channelId, rules = listOf(newRule))
+            }
+            filters.copy(channelRules = next)
+        }
+        return true
+    }
+
+    fun toggleChannelFilter(channelId: String, ruleId: String, enabled: Boolean) {
+        updateMessageFilters { filters ->
+            filters.copy(
+                channelRules = filters.channelRules.map { entry ->
+                    if (entry.channelId == channelId) {
+                        entry.copy(
+                            rules = entry.rules.map { r -> if (r.id == ruleId) r.copy(enabled = enabled) else r },
+                        )
+                    } else {
+                        entry
+                    }
+                },
+            )
+        }
+    }
+
+    fun removeChannelFilter(channelId: String, ruleId: String) {
+        updateMessageFilters { filters ->
+            filters.copy(
+                channelRules = filters.channelRules
+                    .map { entry ->
+                        if (entry.channelId == channelId) {
+                            entry.copy(rules = entry.rules.filterNot { it.id == ruleId })
+                        } else {
+                            entry
+                        }
+                    }
+                    .filter { it.rules.isNotEmpty() },
+            )
+        }
+    }
+
+    fun toggleChannelExcludeShared(channelId: String, excluded: Boolean) {
+        updateMessageFilters { filters ->
+            val next = if (excluded) {
+                filters.excludedChannelIds + channelId
+            } else {
+                filters.excludedChannelIds - channelId
+            }
+            filters.copy(excludedChannelIds = next)
+        }
+    }
+
+    fun addShadowBanNick(nick: String) {
+        val clean = nick.trim().lowercase()
+        if (clean.isEmpty()) return
+        updateMessageFilters { filters ->
+            filters.copy(shadowBannedNicks = filters.shadowBannedNicks + clean)
+        }
+    }
+
+    fun removeShadowBanNick(nick: String) {
+        updateMessageFilters { filters ->
+            filters.copy(
+                shadowBannedNicks = filters.shadowBannedNicks.filterNot { it.equals(nick, ignoreCase = true) }.toSet(),
+            )
+        }
+    }
+
+    fun clearAllFilters() {
+        update { prefs ->
+            prefs.copy(
+                messageFilters = MessageFilterPreferences(enabled = prefs.messageFilters.enabled),
+            )
+        }
+    }
+
+    fun importFiltersJson(raw: String): Result<Int> {
+        val parsed = MessageFilterPreferences.importJson(raw)
+        return parsed.map { imported ->
+            update { prefs -> prefs.copy(messageFilters = imported) }
+            imported.activeRuleCount()
+        }
     }
 
     fun setDefaultNickname(nick: String) {

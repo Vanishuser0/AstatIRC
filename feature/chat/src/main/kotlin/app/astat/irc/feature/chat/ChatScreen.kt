@@ -74,12 +74,18 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.FirstPage
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
@@ -88,6 +94,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Translate
@@ -96,8 +103,12 @@ import androidx.compose.material.icons.rounded.ViewStream
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,6 +117,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -141,7 +153,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -165,11 +180,15 @@ import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
-import app.astat.irc.core.designsystem.theme.nickAccentColor
+import app.astat.irc.core.designsystem.theme.themedNickAccentColor
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.format.PanguSpacing
+import app.astat.irc.core.irc.format.ZalgoSanitizer
 import app.astat.irc.core.model.BilingualDisplayMode
 import app.astat.irc.core.model.BubbleGroupPosition
+import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChannelType
+import app.astat.irc.core.model.LocalNameOverrides
 import app.astat.irc.core.model.ChatMessage
 import app.astat.irc.core.model.FormattedSpan
 import app.astat.irc.core.model.MediaAttachment
@@ -231,6 +250,7 @@ private val QUICK_SLASH_COMMAND_SPECS = listOf(
     SlashCommandSpec("/quote", "/quote ", "/quote <raw>", R.string.chat_cmd_desc_quote, SlashCommandCategory.PROTOCOL),
 )
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ChatRoute(
     onBack: () -> Unit,
@@ -240,6 +260,7 @@ fun ChatRoute(
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val recentChannels by viewModel.recentChannels.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val translations by viewModel.translations.collectAsStateWithLifecycle()
@@ -256,21 +277,37 @@ fun ChatRoute(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val haptics = LocalHapticFeedback.current
+    val uriHandler = LocalUriHandler.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
     var draftText by remember { mutableStateOf("") }
     var lastOriginalDraft by remember { mutableStateOf<String?>(null) }
     var showMembersSheet by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showRecentChannelsPopover by remember { mutableStateOf(false) }
     var showTopicDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showConsoleDialog by remember { mutableStateOf(false) }
     var showTargetLangDialog by remember { mutableStateOf(false) }
     var showInputLangDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
+    var showJumpToDateDialog by remember { mutableStateOf(false) }
+    var showChannelAliasDialog by remember { mutableStateOf(false) }
+    var editingNickAliasTarget by remember { mutableStateOf<String?>(null) }
+    var pendingExternalLinkUrl by remember { mutableStateOf<String?>(null) }
+    var pendingSlashCommand by remember { mutableStateOf<Pair<String, Boolean?>?>(null) }
+    var selectedMessageIds by remember(uiState.channelId) { mutableStateOf<Set<String>>(emptySet()) }
+    var replyJumpStack by remember(uiState.channelId) { mutableStateOf<List<String>>(emptyList()) }
     var retranslateProviderMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var menuMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var inspectRawMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var fullScreenImageUrl by remember { mutableStateOf<String?>(null) }
+
+    val prefs = uiState.preferences
+    val zalgoEnabled = prefs.zalgoFilterEnabled
+    val localAliases = prefs.localNameOverrides
+    val inSelectionMode = selectedMessageIds.isNotEmpty()
 
     val translationPrefs = uiState.preferences.translation
     val channelTargetLang = translationPrefs.targetLanguageForChannel(uiState.channelId)
@@ -362,9 +399,37 @@ fun ChatRoute(
     }
 
     val channel = uiState.channel
+    val serverId = channel?.serverId ?: uiState.channelId.substringBefore("::")
     val channelTarget = channel?.target ?: uiState.channelId.substringAfter("::", "#chat")
+    val channelLocalAlias = localAliases.channelAliasOrNull(uiState.channelId)
+    val channelDisplayTitle = remember(channelTarget, channelLocalAlias, zalgoEnabled) {
+        val raw = channelLocalAlias ?: channelTarget
+        if (zalgoEnabled) ZalgoSanitizer.sanitize(raw) else raw
+    }
     val isChannel = channel?.type != ChannelType.DIRECT_MESSAGE
     val avatarSeed = remember(uiState.channelId) { IrcTextFormatter.nickColorSeed(channelTarget) }
+
+    val handleOpenExternalUrl: (String) -> Unit = { url ->
+        if (prefs.confirmBeforeOpenLink) {
+            pendingExternalLinkUrl = url
+        } else {
+            runCatching { uriHandler.openUri(url) }
+        }
+    }
+
+    val dispatchOutgoingText: (String, Boolean?) -> Unit = { rawText, panguOverride ->
+        val trimmed = rawText.trim()
+        if (trimmed.isNotEmpty()) {
+            val isSlashCmd = trimmed.startsWith("/") && !trimmed.startsWith("//")
+            if (isSlashCmd && prefs.confirmBeforeSendCommand) {
+                pendingSlashCommand = trimmed to panguOverride
+            } else {
+                viewModel.sendMessage(trimmed, panguOverride = panguOverride)
+                draftText = ""
+                lastOriginalDraft = null
+            }
+        }
+    }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
@@ -464,6 +529,80 @@ fun ChatRoute(
         }
     }
 
+    // Hide Keyboard on Scroll (NagramX HideKeyboardOnChatScroll)
+    LaunchedEffect(listState.isScrollInProgress, prefs.hideKeyboardOnScroll) {
+        if (listState.isScrollInProgress && prefs.hideKeyboardOnScroll) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
+
+    val jumpToRepliedMessage: (ChatMessage) -> Unit = { sourceMessage ->
+        val refId = sourceMessage.replyTo?.messageId?.trim().orEmpty()
+        if (refId.isNotEmpty()) {
+            val targetIdx = reversedMessages.indexOfFirst { it.msgId == refId || it.id == refId }
+            if (targetIdx >= 0) {
+                if (prefs.rememberClickedReplies) {
+                    replyJumpStack = (replyJumpStack + sourceMessage.id).takeLast(20)
+                }
+                val offset = if (hasTypingHeader) 1 else 0
+                scope.launch {
+                    listState.animateScrollToItem(targetIdx + offset)
+                }
+            }
+        }
+    }
+
+    val canSelectBetween = remember(selectedMessageIds, reversedMessages) {
+        if (selectedMessageIds.size < 2) return@remember false
+        var minIdx = Int.MAX_VALUE
+        var maxIdx = -1
+        reversedMessages.forEachIndexed { idx, msg ->
+            if (msg.id in selectedMessageIds) {
+                if (idx < minIdx) minIdx = idx
+                if (idx > maxIdx) maxIdx = idx
+            }
+        }
+        maxIdx - minIdx + 1 > selectedMessageIds.size
+    }
+
+    val selectBetweenRange: () -> Unit = {
+        var minIdx = Int.MAX_VALUE
+        var maxIdx = -1
+        reversedMessages.forEachIndexed { idx, msg ->
+            if (msg.id in selectedMessageIds) {
+                if (idx < minIdx) minIdx = idx
+                if (idx > maxIdx) maxIdx = idx
+            }
+        }
+        if (maxIdx >= minIdx) {
+            val rangeIds = (minIdx..maxIdx)
+                .mapNotNull { idx -> reversedMessages.getOrNull(idx) }
+                .filter { it.kind != MessageKind.SYSTEM && it.kind != MessageKind.NOTICE }
+                .map { it.id }
+                .toSet()
+            selectedMessageIds = selectedMessageIds + rangeIds
+        }
+    }
+
+    val copySelectedMessages: () -> Unit = {
+        val chosen = uiState.messages.filter { it.id in selectedMessageIds }
+        if (chosen.isNotEmpty()) {
+            val formatted = chosen.joinToString("\n") { msg ->
+                val time = formatMsgTime(msg.timestampEpochMs)
+                val body = IrcTextFormatter.stripFormatting(msg.rawContent)
+                "[$time] <${msg.senderNick}> $body"
+            }
+            clipboard.setText(AnnotatedString(formatted))
+            Toast.makeText(
+                context,
+                context.getString(R.string.chat_selection_copied, chosen.size),
+                Toast.LENGTH_SHORT,
+            ).show()
+            selectedMessageIds = emptySet()
+        }
+    }
+
     val backdropBlur by animateDpAsState(
         targetValue = if (menuMessage != null) 14.dp else 0.dp,
         animationSpec = AstatMotion.telegramTween(reduceMotion),
@@ -543,12 +682,27 @@ fun ChatRoute(
                                 if (msgDate != olderMsgDate) {
                                     DateSeparatorPill(date = msgDate)
                                 }
+                                val isSelected = message.id in selectedMessageIds
+                                val toggleSelect = {
+                                    selectedMessageIds = if (isSelected) {
+                                        selectedMessageIds - message.id
+                                    } else {
+                                        selectedMessageIds + message.id
+                                    }
+                                }
+                                val senderLocalAlias = localAliases.nickAliasOrNull(serverId, message.senderNick)
                                 SwipeToReplyWrapper(
-                                    onTriggerReply = { viewModel.setReplyTarget(message) },
+                                    onTriggerReply = {
+                                        if (!inSelectionMode) viewModel.setReplyTarget(message)
+                                    },
                                 ) {
                                     if (uiState.preferences.messageLayoutMode == MessageLayoutMode.MODERN_BUBBLE) {
                                         ModernBubbleRow(
                                             message = message,
+                                            localNickAlias = senderLocalAlias,
+                                            zalgoFilterEnabled = zalgoEnabled,
+                                            inSelectionMode = inSelectionMode,
+                                            isSelected = isSelected,
                                             privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
                                             unlockedUrls = uiState.unlockedMediaUrls,
                                             translationState = translations[message.id],
@@ -558,19 +712,30 @@ fun ChatRoute(
                                             onRetryTranslate = { viewModel.translateMessage(message, isManual = true) },
                                             onUnlockMedia = viewModel::unlockMediaUrl,
                                             onOpenImage = { fullScreenImageUrl = it },
+                                            onOpenUrl = handleOpenExternalUrl,
                                             onChannelClick = viewModel::joinAndOpenChannel,
                                             onNickClick = insertNickMention,
+                                            onReplyClick = { jumpToRepliedMessage(message) },
                                             onToggleReaction = { emoji ->
                                                 viewModel.toggleReaction(message.msgId, emoji)
                                             },
+                                            onClickInSelection = toggleSelect,
                                             onLongPress = {
                                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuMessage = message
+                                                if (inSelectionMode) {
+                                                    toggleSelect()
+                                                } else {
+                                                    menuMessage = message
+                                                }
                                             },
                                         )
                                     } else {
                                         CommunityStreamRow(
                                             message = message,
+                                            localNickAlias = senderLocalAlias,
+                                            zalgoFilterEnabled = zalgoEnabled,
+                                            inSelectionMode = inSelectionMode,
+                                            isSelected = isSelected,
                                             privacyPolicy = uiState.preferences.mediaPrivacyPolicy,
                                             unlockedUrls = uiState.unlockedMediaUrls,
                                             translationState = translations[message.id],
@@ -580,14 +745,21 @@ fun ChatRoute(
                                             onRetryTranslate = { viewModel.translateMessage(message, isManual = true) },
                                             onUnlockMedia = viewModel::unlockMediaUrl,
                                             onOpenImage = { fullScreenImageUrl = it },
+                                            onOpenUrl = handleOpenExternalUrl,
                                             onChannelClick = viewModel::joinAndOpenChannel,
                                             onNickClick = insertNickMention,
+                                            onReplyClick = { jumpToRepliedMessage(message) },
                                             onToggleReaction = { emoji ->
                                                 viewModel.toggleReaction(message.msgId, emoji)
                                             },
+                                            onClickInSelection = toggleSelect,
                                             onLongPress = {
                                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuMessage = message
+                                                if (inSelectionMode) {
+                                                    toggleSelect()
+                                                } else {
+                                                    menuMessage = message
+                                                }
                                             },
                                         )
                                     }
@@ -629,39 +801,98 @@ fun ChatRoute(
                         }
                     }
 
-                    // Floating Scroll-to-Bottom Pill
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showScrollToBottom,
-                        enter = scaleIn(
-                            animationSpec = AstatMotion.telegramTween(reduceMotion),
-                            initialScale = 0.88f,
-                        ) + fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
-                        exit = scaleOut(
-                            animationSpec = AstatMotion.telegramTween(reduceMotion, 160),
-                            targetScale = 0.88f,
-                        ) + fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
+                    // Floating Bottom-End Pills: Reply Jump-Back Stack + Scroll-to-Bottom
+                    Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 16.dp, bottom = 12.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        GlassSurface(
-                            hazeState = hazeState,
-                            shape = CircleShape,
-                            elevation = 10.dp,
-                            modifier = Modifier.clickable {
-                                scope.launch { listState.animateScrollToItem(0) }
-                            },
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = replyJumpStack.isNotEmpty(),
+                            enter = scaleIn(
+                                animationSpec = AstatMotion.telegramTween(reduceMotion),
+                                initialScale = 0.88f,
+                            ) + fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
+                            exit = scaleOut(
+                                animationSpec = AstatMotion.telegramTween(reduceMotion, 160),
+                                targetScale = 0.88f,
+                            ) + fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            GlassSurface(
+                                hazeState = hazeState,
+                                shape = CircleShape,
+                                elevation = 10.dp,
+                                modifier = Modifier.clickable {
+                                    val targetId = replyJumpStack.lastOrNull()
+                                    replyJumpStack = replyJumpStack.dropLast(1)
+                                    if (targetId != null) {
+                                        val idx = reversedMessages.indexOfFirst { it.id == targetId }
+                                        if (idx >= 0) {
+                                            val offset = if (hasTypingHeader) 1 else 0
+                                            scope.launch { listState.animateScrollToItem(idx + offset) }
+                                        }
+                                    }
+                                },
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowDownward,
-                                    contentDescription = stringResource(R.string.chat_scroll_bottom),
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Undo,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = if (replyJumpStack.size > 1) {
+                                            stringResource(R.string.chat_reply_jump_back, replyJumpStack.size)
+                                        } else {
+                                            stringResource(R.string.chat_reply_jump_back_single)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showScrollToBottom,
+                            enter = scaleIn(
+                                animationSpec = AstatMotion.telegramTween(reduceMotion),
+                                initialScale = 0.88f,
+                            ) + fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
+                            exit = scaleOut(
+                                animationSpec = AstatMotion.telegramTween(reduceMotion, 160),
+                                targetScale = 0.88f,
+                            ) + fadeOut(AstatMotion.telegramTween(reduceMotion, 140)),
+                        ) {
+                            GlassSurface(
+                                hazeState = hazeState,
+                                shape = CircleShape,
+                                elevation = 10.dp,
+                                modifier = Modifier.clickable {
+                                    replyJumpStack = emptyList()
+                                    scope.launch { listState.animateScrollToItem(0) }
+                                },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ArrowDownward,
+                                        contentDescription = stringResource(R.string.chat_scroll_bottom),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -714,9 +945,24 @@ fun ChatRoute(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                 if (showBackButton) {
-                                    IconButton(
-                                        onClick = onBack,
-                                        modifier = if (tightHeader) Modifier.size(36.dp) else Modifier,
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (tightHeader) 36.dp else 44.dp)
+                                            .clip(CircleShape)
+                                            .combinedClickable(
+                                                onClick = {
+                                                    if (inSelectionMode) {
+                                                        selectedMessageIds = emptySet()
+                                                    } else {
+                                                        onBack()
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    showRecentChannelsPopover = !showRecentChannelsPopover
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -729,7 +975,7 @@ fun ChatRoute(
 
                                 val isZncModuleTarget = !isChannel && channelTarget.startsWith("*") && channelTarget.length > 1
                                 AstatAvatarBadge(
-                                    label = channelTarget,
+                                    label = channelDisplayTitle,
                                     colorSeed = avatarSeed,
                                     isChannel = isChannel,
                                     showOnlineDot = !isChannel && !isZncModuleTarget,
@@ -748,17 +994,24 @@ fun ChatRoute(
                                         .padding(vertical = 2.dp),
                                 ) {
                                     Text(
-                                        text = channelTarget,
+                                        text = channelDisplayTitle,
                                         style = MaterialTheme.typography.titleMedium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     val memberCount = uiState.members.size.coerceAtLeast(channel?.memberCount ?: 0)
-                                    val subtitle = when {
+                                    val baseSubtitle = when {
                                         isChannel && channel?.serverName?.isNotBlank() == true && memberCount > 0 ->
                                             stringResource(R.string.chat_members_summary, channel.serverName, memberCount)
                                         else -> channel?.serverName.orEmpty()
                                     }
+                                    val subtitle = buildList {
+                                        if (!channelLocalAlias.isNullOrBlank()) add(channelTarget)
+                                        if (baseSubtitle.isNotBlank()) add(baseSubtitle)
+                                        if (uiState.filteredMessageCount > 0) {
+                                            add(stringResource(R.string.chat_filtered_notice, uiState.filteredMessageCount))
+                                        }
+                                    }.joinToString(" · ")
                                     if (subtitle.isNotBlank()) {
                                         Text(
                                             text = subtitle,
@@ -878,6 +1131,55 @@ fun ChatRoute(
                                             viewModel.loadOlderMessages()
                                         },
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_menu_to_beginning)) },
+                                        leadingIcon = { Icon(Icons.Rounded.FirstPage, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            viewModel.loadOlderMessages()
+                                            if (reversedMessages.isNotEmpty()) {
+                                                val offset = if (hasTypingHeader) 1 else 0
+                                                scope.launch {
+                                                    listState.animateScrollToItem(reversedMessages.lastIndex + offset)
+                                                }
+                                            }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_menu_jump_to_date)) },
+                                        leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showJumpToDateDialog = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_menu_local_alias)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showChannelAliasDialog = true
+                                        },
+                                    )
+                                    val sharedFiltersExcluded = prefs.messageFilters.isChannelExcluded(uiState.channelId)
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (sharedFiltersExcluded) {
+                                                        R.string.chat_menu_include_shared_filters
+                                                    } else {
+                                                        R.string.chat_menu_exclude_shared_filters
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        leadingIcon = { Icon(Icons.Rounded.FilterAlt, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            viewModel.toggleExcludeSharedFiltersForCurrentChannel()
+                                        },
+                                    )
                                     if (translationPrefs.enabled) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.chat_translate_toggle)) },
@@ -952,6 +1254,112 @@ fun ChatRoute(
                                     }
                                 }
                             }
+                        }
+
+                        // Multi-select Range Action Bar (with Select Between + Copy)
+                        AnimatedVisibility(
+                            visible = inSelectionMode,
+                            enter = expandVertically(AstatMotion.telegramTween(reduceMotion)) +
+                                fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
+                            exit = shrinkVertically(AstatMotion.telegramTween(reduceMotion, 160)) +
+                                fadeOut(AstatMotion.telegramTween(reduceMotion, 130)),
+                        ) {
+                            GlassSurface(
+                                hazeState = hazeState,
+                                shape = RoundedCornerShape(22.dp),
+                                elevation = 8.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.chat_selection_count, selectedMessageIds.size),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (canSelectBetween) {
+                                        FilledTonalButton(
+                                            onClick = selectBetweenRange,
+                                            shape = CircleShape,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                            modifier = Modifier.heightIn(min = 34.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.SelectAll,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.chat_selection_select_between),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                    FilledTonalButton(
+                                        onClick = copySelectedMessages,
+                                        shape = CircleShape,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        modifier = Modifier.heightIn(min = 34.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.chat_selection_copy),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { selectedMessageIds = emptySet() },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.chat_selection_close),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Long-Press Back Button Recent Channels Frosted Popover (NagramX BackButtonMenuRecent)
+                        AnimatedVisibility(
+                            visible = showRecentChannelsPopover,
+                            enter = expandVertically(AstatMotion.telegramTween(reduceMotion)) +
+                                fadeIn(AstatMotion.telegramTween(reduceMotion, 180)),
+                            exit = shrinkVertically(AstatMotion.telegramTween(reduceMotion, 160)) +
+                                fadeOut(AstatMotion.telegramTween(reduceMotion, 130)),
+                        ) {
+                            RecentChannelsPopover(
+                                currentChannelId = uiState.channelId,
+                                recentChannels = recentChannels,
+                                localNameOverrides = localAliases,
+                                zalgoFilterEnabled = zalgoEnabled,
+                                hazeState = hazeState,
+                                onSelectChannel = { targetId ->
+                                    showRecentChannelsPopover = false
+                                    if (targetId != uiState.channelId) {
+                                        onNavigateToChannel(targetId)
+                                    }
+                                },
+                                onClear = {
+                                    viewModel.clearRecentChannels()
+                                    showRecentChannelsPopover = false
+                                },
+                                onDismiss = { showRecentChannelsPopover = false },
+                            )
                         }
 
                         // Auto-translate floating banner (or smart foreign-channel prompt) docked underneath top glass island
@@ -1030,7 +1438,9 @@ fun ChatRoute(
 
                 // Floating Glass Composer docked gracefully above IME & nav bar
                 ChatComposerBar(
-                    channelTarget = channelTarget,
+                    channelTarget = channelDisplayTitle,
+                    useChannelNameHint = prefs.composerHintUseChannelName,
+                    panguEnabled = prefs.panguOnSendEnabled,
                     draftText = draftText,
                     replyingTo = uiState.replyingTo,
                     hazeState = hazeState,
@@ -1069,10 +1479,8 @@ fun ChatRoute(
                     },
                     onPickInputLang = { showInputLangDialog = true },
                     onCancelReply = { viewModel.setReplyTarget(null) },
-                    onSend = {
-                        viewModel.sendMessage(draftText)
-                        draftText = ""
-                        lastOriginalDraft = null
+                    onSend = { panguOverride ->
+                        dispatchOutgoingText(draftText, panguOverride)
                     },
                 )
             }
@@ -1096,8 +1504,12 @@ fun ChatRoute(
                 val showAiTranslate = translationPrefs.enabled &&
                     translationPrefs.isLlmConfigured() &&
                     translationPrefs.provider != TranslationProvider.LLM
+                val isSenderShadowBanned = prefs.messageFilters.isShadowBanned(targetMsg.senderNick)
                 MessageContextMenuOverlay(
                     message = targetMsg,
+                    localNickAlias = localAliases.nickAliasOrNull(serverId, targetMsg.senderNick),
+                    zalgoFilterEnabled = zalgoEnabled,
+                    isShadowBanned = isSenderShadowBanned,
                     translateEnabled = translationPrefs.enabled,
                     hasTranslation = hasTranslation,
                     showAiTranslate = showAiTranslate,
@@ -1109,6 +1521,10 @@ fun ChatRoute(
                     },
                     onReply = {
                         viewModel.setReplyTarget(targetMsg)
+                        menuMessage = null
+                    },
+                    onSelect = {
+                        selectedMessageIds = selectedMessageIds + targetMsg.id
                         menuMessage = null
                     },
                     onTranslateToggle = {
@@ -1145,10 +1561,39 @@ fun ChatRoute(
                         insertNickMention(targetMsg.senderNick)
                         menuMessage = null
                     },
+                    onSetLocalAlias = {
+                        editingNickAliasTarget = targetMsg.senderNick
+                        menuMessage = null
+                    },
+                    onAddToFilter = {
+                        val plain = IrcTextFormatter.stripFormatting(targetMsg.rawContent).trim()
+                        if (plain.isNotEmpty()) {
+                            viewModel.addSharedRegexFilter(Regex.escape(plain.take(80)))
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.chat_filter_added),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        menuMessage = null
+                    },
+                    onToggleShadowBan = {
+                        val wasBanned = prefs.messageFilters.isShadowBanned(targetMsg.senderNick)
+                        viewModel.toggleShadowBanNick(targetMsg.senderNick)
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                if (wasBanned) R.string.chat_shadowban_removed else R.string.chat_shadowban_added,
+                                targetMsg.senderNick,
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        menuMessage = null
+                    },
                     onWhois = {
                         val nick = targetMsg.senderNick.trim()
                         if (nick.isNotEmpty()) {
-                            viewModel.sendMessage("/whois $nick")
+                            dispatchOutgoingText("/whois $nick", false)
                         }
                         menuMessage = null
                     },
@@ -1180,6 +1625,9 @@ fun ChatRoute(
     if (showMembersSheet) {
         MembersSheet(
             members = uiState.members,
+            serverId = serverId,
+            localNameOverrides = localAliases,
+            zalgoFilterEnabled = zalgoEnabled,
             onDismiss = { showMembersSheet = false },
             onStartDirectMessage = { nick ->
                 showMembersSheet = false
@@ -1188,24 +1636,261 @@ fun ChatRoute(
                     if (dmId != null) onNavigateToChannel(dmId)
                 }
             },
+            onEditNickAlias = { nick ->
+                showMembersSheet = false
+                editingNickAliasTarget = nick
+            },
         )
     }
 
     inspectRawMessage?.let { rawMsg ->
+        MessageDetailsSheet(
+            message = rawMsg,
+            serverName = channel?.serverName.orEmpty(),
+            channelTarget = channelTarget,
+            localNickAlias = localAliases.nickAliasOrNull(serverId, rawMsg.senderNick),
+            isShadowBanned = prefs.messageFilters.isShadowBanned(rawMsg.senderNick),
+            onDismiss = { inspectRawMessage = null },
+            onAddToFilter = { msg ->
+                val plain = IrcTextFormatter.stripFormatting(msg.rawContent).trim()
+                if (plain.isNotEmpty()) {
+                    viewModel.addSharedRegexFilter(Regex.escape(plain.take(80)))
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.chat_filter_added),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+            onToggleShadowBan = { nick ->
+                val wasBanned = prefs.messageFilters.isShadowBanned(nick)
+                viewModel.toggleShadowBanNick(nick)
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        if (wasBanned) R.string.chat_shadowban_removed else R.string.chat_shadowban_added,
+                        nick,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
+    }
+
+    // Jump to Date Picker Dialog
+    if (showJumpToDateDialog) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = System.currentTimeMillis(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showJumpToDateDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showJumpToDateDialog = false
+                        val selectedMs = datePickerState.selectedDateMillis ?: return@TextButton
+                        val targetDate = Instant.ofEpochMilli(selectedMs)
+                            .atZone(ZoneId.of("UTC"))
+                            .toLocalDate()
+                        val targetStartMs = targetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        val firstOnOrAfter = uiState.messages.firstOrNull { it.timestampEpochMs >= targetStartMs }
+                        if (firstOnOrAfter != null) {
+                            val revIdx = reversedMessages.indexOfFirst { it.id == firstOnOrAfter.id }
+                            if (revIdx >= 0) {
+                                val offset = if (hasTypingHeader) 1 else 0
+                                scope.launch { listState.animateScrollToItem(revIdx + offset) }
+                            }
+                        } else {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.chat_jump_date_not_found),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.chat_jump_date_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showJumpToDateDialog = false }) {
+                    Text(stringResource(R.string.chat_close))
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    // Local Channel Alias Dialog
+    if (showChannelAliasDialog) {
+        var aliasDraft by remember(channelLocalAlias) { mutableStateOf(channelLocalAlias.orEmpty()) }
         AlertDialog(
-            onDismissRequest = { inspectRawMessage = null },
+            onDismissRequest = { showChannelAliasDialog = false },
             shape = RoundedCornerShape(26.dp),
-            title = { Text(stringResource(R.string.chat_raw_frame_title)) },
+            title = { Text(stringResource(R.string.chat_local_alias_channel_title)) },
             text = {
-                SelectionContainer {
+                OutlinedTextField(
+                    value = aliasDraft,
+                    onValueChange = { aliasDraft = it },
+                    placeholder = { Text(stringResource(R.string.chat_local_alias_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.setChannelLocalAlias(aliasDraft)
+                        showChannelAliasDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.chat_topic_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChannelAliasDialog = false }) {
+                    Text(stringResource(R.string.chat_close))
+                }
+            },
+        )
+    }
+
+    // Local Nick Alias Dialog
+    editingNickAliasTarget?.let { targetNick ->
+        val existingAlias = localAliases.nickAliasOrNull(serverId, targetNick).orEmpty()
+        var aliasDraft by remember(targetNick, existingAlias) { mutableStateOf(existingAlias) }
+        AlertDialog(
+            onDismissRequest = { editingNickAliasTarget = null },
+            shape = RoundedCornerShape(26.dp),
+            title = { Text(stringResource(R.string.chat_local_alias_nick_title, targetNick)) },
+            text = {
+                OutlinedTextField(
+                    value = aliasDraft,
+                    onValueChange = { aliasDraft = it },
+                    placeholder = { Text(stringResource(R.string.chat_local_alias_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.setNickLocalAlias(targetNick, aliasDraft)
+                        editingNickAliasTarget = null
+                    },
+                ) {
+                    Text(stringResource(R.string.chat_topic_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingNickAliasTarget = null }) {
+                    Text(stringResource(R.string.chat_close))
+                }
+            },
+        )
+    }
+
+    // Confirm Before Open External Link Dialog
+    pendingExternalLinkUrl?.let { targetUrl ->
+        val parsedHost = remember(targetUrl) {
+            runCatching { java.net.URI(targetUrl).host.orEmpty() }.getOrDefault("")
+        }
+        AlertDialog(
+            onDismissRequest = { pendingExternalLinkUrl = null },
+            shape = RoundedCornerShape(26.dp),
+            title = { Text(stringResource(R.string.chat_confirm_link_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (parsedHost.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.chat_confirm_link_host, parsedHost),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                    SelectionContainer {
+                        Text(
+                            text = targetUrl,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingExternalLinkUrl = null
+                        runCatching { uriHandler.openUri(targetUrl) }
+                    },
+                ) {
+                    Text(stringResource(R.string.chat_confirm_link_open))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(targetUrl))
+                            pendingExternalLinkUrl = null
+                        },
+                    ) {
+                        Text(stringResource(R.string.chat_confirm_link_copy))
+                    }
+                    TextButton(onClick = { pendingExternalLinkUrl = null }) {
+                        Text(stringResource(R.string.chat_close))
+                    }
+                }
+            },
+        )
+    }
+
+    // Confirm Before Send Slash Command Dialog
+    pendingSlashCommand?.let { (cmdText, panguOverride) ->
+        AlertDialog(
+            onDismissRequest = { pendingSlashCommand = null },
+            shape = RoundedCornerShape(26.dp),
+            title = { Text(stringResource(R.string.chat_confirm_cmd_title)) },
+            text = {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = LocalAstatColors.current.canvasSurface,
+                    border = BorderStroke(0.5.dp, LocalAstatColors.current.bubbleBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        text = rawMsg.rawIrcLine ?: "PRIVMSG ${rawMsg.target} :${rawMsg.rawContent}",
+                        text = cmdText,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { inspectRawMessage = null }) {
+                Button(
+                    onClick = {
+                        pendingSlashCommand = null
+                        viewModel.sendMessage(cmdText, panguOverride = panguOverride)
+                        draftText = ""
+                        lastOriginalDraft = null
+                    },
+                ) {
+                    Text(stringResource(R.string.chat_confirm_cmd_send))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingSlashCommand = null }) {
                     Text(stringResource(R.string.chat_close))
                 }
             },
@@ -2034,6 +2719,10 @@ private fun SwipeToReplyWrapper(
 @Composable
 private fun ModernBubbleRow(
     message: ChatMessage,
+    localNickAlias: String? = null,
+    zalgoFilterEnabled: Boolean = false,
+    inSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     privacyPolicy: MediaPrivacyPolicy,
     unlockedUrls: Set<String>,
     translationState: MessageTranslationState?,
@@ -2043,9 +2732,12 @@ private fun ModernBubbleRow(
     onRetryTranslate: () -> Unit,
     onUnlockMedia: (String) -> Unit,
     onOpenImage: (String) -> Unit,
+    onOpenUrl: ((String) -> Unit)? = null,
     onChannelClick: (String) -> Unit,
     onNickClick: (String) -> Unit,
+    onReplyClick: () -> Unit = {},
     onToggleReaction: (String) -> Unit,
+    onClickInSelection: () -> Unit = {},
     onLongPress: () -> Unit,
 ) {
     if (message.kind == MessageKind.SYSTEM || message.kind == MessageKind.NOTICE) {
@@ -2108,30 +2800,81 @@ private fun ModernBubbleRow(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val borderStroke = when {
+        isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         !message.isMine && message.isMention -> BorderStroke(1.dp, relayColors.mentionAccent.copy(alpha = 0.60f))
         !message.isMine -> BorderStroke(0.5.dp, relayColors.bubbleBorder)
         else -> null
+    }
+    val displayNick = remember(message.senderNick, localNickAlias, zalgoFilterEnabled) {
+        val raw = localNickAlias?.takeIf { it.isNotBlank() } ?: message.senderNick
+        if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(raw) else raw
+    }
+    val selectionBg = if (isSelected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = if (relayColors.isDark) 0.14f else 0.08f)
+    } else {
+        Color.Transparent
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(selectionBg)
+            .then(
+                if (inSelectionMode) {
+                    Modifier.clickable(onClick = onClickInSelection)
+                } else {
+                    Modifier
+                },
+            )
             .padding(
+                start = if (inSelectionMode) 4.dp else 0.dp,
+                end = if (inSelectionMode) 4.dp else 0.dp,
                 top = if (isGroupedWithPrev) 1.5.dp else 9.dp,
                 bottom = if (isGroupedWithNext) 1.5.dp else 2.dp,
             ),
         horizontalArrangement = if (message.isMine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
+        if (inSelectionMode) {
+            Box(
+                modifier = Modifier
+                    .padding(end = 6.dp, bottom = 6.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(20.dp),
+                    ) {}
+                }
+            }
+        }
         if (!message.isMine) {
             if (!isGroupedWithNext) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable { onNickClick(message.senderNick) },
+                        .clickable {
+                            if (inSelectionMode) onClickInSelection() else onNickClick(message.senderNick)
+                        },
                 ) {
                     AstatAvatarBadge(
-                        label = message.senderNick,
+                        label = displayNick,
                         colorSeed = message.senderColorSeed,
                         size = 32.dp,
                     )
@@ -2157,7 +2900,7 @@ private fun ModernBubbleRow(
                         if (message.isMine) Modifier.background(outgoingBrush) else Modifier,
                     )
                     .combinedClickable(
-                        onClick = {},
+                        onClick = { if (inSelectionMode) onClickInSelection() },
                         onLongClick = onLongPress,
                     ),
             ) {
@@ -2187,19 +2930,39 @@ private fun ModernBubbleRow(
                     verticalSpacingPx = with(LocalDensity.current) { 4.dp.roundToPx() },
                 ) {
                     if (!message.isMine && !isGroupedWithPrev) {
-                        Text(
-                            text = message.senderNick,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = nickAccentColor(message.senderColorSeed, relayColors.isDark),
-                            modifier = Modifier.clickable { onNickClick(message.senderNick) },
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.clickable {
+                                if (inSelectionMode) onClickInSelection() else onNickClick(message.senderNick)
+                            },
+                        ) {
+                            Text(
+                                text = displayNick,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = themedNickAccentColor(message.senderColorSeed),
+                            )
+                            if (!localNickAlias.isNullOrBlank()) {
+                                Text(
+                                    text = "@${message.senderNick}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
 
                     message.replyTo?.let { reply ->
+                        val replyExcerpt = remember(reply.excerpt, zalgoFilterEnabled) {
+                            if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(reply.excerpt) else reply.excerpt
+                        }
                         ReplyQuoteStrip(
                             senderNick = reply.senderNick.ifBlank { "..." },
-                            excerpt = reply.excerpt,
+                            excerpt = replyExcerpt,
                             isOutgoing = message.isMine,
+                            onClick = if (inSelectionMode) onClickInSelection else onReplyClick,
                         )
                     }
 
@@ -2210,8 +2973,13 @@ private fun ModernBubbleRow(
                             reduceMotion = reduceMotion,
                         ) {
                             if (message.kind == MessageKind.ACTION) {
-                                val actionAnnotated = remember(message.senderNick, message.rawContent) {
-                                    AnnotatedString("* ${message.senderNick} ${message.rawContent}")
+                                val actionAnnotated = remember(displayNick, message.rawContent, zalgoFilterEnabled) {
+                                    val body = if (zalgoFilterEnabled) {
+                                        ZalgoSanitizer.sanitize(message.rawContent)
+                                    } else {
+                                        message.rawContent
+                                    }
+                                    AnnotatedString("* $displayNick $body")
                                 }
                                 val actionStyle = MaterialTheme.typography.bodyLarge.copy(
                                     fontStyle = FontStyle.Italic,
@@ -2241,6 +3009,8 @@ private fun ModernBubbleRow(
                                     textColor = textColor,
                                     isOutgoingBubble = message.isMine,
                                     onChannelClick = onChannelClick,
+                                    onOpenUrl = onOpenUrl,
+                                    zalgoFilterEnabled = zalgoFilterEnabled,
                                     inlineTrailingTimestamp = if (canInlineOriginalTime) {
                                         {
                                             BubbleTimestampMeta(
@@ -2268,6 +3038,8 @@ private fun ModernBubbleRow(
                             accentColor = if (message.isMine) relayColors.outgoingSecondary else MaterialTheme.colorScheme.primary,
                             dividerColor = if (message.isMine) relayColors.outgoingSecondary.copy(alpha = 0.28f) else relayColors.subtleDivider,
                             onChannelClick = onChannelClick,
+                            onOpenUrl = onOpenUrl,
+                            zalgoFilterEnabled = zalgoFilterEnabled,
                             inlineTrailingTimestamp = if (canInlineTranslatedTime) {
                                 {
                                     BubbleTimestampMeta(
@@ -2333,6 +3105,10 @@ private fun ModernBubbleRow(
 @Composable
 private fun CommunityStreamRow(
     message: ChatMessage,
+    localNickAlias: String? = null,
+    zalgoFilterEnabled: Boolean = false,
+    inSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     privacyPolicy: MediaPrivacyPolicy,
     unlockedUrls: Set<String>,
     translationState: MessageTranslationState?,
@@ -2342,9 +3118,12 @@ private fun CommunityStreamRow(
     onRetryTranslate: () -> Unit,
     onUnlockMedia: (String) -> Unit,
     onOpenImage: (String) -> Unit,
+    onOpenUrl: ((String) -> Unit)? = null,
     onChannelClick: (String) -> Unit,
     onNickClick: (String) -> Unit,
+    onReplyClick: () -> Unit = {},
     onToggleReaction: (String) -> Unit,
+    onClickInSelection: () -> Unit = {},
     onLongPress: () -> Unit,
 ) {
     if (message.kind == MessageKind.SYSTEM || message.kind == MessageKind.NOTICE) {
@@ -2355,11 +3134,15 @@ private fun CommunityStreamRow(
     val relayColors = LocalAstatColors.current
     val showHeader = message.groupPosition == BubbleGroupPosition.SINGLE ||
         message.groupPosition == BubbleGroupPosition.TOP
+    val displayNick = remember(message.senderNick, localNickAlias, zalgoFilterEnabled) {
+        val raw = localNickAlias?.takeIf { it.isNotBlank() } ?: message.senderNick
+        if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(raw) else raw
+    }
 
-    val bg = if (message.isMention) {
-        relayColors.mentionContainer.copy(alpha = 0.65f)
-    } else {
-        Color.Transparent
+    val bg = when {
+        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = if (relayColors.isDark) 0.16f else 0.10f)
+        message.isMention -> relayColors.mentionContainer.copy(alpha = 0.65f)
+        else -> Color.Transparent
     }
 
     Row(
@@ -2368,7 +3151,7 @@ private fun CommunityStreamRow(
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
             .combinedClickable(
-                onClick = {},
+                onClick = { if (inSelectionMode) onClickInSelection() },
                 onLongClick = onLongPress,
             )
             .padding(
@@ -2379,14 +3162,42 @@ private fun CommunityStreamRow(
             ),
         verticalAlignment = Alignment.Top,
     ) {
+        if (inSelectionMode) {
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp, top = 6.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(20.dp),
+                    ) {}
+                }
+            }
+        }
         if (showHeader) {
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable { onNickClick(message.senderNick) },
+                    .clickable {
+                        if (inSelectionMode) onClickInSelection() else onNickClick(message.senderNick)
+                    },
             ) {
                 AstatAvatarBadge(
-                    label = message.senderNick,
+                    label = displayNick,
                     colorSeed = message.senderColorSeed,
                     size = 36.dp,
                 )
@@ -2406,11 +3217,22 @@ private fun CommunityStreamRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = message.senderNick,
+                        text = displayNick,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                        color = nickAccentColor(message.senderColorSeed, relayColors.isDark),
-                        modifier = Modifier.clickable { onNickClick(message.senderNick) },
+                        color = themedNickAccentColor(message.senderColorSeed),
+                        modifier = Modifier.clickable {
+                            if (inSelectionMode) onClickInSelection() else onNickClick(message.senderNick)
+                        },
                     )
+                    if (!localNickAlias.isNullOrBlank()) {
+                        Text(
+                            text = "@${message.senderNick}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
                         text = formatMsgTime(message.timestampEpochMs),
                         style = MaterialTheme.typography.labelSmall,
@@ -2420,10 +3242,14 @@ private fun CommunityStreamRow(
             }
 
             message.replyTo?.let { reply ->
+                val replyExcerpt = remember(reply.excerpt, zalgoFilterEnabled) {
+                    if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(reply.excerpt) else reply.excerpt
+                }
                 ReplyQuoteStrip(
                     senderNick = reply.senderNick.ifBlank { "..." },
-                    excerpt = reply.excerpt,
+                    excerpt = replyExcerpt,
                     isOutgoing = false,
+                    onClick = if (inSelectionMode) onClickInSelection else onReplyClick,
                 )
             }
 
@@ -2442,8 +3268,13 @@ private fun CommunityStreamRow(
                     reduceMotion = LocalReduceMotion.current,
                 ) {
                     if (message.kind == MessageKind.ACTION) {
+                        val actionBody = if (zalgoFilterEnabled) {
+                            ZalgoSanitizer.sanitize(message.rawContent)
+                        } else {
+                            message.rawContent
+                        }
                         Text(
-                            text = "* ${message.senderNick} ${message.rawContent}",
+                            text = "* $displayNick $actionBody",
                             style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
                         )
                     } else {
@@ -2452,6 +3283,8 @@ private fun CommunityStreamRow(
                             textColor = MaterialTheme.colorScheme.onSurface,
                             isOutgoingBubble = false,
                             onChannelClick = onChannelClick,
+                            onOpenUrl = onOpenUrl,
+                            zalgoFilterEnabled = zalgoFilterEnabled,
                         )
                     }
                 }
@@ -2472,6 +3305,8 @@ private fun CommunityStreamRow(
                     accentColor = MaterialTheme.colorScheme.primary,
                     dividerColor = relayColors.subtleDivider,
                     onChannelClick = onChannelClick,
+                    onOpenUrl = onOpenUrl,
+                    zalgoFilterEnabled = zalgoFilterEnabled,
                     inlineTrailingTimestamp = null,
                     onRetry = onRetryTranslate,
                 )
@@ -2910,6 +3745,7 @@ private fun ReplyQuoteStrip(
     senderNick: String,
     excerpt: String,
     isOutgoing: Boolean,
+    onClick: (() -> Unit)? = null,
 ) {
     val astatColors = LocalAstatColors.current
     val barColor = if (isOutgoing) {
@@ -2932,6 +3768,7 @@ private fun ReplyQuoteStrip(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .background(bg)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3219,6 +4056,8 @@ private fun BubbleTranslationBlock(
     accentColor: Color,
     dividerColor: Color,
     onChannelClick: (String) -> Unit,
+    onOpenUrl: ((String) -> Unit)? = null,
+    zalgoFilterEnabled: Boolean = false,
     inlineTrailingTimestamp: (@Composable () -> Unit)?,
     onRetry: () -> Unit,
 ) {
@@ -3280,6 +4119,8 @@ private fun BubbleTranslationBlock(
                         textColor = textColor,
                         isOutgoingBubble = isOutgoingBubble,
                         onChannelClick = onChannelClick,
+                        onOpenUrl = onOpenUrl,
+                        zalgoFilterEnabled = zalgoFilterEnabled,
                         inlineTrailingTimestamp = inlineTrailingTimestamp,
                     )
                 } else {
@@ -3307,6 +4148,8 @@ private fun BubbleTranslationBlock(
 @Composable
 private fun ChatComposerBar(
     channelTarget: String,
+    useChannelNameHint: Boolean = true,
+    panguEnabled: Boolean = false,
     draftText: String,
     replyingTo: ChatMessage?,
     hazeState: dev.chrisbanes.haze.HazeState,
@@ -3320,11 +4163,12 @@ private fun ChatComposerBar(
     onUndoDraft: () -> Unit = {},
     onPickInputLang: () -> Unit = {},
     onCancelReply: () -> Unit,
-    onSend: () -> Unit,
+    onSend: (Boolean?) -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val astatColors = LocalAstatColors.current
     val windowMetrics = LocalAstatWindowMetrics.current
+    var showSendOptionsMenu by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -3440,7 +4284,11 @@ private fun ChatComposerBar(
                 ) {
                     if (draftText.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.chat_composer_hint, channelTarget),
+                            text = if (useChannelNameHint) {
+                                stringResource(R.string.chat_input_hint_channel, channelTarget)
+                            } else {
+                                stringResource(R.string.chat_composer_hint_generic)
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -3531,32 +4379,56 @@ private fun ChatComposerBar(
                     animationSpec = AstatMotion.snappySpring(reduceMotion),
                     label = "send_btn_scale",
                 )
-                Surface(
-                    onClick = onSend,
-                    enabled = canSend,
-                    shape = CircleShape,
-                    color = if (canSend) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .graphicsLayer {
-                            scaleX = sendScale
-                            scaleY = sendScale
+                Box {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (canSend) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
                         },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = stringResource(R.string.chat_send),
-                            tint = if (canSend) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = sendScale
+                                scaleY = sendScale
+                            }
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                enabled = canSend,
+                                onClick = { onSend(null) },
+                                onLongClick = { showSendOptionsMenu = true },
+                            ),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = stringResource(R.string.chat_send),
+                                tint = if (canSend) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = showSendOptionsMenu,
+                        onDismissRequest = { showSendOptionsMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        if (panguEnabled) R.string.chat_pangu_send_without else R.string.chat_pangu_send_with,
+                                    ),
+                                )
                             },
-                            modifier = Modifier.size(18.dp),
+                            onClick = {
+                                showSendOptionsMenu = false
+                                onSend(!panguEnabled)
+                            },
                         )
                     }
                 }
@@ -3569,6 +4441,9 @@ private fun ChatComposerBar(
 @Composable
 private fun MessageContextMenuOverlay(
     message: ChatMessage,
+    localNickAlias: String? = null,
+    zalgoFilterEnabled: Boolean = false,
+    isShadowBanned: Boolean = false,
     translateEnabled: Boolean,
     hasTranslation: Boolean,
     showAiTranslate: Boolean = false,
@@ -3576,12 +4451,16 @@ private fun MessageContextMenuOverlay(
     onDismiss: () -> Unit,
     onReact: (String) -> Unit,
     onReply: () -> Unit,
+    onSelect: () -> Unit = {},
     onTranslateToggle: () -> Unit,
     onAiTranslate: () -> Unit = {},
     onTranslateWithOtherProvider: () -> Unit = {},
     onCopyTranslation: () -> Unit = {},
     onCopy: () -> Unit,
     onMention: () -> Unit,
+    onSetLocalAlias: () -> Unit = {},
+    onAddToFilter: () -> Unit = {},
+    onToggleShadowBan: () -> Unit = {},
     onWhois: () -> Unit,
     onInspectRaw: () -> Unit,
 ) {
@@ -3674,13 +4553,21 @@ private fun MessageContextMenuOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val senderLabel = remember(message.senderNick, localNickAlias, zalgoFilterEnabled) {
+                            val base = if (!localNickAlias.isNullOrBlank()) {
+                                "$localNickAlias (@${message.senderNick})"
+                            } else {
+                                message.senderNick
+                            }
+                            if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(base) else base
+                        }
                         Text(
-                            text = message.senderNick,
+                            text = senderLabel,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (message.isMine) {
                                 astatColors.outgoingOnBubble
                             } else {
-                                nickAccentColor(message.senderColorSeed, astatColors.isDark)
+                                themedNickAccentColor(message.senderColorSeed)
                             },
                         )
                         Text(
@@ -3693,14 +4580,18 @@ private fun MessageContextMenuOverlay(
                     message.replyTo?.let { reply ->
                         ReplyQuoteStrip(
                             senderNick = reply.senderNick.ifBlank { "..." },
-                            excerpt = reply.excerpt,
+                            excerpt = if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(reply.excerpt) else reply.excerpt,
                             isOutgoing = message.isMine,
                         )
                     }
 
                     SelectionContainer {
+                        val strippedBody = remember(message.rawContent, zalgoFilterEnabled) {
+                            val plain = IrcTextFormatter.stripFormatting(message.rawContent)
+                            if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(plain) else plain
+                        }
                         Text(
-                            text = IrcTextFormatter.stripFormatting(message.rawContent),
+                            text = strippedBody,
                             style = MaterialTheme.typography.bodyMedium,
                             color = primaryTextColor,
                             modifier = Modifier
@@ -3729,11 +4620,20 @@ private fun MessageContextMenuOverlay(
                     max = overlayMetrics.maxContextMenuWidthDp.dp,
                 ),
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     ContextActionRow(
                         icon = Icons.AutoMirrored.Rounded.Reply,
                         label = stringResource(R.string.chat_action_reply),
                         onClick = onReply,
+                    )
+                    ContextActionRow(
+                        icon = Icons.Rounded.SelectAll,
+                        label = stringResource(R.string.chat_action_select),
+                        onClick = onSelect,
                     )
                     if (translateEnabled) {
                         ContextActionRow(
@@ -3782,14 +4682,34 @@ private fun MessageContextMenuOverlay(
                     )
                     if (message.senderNick.isNotBlank()) {
                         ContextActionRow(
+                            icon = Icons.Rounded.Edit,
+                            label = stringResource(R.string.chat_action_set_local_name),
+                            onClick = onSetLocalAlias,
+                        )
+                        ContextActionRow(
                             icon = Icons.Rounded.Person,
                             label = stringResource(R.string.chat_action_whois, message.senderNick),
                             onClick = onWhois,
                         )
                     }
                     ContextActionRow(
-                        icon = Icons.Rounded.Code,
-                        label = stringResource(R.string.chat_action_raw),
+                        icon = Icons.Rounded.FilterAlt,
+                        label = stringResource(R.string.chat_action_add_filter),
+                        onClick = onAddToFilter,
+                    )
+                    if (!message.isMine && message.senderNick.isNotBlank()) {
+                        ContextActionRow(
+                            icon = Icons.Rounded.Block,
+                            label = stringResource(
+                                if (isShadowBanned) R.string.chat_action_unshadowban else R.string.chat_action_shadowban,
+                                message.senderNick,
+                            ),
+                            onClick = onToggleShadowBan,
+                        )
+                    }
+                    ContextActionRow(
+                        icon = Icons.Rounded.Info,
+                        label = stringResource(R.string.chat_action_message_details),
                         onClick = onInspectRaw,
                     )
                 }
@@ -3861,3 +4781,169 @@ private fun formatMsgTimeWithSeconds(epochMs: Long): String =
     Instant.ofEpochMilli(epochMs)
         .atZone(ZoneId.systemDefault())
         .format(MSG_TIME_SECONDS_FORMATTER)
+
+@Composable
+private fun RecentChannelsPopover(
+    currentChannelId: String,
+    recentChannels: List<ChannelSummary>,
+    localNameOverrides: LocalNameOverrides,
+    zalgoFilterEnabled: Boolean,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onSelectChannel: (String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val astatColors = LocalAstatColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        GlassSurface(
+            hazeState = hazeState,
+            shape = RoundedCornerShape(22.dp),
+            elevation = 10.dp,
+            modifier = Modifier.widthIn(min = 240.dp, max = 330.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.chat_recent_channels_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (recentChannels.isNotEmpty()) {
+                            TextButton(
+                                onClick = onClear,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.chat_recent_channels_clear),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.chat_close),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = astatColors.subtleDivider,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                if (recentChannels.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.chat_recent_channels_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        recentChannels.forEach { channel ->
+                            val isCurrent = channel.id == currentChannelId
+                            val rawTitle = localNameOverrides.channelDisplayName(channel.id, channel.target)
+                            val title = if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(rawTitle) else rawTitle
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (isCurrent) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    )
+                                    .clickable { onSelectChannel(channel.id) }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AstatAvatarBadge(
+                                    label = title,
+                                    colorSeed = channel.target.lowercase().hashCode(),
+                                    size = 30.dp,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isCurrent) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = channel.serverName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (channel.unreadCount > 0) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    ) {
+                                        Text(
+                                            text = channel.unreadCount.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                } else if (isCurrent) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

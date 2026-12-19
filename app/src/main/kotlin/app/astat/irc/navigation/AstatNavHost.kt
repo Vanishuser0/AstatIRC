@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import app.astat.irc.R
 import app.astat.irc.core.designsystem.motion.AstatMotion
 import app.astat.irc.core.designsystem.motion.LocalReduceMotion
@@ -52,6 +53,7 @@ import app.astat.irc.core.designsystem.theme.ProvideAstatPaneMetrics
 import app.astat.irc.core.model.IrcServerConfig
 import app.astat.irc.feature.chat.ChatRoute
 import app.astat.irc.feature.home.HomeRoute
+import app.astat.irc.feature.settings.MessageFiltersRoute
 import app.astat.irc.feature.settings.SettingsContent
 import app.astat.irc.feature.settings.TranslatorSettingsRoute
 import kotlinx.serialization.Serializable
@@ -66,7 +68,10 @@ data object EmptyDetailDestination
 data class ChatRouteDestination(val channelId: String)
 
 @Serializable
-data object TranslatorSettingsDestination
+data class TranslatorSettingsDestination(val highlightKey: String? = null)
+
+@Serializable
+data class MessageFiltersDestination(val highlightKey: String? = null)
 
 @Composable
 fun AstatNavHost(
@@ -168,8 +173,13 @@ fun AstatNavHost(
                                 settingsTabContent = { padding ->
                                     SettingsContent(
                                         contentPadding = padding,
-                                        onOpenTranslatorSettings = {
-                                            detailNavController.navigate(TranslatorSettingsDestination) {
+                                        onOpenTranslatorSettings = { key ->
+                                            detailNavController.navigate(TranslatorSettingsDestination(key)) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onOpenMessageFilters = { key ->
+                                            detailNavController.navigate(MessageFiltersDestination(key)) {
                                                 launchSingleTop = true
                                             }
                                         },
@@ -220,7 +230,7 @@ fun AstatNavHost(
                                         },
                                         onNavigateToChannel = openSplitChannel,
                                         onOpenTranslatorSettings = {
-                                            detailNavController.navigate(TranslatorSettingsDestination) {
+                                            detailNavController.navigate(TranslatorSettingsDestination()) {
                                                 launchSingleTop = true
                                             }
                                         },
@@ -228,9 +238,19 @@ fun AstatNavHost(
                                     )
                                 }
 
-                                composable<TranslatorSettingsDestination> {
+                                composable<TranslatorSettingsDestination> { entry ->
+                                    val route = entry.toRoute<TranslatorSettingsDestination>()
                                     TranslatorSettingsRoute(
                                         onBack = { detailNavController.popBackStack() },
+                                        highlightKey = route.highlightKey,
+                                    )
+                                }
+
+                                composable<MessageFiltersDestination> { entry ->
+                                    val route = entry.toRoute<MessageFiltersDestination>()
+                                    MessageFiltersRoute(
+                                        onBack = { detailNavController.popBackStack() },
+                                        highlightKey = route.highlightKey,
                                     )
                                 }
                             }
@@ -286,8 +306,13 @@ fun AstatNavHost(
                         settingsTabContent = { padding ->
                             SettingsContent(
                                 contentPadding = padding,
-                                onOpenTranslatorSettings = {
-                                    navController.navigate(TranslatorSettingsDestination) {
+                                onOpenTranslatorSettings = { key ->
+                                    navController.navigate(TranslatorSettingsDestination(key)) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onOpenMessageFilters = { key ->
+                                    navController.navigate(MessageFiltersDestination(key)) {
                                         launchSingleTop = true
                                     }
                                 },
@@ -311,16 +336,26 @@ fun AstatNavHost(
                             }
                         },
                         onOpenTranslatorSettings = {
-                            navController.navigate(TranslatorSettingsDestination) {
+                            navController.navigate(TranslatorSettingsDestination()) {
                                 launchSingleTop = true
                             }
                         },
                     )
                 }
 
-                composable<TranslatorSettingsDestination> {
+                composable<TranslatorSettingsDestination> { entry ->
+                    val route = entry.toRoute<TranslatorSettingsDestination>()
                     TranslatorSettingsRoute(
                         onBack = { navController.popBackStack() },
+                        highlightKey = route.highlightKey,
+                    )
+                }
+
+                composable<MessageFiltersDestination> { entry ->
+                    val route = entry.toRoute<MessageFiltersDestination>()
+                    MessageFiltersRoute(
+                        onBack = { navController.popBackStack() },
+                        highlightKey = route.highlightKey,
                     )
                 }
             }

@@ -60,6 +60,8 @@ val LocalAstatColors = staticCompositionLocalOf {
     lightExtendedColors(Color(0xFF3E5AF6))
 }
 
+val LocalHarmonizeNickColors = staticCompositionLocalOf { true }
+
 private val AstatShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -141,6 +143,7 @@ fun AstatTheme(
         LocalAstatColors provides extendedColors,
         LocalReduceMotion provides reduceMotion,
         LocalAstatWindowMetrics provides windowMetrics,
+        LocalHarmonizeNickColors provides preferences.harmonizeNickColors,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -284,7 +287,91 @@ private val DARK_NICK_PALETTE = listOf(
     Color(0xFF38BDF8),
 )
 
-fun nickAccentColor(seed: Int, isDark: Boolean): Color {
+fun nickAccentColor(
+    seed: Int,
+    isDark: Boolean,
+    harmonizeWithPrimary: Color? = null,
+): Color {
     val palette = if (isDark) DARK_NICK_PALETTE else LIGHT_NICK_PALETTE
-    return palette[(seed and 0x7FFFFFFF) % palette.size]
+    val base = palette[(seed and 0x7FFFFFFF) % palette.size]
+    if (harmonizeWithPrimary == null) return base
+    val harmonized = harmonizeColor(base, harmonizeWithPrimary)
+    return if (isDark) softenColorForDarkText(harmonized) else harmonized
+}
+
+@Composable
+fun themedNickAccentColor(seed: Int): Color {
+    val isDark = LocalAstatColors.current.isDark
+    val harmonize = LocalHarmonizeNickColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    return nickAccentColor(
+        seed = seed,
+        isDark = isDark,
+        harmonizeWithPrimary = if (harmonize) primary else null,
+    )
+}
+
+/**
+ * Harmonizes [designColor] toward [sourceColor] (inspired by Material Color Utilities
+ * `Blend.harmonize` / NagramX `MonetHelper`) by rotating hue up to 15 degrees toward
+ * the active Material You / accent primary color while preserving identity and contrast.
+ */
+fun harmonizeColor(designColor: Color, sourceColor: Color): Color {
+    val designHsl = colorToHsl(designColor)
+    val sourceHsl = colorToHsl(sourceColor)
+    val diff = shortestHueDelta(designHsl[0], sourceHsl[0])
+    val rotation = (diff * 0.5f).coerceIn(-15f, 15f)
+    val nextHue = (designHsl[0] + rotation + 360f) % 360f
+    return hslToColor(nextHue, designHsl[1], designHsl[2], designColor.alpha)
+}
+
+/**
+ * Softens vibrant dark-mode nickname colors slightly toward neutral frost ink
+ * (22% blend, matching NagramX `MonetHelper.DARK_NAME_SOFTEN_RATIO`) for comfortable
+ * readability on dark slate surfaces.
+ */
+fun softenColorForDarkText(color: Color): Color =
+    lerp(color, Color(0xFFF2F6FC), 0.22f)
+
+private fun shortestHueDelta(fromHue: Float, toHue: Float): Float {
+    val raw = ((toHue - fromHue) % 360f + 540f) % 360f - 180f
+    return raw
+}
+
+private fun colorToHsl(color: Color): FloatArray {
+    val r = color.red
+    val g = color.green
+    val b = color.blue
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val d = max - min
+    val l = (max + min) / 2f
+    val s = if (d == 0f) 0f else d / (1f - kotlin.math.abs(2f * l - 1f))
+    val h = when {
+        d == 0f -> 0f
+        max == r -> 60f * (((g - b) / d) % 6f)
+        max == g -> 60f * (((b - r) / d) + 2f)
+        else -> 60f * (((r - g) / d) + 4f)
+    }
+    return floatArrayOf((h + 360f) % 360f, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+}
+
+private fun hslToColor(h: Float, s: Float, l: Float, alpha: Float): Color {
+    val c = (1f - kotlin.math.abs(2f * l - 1f)) * s
+    val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
+    val m = l - c / 2f
+    val (r1, g1, b1) = when {
+        h < 60f -> Triple(c, x, 0f)
+        h < 120f -> Triple(x, c, 0f)
+        h < 180f -> Triple(0f, c, x)
+        h < 240f -> Triple(0f, x, c)
+        h < 300f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return Color(
+        red = (r1 + m).coerceIn(0f, 1f),
+        green = (g1 + m).coerceIn(0f, 1f),
+        blue = (b1 + m).coerceIn(0f, 1f),
+        alpha = alpha,
+    )
 }

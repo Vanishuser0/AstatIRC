@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +97,7 @@ private const val GOOGLE_CLOUD_KEY_URL = "https://console.cloud.google.com/apis/
 @Composable
 fun TranslatorSettingsRoute(
     onBack: () -> Unit,
+    highlightKey: String? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,6 +112,21 @@ fun TranslatorSettingsRoute(
     val windowMetrics = LocalAstatWindowMetrics.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val listState = rememberLazyListState()
+
+    var activeHighlightKey by remember(highlightKey) { mutableStateOf(highlightKey) }
+    LaunchedEffect(highlightKey) {
+        if (highlightKey != null) {
+            val targetIdx = when (highlightKey) {
+                "general_card" -> 2
+                "llm_card" -> 4
+                else -> 0
+            }
+            listState.animateScrollToItem(targetIdx)
+            kotlinx.coroutines.delay(1_800L)
+            activeHighlightKey = null
+        }
+    }
 
     var showProviderDialog by remember { mutableStateOf(false) }
     var showTargetLangDialog by remember { mutableStateOf(false) }
@@ -182,6 +200,7 @@ fun TranslatorSettingsRoute(
             contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxHeight()
                     .widthIn(max = windowMetrics.maxContentWidthDp.dp)
@@ -255,7 +274,7 @@ fun TranslatorSettingsRoute(
                     stringResource(R.string.translator_skip_languages_count, prefs.doNotTranslateLanguages.size)
                 }
 
-                SettingsCard {
+                SettingsCard(highlighted = activeHighlightKey == "general_card") {
                     TranslatorNavigationRow(
                         title = stringResource(R.string.translator_provider),
                         value = prefs.provider.displayName(),
@@ -475,7 +494,7 @@ fun TranslatorSettingsRoute(
             item(key = "llm_card") {
                 val effectiveModel = prefs.effectiveLlmModel()
                 val supportsTemp = LlmModelUtil.supportsTemperature(effectiveModel, prefs.llmPreset)
-                SettingsCard {
+                SettingsCard(highlighted = activeHighlightKey == "llm_card") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = stringResource(R.string.translator_llm_preset),
@@ -635,23 +654,49 @@ fun TranslatorSettingsRoute(
                     }
 
                     AnimatedVisibility(visible = prefs.llmUseContext) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = stringResource(R.string.translator_llm_context_size),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            AstatSegmentedControl(
-                                options = listOf(1, 3, 5, 7, 10).map { it to it.toString() },
-                                selectedOption = if (prefs.llmContextSize in listOf(1, 3, 5, 7, 10)) {
-                                    prefs.llmContextSize
-                                } else {
-                                    5
-                                },
-                                onSelect = { size ->
-                                    viewModel.updateTranslation { it.copy(llmContextSize = size) }
-                                },
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.translator_llm_context_auto),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.translator_llm_context_auto_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = prefs.llmUseContextInAutoTranslate,
+                                    onCheckedChange = { checked ->
+                                        viewModel.updateTranslation {
+                                            it.copy(llmUseContextInAutoTranslate = checked)
+                                        }
+                                    },
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.translator_llm_context_size),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                AstatSegmentedControl(
+                                    options = listOf(1, 3, 5, 7, 10).map { it to it.toString() },
+                                    selectedOption = if (prefs.llmContextSize in listOf(1, 3, 5, 7, 10)) {
+                                        prefs.llmContextSize
+                                    } else {
+                                        5
+                                    },
+                                    onSelect = { size ->
+                                        viewModel.updateTranslation { it.copy(llmContextSize = size) }
+                                    },
+                                )
+                            }
                         }
                     }
 

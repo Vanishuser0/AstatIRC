@@ -127,4 +127,94 @@
     <string name="translator_llm_default_badge">默认</string>
     <string name="translator_llm_free_badge">免费</string>
     <string name="translator_llm_temp_unsupported">当前推理模型由服务端自动管理温度参数</string>
+    <string name="translator_llm_context_auto">自动翻译时附带上下文</string>
+    <string name="translator_llm_context_auto_desc">整频道自动翻译时携带邻近消息上下文（会增加 Token 消耗与延迟）</string>
+
+    <!-- Settings Search -->
+    <string name="settings_search_hint">搜索设置项…</string>
+    <string name="settings_search_clear">清除搜索</string>
+    <string name="settings_search_live_matches">匹配结果</string>
+    <string name="settings_search_found_count">找到 %1$d 项</string>
+    <string name="settings_search_no_results">未找到匹配的设置项</string>
+    <string name="settings_breadcrumb_root">设置</string>
+
+    <!-- Content & Filters -->
+    <string name="settings_section_content_filters">内容过滤与文本净化</string>
+    <string name="settings_message_filters_title">消息正则过滤与静默忽略</string>
+    <string name="settings_message_filters_subtitle_on">已启用 · %1$d 条生效规则</string>
+    <string name="settings_message_filters_subtitle_off">未开启 · 已保存 %1$d 条</string>
+    <string name="settings_zalgo_filter">Zalgo 乱码字符净化</string>
+    <string name="settings_zalgo_filter_desc">自动清除昵称与消息中的堆叠组合变音乱码符号</string>
+    <string name="settings_pangu_on_send">发送时 Pangu 自动加空格</string>
+    <string name="settings_pangu_on_send_desc">自动在中日韩文字与英文/数字间添加空格（自动跳过 /命令 与代码块）</string>
+
+    <!-- Chat Interactions -->
+    <string name="settings_section_chat_interactions">聊天交互与效率</string>
+    <string name="settings_hide_keyboard_scroll">滑动消息时收起键盘</string>
+    <string name="settings_hide_keyboard_scroll_desc">浏览历史消息向上滑动时自动收起软键盘</string>
+    <string name="settings_confirm_open_link">打开外链前确认</string>
+    <string name="settings_confirm_open_link_desc">点击聊天链接前弹窗显示完整域名与 URL，防范钓鱼误点</string>
+    <string name="settings_confirm_send_command">发送斜杠命令前确认</string>
+    <string name="settings_confirm_send_command_desc">执行 IRC /命令 前弹出二次确认提示</string>
+    <string name="settings_composer_channel_hint">输入框显示当前频道名</string>
+    <string name="settings_composer_channel_hint_desc">在输入占位提示中显示当前 #频道，防止多频道发错消息</string>
+    <string name="settings_remember_clicked_replies">记住全部引用跳转栈</string>
+    <string name="settings_remember_clicked_replies_desc">连续点击引用向上追溯后，支持通过悬浮按钮逐级返回原位置</string>
+    <string name="settings_harmonize_nick_colors">动态色协调与暗色昵称柔化</string>
+    <string name="settings_harmonize_nick_colors_desc">将昵称色向当前主题/壁纸主色柔和协调，暗色模式更护眼</string>
+    <string name="settings_local_name_overrides">本地名称备注</string>
+    <string name="settings_local_name_overrides_count">%1$d 条备注</string>
+    <string name="settings_local_name_overrides_reset">重置</string>
+    <string name="settings_local_name_overrides_cleared">已清除全部本地备注</string>
+
+    <!-- Network & DNS -->
+    <string name="settings_section_network_dns">网络与 DNS 解析</string>
+    <string name="settings_dns_resolver">DNS 解析方式</string>
+    <string name="settings_dns_system">系统默认</string>
+    <string name="settings_dns_builtin_doh">内置 DoH</string>
+    <string name="settings_dns_custom_doh">自定义 DoH</string>
+    <string name="settings_dns_custom_doh_label">自定义 DoH 地址（英文逗号分隔 HTTPS）</string>
+    <string name="settings_dns_custom_doh_hint">https://dns.quad9.net/dns-query</string>
+    <string name="settings_dns_prefer_ipv6">优先使用 IPv6</string>
+    <string name="settings_dns_prefer_ipv6_desc">当前网络支持时优先解析并连接 IPv6 AAAA 记录</string>
+
+    <!-- Message Filters Screen -->
+    <string name="filters_title">消息过滤与静默忽略</string>
+    <string name="filters_back">返回</string>
+    <string name="filters_import">从剪贴板导入</string>
+    <string name="filters_export">导出至剪贴板</string>
+    <string name="filters_exported_toast">过滤规则已导出为 JSON 至剪贴板</string>
+    <string name="filters_imported_toast">已导入 %1$d 条生效过滤规则</string>
+    <string name="filters_import_failed_toast">剪贴板内容不是有效的过滤规则 JSON</string>
+    <string name="filters_master_enable">启用消息内容过滤</string>
+    <string name="filters_master_enable_desc">在频道中自动隐藏匹配规则的消息</string>
+    <string name="filters_enable_dm">在私聊中启用共享规则</string>
+    <string name="filters_enable_dm_desc">同时对一对一私聊会话应用全局共享过滤规则</string>
+    <string name="filters_section_shared">全局共享正则规则</string>
+    <string name="filters_section_channels">按频道专属规则</string>
+    <string name="filters_section_shadowban">静默忽略（ShadowBan）</string>
+    <string name="filters_add_btn">+ 添加</string>
+    <string name="filters_add_nick_btn">+ 添加昵称</string>
+    <string name="filters_empty_shared">暂无全局正则过滤规则</string>
+    <string name="filters_empty_channels">暂无频道专属规则或排除项</string>
+    <string name="filters_empty_shadowban">暂无本地静默忽略的用户</string>
+    <string name="filters_channel_summary_rules">%1$d 条规则</string>
+    <string name="filters_channel_summary_excluded">已排除全局共享规则</string>
+    <string name="filters_channel_summary_both">%1$d 条规则 · 已排除共享规则</string>
+    <string name="filters_dialog_add_title">添加正则过滤规则</string>
+    <string name="filters_dialog_edit_title">编辑正则过滤规则</string>
+    <string name="filters_dialog_pattern_label">正则表达式</string>
+    <string name="filters_dialog_pattern_hint">例如 (?i)airdrop|spam_bot</string>
+    <string name="filters_dialog_case_insensitive">忽略大小写 (Aa)</string>
+    <string name="filters_dialog_save">保存</string>
+    <string name="filters_dialog_delete">删除</string>
+    <string name="filters_dialog_cancel">取消</string>
+    <string name="filters_dialog_shadowban_title">本地静默忽略用户</string>
+    <string name="filters_dialog_shadowban_hint">输入要本地隐藏发言的昵称</string>
+    <string name="filters_dialog_channel_title">频道规则：%1$s</string>
+    <string name="filters_dialog_exclude_shared">此频道排除全局共享规则</string>
+    <string name="filters_clear_all">清空全部过滤规则</string>
+    <string name="filters_clear_all_confirm_title">清空全部过滤规则？</string>
+    <string name="filters_clear_all_confirm_body">这将清除所有全局规则、频道专属规则、排除项和静默忽略名单。</string>
+    <string name="filters_clear_all_confirm_btn">清空</string>
 </resources>

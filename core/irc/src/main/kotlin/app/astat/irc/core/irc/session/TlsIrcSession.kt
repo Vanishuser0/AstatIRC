@@ -2,6 +2,8 @@ package app.astat.irc.core.irc.session
 
 import app.astat.irc.core.irc.auth.ScramSha256Authenticator
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.net.HostAddressResolver
+import app.astat.irc.core.irc.net.SystemHostAddressResolver
 import app.astat.irc.core.irc.protocol.ChanModesSpec
 import app.astat.irc.core.irc.protocol.IrcMessageParser
 import app.astat.irc.core.irc.protocol.IrcModeParser
@@ -66,6 +68,7 @@ class TlsIrcSession(
     override val config: IrcServerConfig,
     private val parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clientCertificateProvider: ClientCertificateProvider = NoOpClientCertificateProvider,
+    private val hostAddressResolver: HostAddressResolver = SystemHostAddressResolver,
     private val latestMessageTimestampProvider: suspend () -> Long? = { null },
 ) : IrcSession {
 
@@ -428,13 +431,7 @@ class TlsIrcSession(
     }
 
     private suspend fun createSocket(): Socket {
-        val rawAddresses = InetAddress.getAllByName(config.host)
-        val orderedAddresses = rawAddresses.sortedBy { addr ->
-            when (addr) {
-                is Inet4Address -> 0
-                else -> 1
-            }
-        }
+        val orderedAddresses = hostAddressResolver.resolve(config.host)
         if (orderedAddresses.isEmpty()) {
             throw IllegalStateException("DNS returned no addresses for ${config.host}")
         }

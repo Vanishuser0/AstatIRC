@@ -14,9 +14,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -32,14 +36,20 @@ import app.astat.irc.core.designsystem.component.AstatAvatarBadge
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.format.ZalgoSanitizer
 import app.astat.irc.core.model.ChannelMember
+import app.astat.irc.core.model.LocalNameOverrides
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MembersSheet(
     members: List<ChannelMember>,
+    serverId: String = "",
+    localNameOverrides: LocalNameOverrides = LocalNameOverrides(),
+    zalgoFilterEnabled: Boolean = false,
     onDismiss: () -> Unit,
     onStartDirectMessage: (String) -> Unit,
+    onEditNickAlias: ((String) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val uniqueMembers = remember(members) {
@@ -84,7 +94,14 @@ fun MembersSheet(
                             MemberSectionHeader(stringResource(R.string.chat_role_ops), ops.size)
                         }
                         itemsIndexed(ops, key = { _, m -> "op_${m.nick}" }) { idx, member ->
-                            MemberRow(member, showDivider = idx < ops.lastIndex, onStartDirectMessage)
+                            MemberRow(
+                                member = member,
+                                localAlias = localNameOverrides.nickAliasOrNull(serverId, member.nick),
+                                zalgoFilterEnabled = zalgoFilterEnabled,
+                                showDivider = idx < ops.lastIndex,
+                                onStartDirectMessage = onStartDirectMessage,
+                                onEditNickAlias = onEditNickAlias,
+                            )
                         }
                     }
                     if (voiced.isNotEmpty()) {
@@ -92,7 +109,14 @@ fun MembersSheet(
                             MemberSectionHeader(stringResource(R.string.chat_role_voice), voiced.size)
                         }
                         itemsIndexed(voiced, key = { _, m -> "voice_${m.nick}" }) { idx, member ->
-                            MemberRow(member, showDivider = idx < voiced.lastIndex, onStartDirectMessage)
+                            MemberRow(
+                                member = member,
+                                localAlias = localNameOverrides.nickAliasOrNull(serverId, member.nick),
+                                zalgoFilterEnabled = zalgoFilterEnabled,
+                                showDivider = idx < voiced.lastIndex,
+                                onStartDirectMessage = onStartDirectMessage,
+                                onEditNickAlias = onEditNickAlias,
+                            )
                         }
                     }
                     if (regular.isNotEmpty()) {
@@ -100,7 +124,14 @@ fun MembersSheet(
                             MemberSectionHeader(stringResource(R.string.chat_role_members), regular.size)
                         }
                         itemsIndexed(regular, key = { _, m -> "reg_${m.nick}" }) { idx, member ->
-                            MemberRow(member, showDivider = idx < regular.lastIndex, onStartDirectMessage)
+                            MemberRow(
+                                member = member,
+                                localAlias = localNameOverrides.nickAliasOrNull(serverId, member.nick),
+                                zalgoFilterEnabled = zalgoFilterEnabled,
+                                showDivider = idx < regular.lastIndex,
+                                onStartDirectMessage = onStartDirectMessage,
+                                onEditNickAlias = onEditNickAlias,
+                            )
                         }
                     }
                 }
@@ -122,10 +153,16 @@ private fun MemberSectionHeader(title: String, count: Int) {
 @Composable
 private fun MemberRow(
     member: ChannelMember,
+    localAlias: String?,
+    zalgoFilterEnabled: Boolean,
     showDivider: Boolean,
     onStartDirectMessage: (String) -> Unit,
+    onEditNickAlias: ((String) -> Unit)?,
 ) {
     val astatColors = LocalAstatColors.current
+    val cleanNick = remember(member.nick, zalgoFilterEnabled) {
+        if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(member.nick) else member.nick
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -134,7 +171,7 @@ private fun MemberRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AstatAvatarBadge(
-                label = member.nick,
+                label = localAlias ?: cleanNick,
                 colorSeed = IrcTextFormatter.nickColorSeed(member.nick),
                 size = 40.dp,
                 showOnlineDot = !member.isAway,
@@ -142,11 +179,20 @@ private fun MemberRow(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${member.prefixSymbol}${member.nick}",
+                    text = "${member.prefixSymbol}${localAlias ?: cleanNick}",
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!localAlias.isNullOrBlank()) {
+                    Text(
+                        text = cleanNick,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (member.isAway) {
                     Text(
                         text = stringResource(R.string.chat_member_away),
@@ -155,7 +201,16 @@ private fun MemberRow(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            if (onEditNickAlias != null) {
+                IconButton(onClick = { onEditNickAlias(member.nick) }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.chat_action_set_local_name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
             FilledTonalButton(
                 onClick = { onStartDirectMessage(member.nick) },
                 shape = CircleShape,

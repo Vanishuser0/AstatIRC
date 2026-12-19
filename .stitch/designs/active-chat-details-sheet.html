@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — Message &amp; IRCv3 Details</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#b1c5ff",
+            "tertiary": "#ffb691",
+            "on-background": "#e1e2ed",
+            "error-container": "#93000a",
+            "secondary": "#bbc7dc",
+            "inverse-primary": "#0056d0",
+            "surface-dim": "#11131b",
+            "on-primary-fixed": "#001847",
+            "surface-tint": "#b1c5ff",
+            "on-surface": "#e1e2ed",
+            "on-tertiary": "#552000",
+            "tertiary-fixed-dim": "#ffb691",
+            "secondary-container": "#3c4759",
+            "surface-container-low": "#191b23",
+            "on-primary": "#002c72",
+            "signal-emerald": "#22C55E",
+            "surface-container": "#1d1f27",
+            "crisp-frost-ink": "#F2F6FC",
+            "alert-crimson": "#EF4444",
+            "inverse-surface": "#e1e2ed",
+            "obsidian-slate-canvas": "#0B121B",
+            "on-secondary-fixed-variant": "#3c4759",
+            "on-tertiary-fixed": "#341100",
+            "mention-amber": "#F59E0B",
+            "secondary-fixed-dim": "#bbc7dc",
+            "outline-variant": "#424654",
+            "midnight-harbor-surface": "#131D2A",
+            "on-surface-variant": "#c2c6d7",
+            "steel-slate-muted": "#8BA0B8",
+            "tertiary-fixed": "#ffdbcb",
+            "primary-fixed": "#dae2ff",
+            "on-secondary": "#253142",
+            "surface": "#11131b",
+            "surface-bright": "#373941",
+            "elevated-slate-glass": "#182434",
+            "surface-variant": "#32343d",
+            "on-secondary-container": "#aab6cb",
+            "outline": "#8c90a0",
+            "on-error-container": "#ffdad6",
+            "cobalt-signal-blue": "#2F6FED",
+            "whisper-divider": "#1D2B3B",
+            "tertiary-container": "#c45400",
+            "on-tertiary-fixed-variant": "#793100",
+            "cobalt-highlight-text": "#EBF2FF",
+            "error": "#ffb4ab",
+            "surface-container-lowest": "#0c0e15",
+            "on-secondary-fixed": "#101c2c",
+            "surface-container-high": "#272a32",
+            "on-primary-container": "#ffffff",
+            "primary-container": "#2f6fed",
+            "primary-fixed-dim": "#b1c5ff",
+            "secondary-fixed": "#d7e3f9",
+            "on-error": "#690005",
+            "on-primary-fixed-variant": "#0040a0",
+            "incoming-bubble-slate": "#162230",
+            "on-tertiary-container": "#ffffff",
+            "surface-container-highest": "#32343d",
+            "inverse-on-surface": "#2e3038",
+            "background": "#11131b"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "16px",
+            "space-xl": "24px",
+            "space-sm": "6px",
+            "space-xs": "3px",
+            "space-md": "12px",
+            "gutter": "12px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "headline-lg": ["Space Grotesk"],
+            "headline-md": ["Space Grotesk"],
+            "label-md": ["JetBrains Mono"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-lg": ["JetBrains Mono"],
+            "headline-sm": ["Space Grotesk"],
+            "label-sm": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased selection:bg-cobalt-signal-blue/30 selection:text-crisp-frost-ink overflow-hidden h-screen w-screen relative">
+<!-- Background Active Chat Screen (#ircv3-spec on Libera.Chat) -->
+<div aria-hidden="true" class="absolute inset-0 flex flex-col bg-obsidian-slate-canvas opacity-45 pointer-events-none select-none">
+<!-- Dimmed Top Channel Bar -->
+<header class="px-4 py-3 mt-2 mx-4 rounded-lg bg-elevated-slate-glass/80 backdrop-blur-md flex items-center justify-between shadow-lg">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" data-icon="terminal">terminal</span>
+<div>
+<div class="font-headline-sm text-headline-sm text-crisp-frost-ink flex items-center gap-2">
+<span>#ircv3-spec</span>
+<span class="w-2 h-2 rounded-full bg-signal-emerald"></span>
+</div>
+<p class="font-label-sm text-label-sm text-steel-slate-muted">Libera.Chat · 142 users</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted" data-icon="done_all">done_all</span>
+</header>
+<!-- Dimmed Chat Stream -->
+<main class="flex-1 px-4 pt-6 space-y-4 overflow-hidden">
+<div class="flex items-start gap-3">
+<div class="w-8 h-8 rounded-full bg-incoming-bubble-slate flex items-center justify-center font-label-md text-label-md text-primary shrink-0">k</div>
+<div class="space-y-1">
+<div class="flex items-baseline gap-2">
+<span class="font-body-sm text-body-sm font-semibold text-crisp-frost-ink">kestrel</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">23:13</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">Does chathistory preserve +draft/reply references on ZNC playback?</p>
+</div>
+</div>
+<div class="flex items-start gap-3 bg-incoming-bubble-slate/70 p-2.5 rounded-DEFAULT border border-cobalt-signal-blue/40">
+<div class="w-8 h-8 rounded-full bg-cobalt-signal-blue/20 flex items-center justify-center font-label-md text-label-md text-primary shrink-0">s</div>
+<div class="space-y-1">
+<div class="flex items-baseline gap-2">
+<span class="font-body-sm text-body-sm font-semibold text-primary">sora</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">23:14</span>
+</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">Yes, server-time and msgid tags survive chathistory backfill across reconnects.</p>
+</div>
+</div>
+</main>
+</div>
+<!-- Modal Backdrop -->
+<div class="fixed inset-0 bg-obsidian-slate-canvas/70 backdrop-blur-sm z-40 flex items-end justify-center">
+<!-- Modal Bottom Sheet -->
+<section aria-labelledby="sheet-title" aria-modal="true" class="w-full max-w-2xl bg-midnight-harbor-surface rounded-t-[28px] border-t border-x border-outline-variant/40 shadow-2xl flex flex-col max-h-[795px] z-50" role="dialog">
+<!-- Drag Handle Pill -->
+<div class="pt-3 pb-1 flex justify-center shrink-0">
+<div class="w-10 h-1 rounded-full bg-steel-slate-muted/40"></div>
+</div>
+<!-- Sheet Header -->
+<header class="px-5 pt-2 pb-4 flex items-center justify-between border-b border-whisper-divider shrink-0">
+<h1 class="font-headline-md text-headline-md text-crisp-frost-ink tracking-tight" id="sheet-title">Message Details</h1>
+<div class="flex items-center gap-2">
+<button class="bg-elevated-slate-glass hover:bg-surface-container-high text-crisp-frost-ink border border-whisper-divider font-label-md text-label-md rounded-full px-3.5 py-2 flex items-center gap-1.5 transition-all active:scale-95" id="btn-export-json" type="button">
+<span class="material-symbols-outlined text-base text-primary" data-icon="data_object">data_object</span>
+<span>Export JSON</span>
+</button>
+<button aria-label="Copy Raw" class="w-9 h-9 rounded-full bg-elevated-slate-glass hover:bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink border border-whisper-divider flex items-center justify-center transition-all active:scale-95" id="btn-copy-raw-header" title="Copy Raw" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="content_copy">content_copy</span>
+</button>
+</div>
+</header>
+<!-- Scrollable Sheet Content -->
+<div class="flex-1 overflow-y-auto no-scrollbar px-5 py-5 space-y-6">
+<!-- 1) METADATA Section Card -->
+<section aria-labelledby="meta-heading" class="space-y-2.5">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider px-1" id="meta-heading">METADATA</h2>
+<div class="bg-obsidian-slate-canvas/60 border border-whisper-divider rounded-DEFAULT divide-y divide-whisper-divider overflow-hidden">
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="font-body-sm text-body-sm text-steel-slate-muted shrink-0">Message ID</span>
+<span class="font-label-md text-label-md text-crisp-frost-ink text-right">msg-9f2a8c1e</span>
+</div>
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="font-body-sm text-body-sm text-steel-slate-muted shrink-0">Server</span>
+<span class="font-body-sm text-body-sm text-crisp-frost-ink font-medium text-right">Libera.Chat</span>
+</div>
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="font-body-sm text-body-sm text-steel-slate-muted shrink-0">Channel</span>
+<span class="font-label-md text-label-md text-primary text-right">#ircv3-spec</span>
+</div>
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="font-body-sm text-body-sm text-steel-slate-muted shrink-0">Sender</span>
+<span class="font-body-sm text-body-sm text-crisp-frost-ink text-right">sora <span class="text-steel-slate-muted">(Local alias: Sora Dev)</span></span>
+</div>
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="font-body-sm text-body-sm text-steel-slate-muted shrink-0">Timestamp</span>
+<span class="font-label-md text-label-md text-crisp-frost-ink tabular-nums text-right">2026-12-19 23:14:08.412 UTC · 1797693248412</span>
+</div>
+</div>
+</section>
+<!-- 2) IRCV3 TAGS Section Card -->
+<section aria-labelledby="tags-heading" class="space-y-2.5">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider px-1" id="tags-heading">IRCV3 TAGS</h2>
+<div class="bg-obsidian-slate-canvas/60 border border-whisper-divider rounded-DEFAULT divide-y divide-whisper-divider overflow-hidden">
+<button class="copy-row w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-elevated-slate-glass/70 transition-colors text-left group" data-copy-value="msg-9f2a8c1e" type="button">
+<span class="font-label-md text-label-md text-primary shrink-0">@msgid</span>
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="font-label-md text-label-md text-crisp-frost-ink truncate">msg-9f2a8c1e</span>
+<span class="material-symbols-outlined text-sm text-steel-slate-muted group-hover:text-crisp-frost-ink shrink-0" data-icon="content_copy">content_copy</span>
+</div>
+</button>
+<button class="copy-row w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-elevated-slate-glass/70 transition-colors text-left group" data-copy-value="2026-12-19T23:14:08.412Z" type="button">
+<span class="font-label-md text-label-md text-primary shrink-0">@time</span>
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="font-label-md text-label-md text-crisp-frost-ink tabular-nums truncate">2026-12-19T23:14:08.412Z</span>
+<span class="material-symbols-outlined text-sm text-steel-slate-muted group-hover:text-crisp-frost-ink shrink-0" data-icon="content_copy">content_copy</span>
+</div>
+</button>
+<button class="copy-row w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-elevated-slate-glass/70 transition-colors text-left group" data-copy-value="sora-dev" type="button">
+<span class="font-label-md text-label-md text-primary shrink-0">@account</span>
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="font-label-md text-label-md text-crisp-frost-ink truncate">sora-dev</span>
+<span class="material-symbols-outlined text-sm text-steel-slate-muted group-hover:text-crisp-frost-ink shrink-0" data-icon="content_copy">content_copy</span>
+</div>
+</button>
+<button class="copy-row w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-elevated-slate-glass/70 transition-colors text-left group" data-copy-value="msg-7b1e4a0c" type="button">
+<span class="font-label-md text-label-md text-primary shrink-0">@+draft/reply</span>
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="font-label-md text-label-md text-crisp-frost-ink truncate">msg-7b1e4a0c</span>
+<span class="material-symbols-outlined text-sm text-steel-slate-muted group-hover:text-crisp-frost-ink shrink-0" data-icon="content_copy">content_copy</span>
+</div>
+</button>
+<button class="copy-row w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-elevated-slate-glass/70 transition-colors text-left group" data-copy-value="znc-playback-049" type="button">
+<span class="font-label-md text-label-md text-primary shrink-0">@batch</span>
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="font-label-md text-label-md text-crisp-frost-ink truncate">znc-playback-049</span>
+<span class="material-symbols-outlined text-sm text-steel-slate-muted group-hover:text-crisp-frost-ink shrink-0" data-icon="content_copy">content_copy</span>
+</div>
+</button>
+</div>
+</section>
+<!-- 3) RAW IRCV3 FRAME Section -->
+<section aria-labelledby="raw-heading" class="space-y-2.5">
+<h2 class="font-label-sm text-label-sm text-steel-slate-muted tracking-wider px-1" id="raw-heading">RAW IRCV3 FRAME</h2>
+<div class="bg-obsidian-slate-canvas border border-whisper-divider rounded-DEFAULT p-4 relative">
+<button aria-label="Copy raw IRCv3 frame" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-elevated-slate-glass hover:bg-surface-container-high text-steel-slate-muted hover:text-crisp-frost-ink border border-whisper-divider flex items-center justify-center transition-all active:scale-95" id="btn-copy-raw-frame" type="button">
+<span class="material-symbols-outlined text-base" data-icon="content_copy">content_copy</span>
+</button>
+<pre class="font-label-md text-label-md text-on-surface-variant whitespace-pre-wrap break-all pr-10 leading-relaxed" id="raw-ircv3-line">@msgid=msg-9f2a8c1e;time=2026-12-19T23:14:08.412Z;account=sora-dev;+draft/reply=msg-7b1e4a0c;batch=znc-playback-049 :sora!~sora@libera/staff/sora-dev PRIVMSG #ircv3-spec :Yes, server-time and msgid tags survive chathistory backfill across reconnects.</pre>
+</div>
+</section>
+<!-- 4) Quick Footer Actions -->
+<footer class="pt-1 pb-4 grid grid-cols-2 gap-3">
+<button class="min-h-[44px] px-4 py-2.5 rounded-full bg-elevated-slate-glass hover:bg-surface-container-high text-crisp-frost-ink border border-whisper-divider font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg text-steel-slate-muted" data-icon="filter_alt">filter_alt</span>
+<span>Add to Filter</span>
+</button>
+<button class="min-h-[44px] px-4 py-2.5 rounded-full bg-alert-crimson/10 hover:bg-alert-crimson/20 text-alert-crimson border border-alert-crimson/30 font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="block">block</span>
+<span>ShadowBan Sender</span>
+</button>
+</footer>
+</div>
+</section>
+</div>
+<!-- Subtle Copy Toast -->
+<div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-elevated-slate-glass border border-cobalt-signal-blue/40 text-crisp-frost-ink font-label-md text-label-md shadow-xl opacity-0 pointer-events-none transition-opacity duration-200" id="copy-toast">
+    Copied to clipboard
+  </div>
+<script>
+    (function () {
+      const toast = document.getElementById('copy-toast');
+      let toastTimer;
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 1600);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        showToast(label || 'Copied to clipboard');
+      }
+
+      document.querySelectorAll('.copy-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-copy-value');
+          copyText(val, 'Copied: ' + val);
+        });
+      });
+
+      const rawLine = document.getElementById('raw-ircv3-line').textContent.trim();
+      document.getElementById('btn-copy-raw-frame').addEventListener('click', () => copyText(rawLine, 'Copied raw IRCv3 frame'));
+      document.getElementById('btn-copy-raw-header').addEventListener('click', () => copyText(rawLine, 'Copied raw IRCv3 frame'));
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const payload = {
+          msgid: 'msg-9f2a8c1e',
+          server: 'Libera.Chat',
+          channel: '#ircv3-spec',
+          sender: 'sora',
+          tags: {
+            msgid: 'msg-9f2a8c1e',
+            time: '2026-12-19T23:14:08.412Z',
+            account: 'sora-dev',
+            '+draft/reply': 'msg-7b1e4a0c',
+            batch: 'znc-playback-049'
+          }
+        };
+        copyText(JSON.stringify(payload, null, 2), 'Exported JSON copied');
+      });
+    })();
+  </script>
+</body></html>

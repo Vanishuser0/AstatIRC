@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Message Filters — AstatIRC</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "obsidian-slate-canvas": "#0B121B",
+            "on-primary-fixed-variant": "#0040a0",
+            "on-secondary": "#253142",
+            "surface-variant": "#32343d",
+            "primary-container": "#2f6fed",
+            "on-primary-fixed": "#001847",
+            "surface-container-high": "#272a32",
+            "outline-variant": "#424654",
+            "error-container": "#93000a",
+            "on-secondary-fixed-variant": "#3c4759",
+            "surface-tint": "#b1c5ff",
+            "surface-container-low": "#191b23",
+            "on-secondary-container": "#aab6cb",
+            "on-error-container": "#ffdad6",
+            "background": "#11131b",
+            "secondary-fixed-dim": "#bbc7dc",
+            "alert-crimson": "#EF4444",
+            "elevated-slate-glass": "#182434",
+            "on-error": "#690005",
+            "signal-emerald": "#22C55E",
+            "cobalt-signal-blue": "#2F6FED",
+            "cobalt-highlight-text": "#EBF2FF",
+            "primary": "#b1c5ff",
+            "inverse-primary": "#0056d0",
+            "incoming-bubble-slate": "#162230",
+            "tertiary-fixed": "#ffdbcb",
+            "whisper-divider": "#1D2B3B",
+            "inverse-surface": "#e1e2ed",
+            "inverse-on-surface": "#2e3038",
+            "surface-container-lowest": "#0c0e15",
+            "midnight-harbor-surface": "#131D2A",
+            "on-primary": "#002c72",
+            "surface-container": "#1d1f27",
+            "outline": "#8c90a0",
+            "surface-container-highest": "#32343d",
+            "on-secondary-fixed": "#101c2c",
+            "error": "#ffb4ab",
+            "on-tertiary": "#552000",
+            "surface-dim": "#11131b",
+            "tertiary-container": "#c45400",
+            "primary-fixed": "#dae2ff",
+            "on-background": "#e1e2ed",
+            "steel-slate-muted": "#8BA0B8",
+            "on-tertiary-container": "#ffffff",
+            "secondary-fixed": "#d7e3f9",
+            "secondary-container": "#3c4759",
+            "secondary": "#bbc7dc",
+            "tertiary-fixed-dim": "#ffb691",
+            "surface": "#11131b",
+            "primary-fixed-dim": "#b1c5ff",
+            "on-surface-variant": "#c2c6d7",
+            "on-surface": "#e1e2ed",
+            "mention-amber": "#F59E0B",
+            "surface-bright": "#373941",
+            "on-tertiary-fixed": "#341100",
+            "on-primary-container": "#ffffff",
+            "crisp-frost-ink": "#F2F6FC",
+            "on-tertiary-fixed-variant": "#793100",
+            "tertiary": "#ffb691"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "3px",
+            "gutter": "12px",
+            "space-lg": "16px",
+            "space-md": "12px",
+            "margin": "16px",
+            "space-sm": "6px",
+            "space-xl": "24px"
+          },
+          "fontFamily": {
+            "label-md": ["JetBrains Mono"],
+            "label-sm": ["JetBrains Mono"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-lg": ["Space Grotesk"],
+            "headline-md": ["Space Grotesk"],
+            "headline-sm": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-lg": ["JetBrains Mono"],
+            "body-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+    .glass-specular-top {
+      box-shadow: inset 0 0.5px 0 0 rgba(255, 255, 255, 0.22), 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+    }
+    .card-whisper-border {
+      border: 0.5px solid #223346;
+    }
+    .whisper-hairline {
+      height: 0.5px;
+      background-color: #1D2B3B;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md antialiased min-h-screen selection:bg-cobalt-signal-blue/30 selection:text-cobalt-highlight-text">
+<!-- Top App Bar (Floating Translucent Glass Island) -->
+<header class="fixed top-0 left-0 right-0 z-50 mx-4 mt-2 rounded-lg bg-elevated-slate-glass/80 backdrop-blur-md glass-specular-top">
+<div class="max-w-2xl mx-auto flex items-center justify-between px-3 py-2.5">
+<div class="flex items-center gap-2">
+<button aria-label="Go back" class="w-11 h-11 flex items-center justify-center rounded-full text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="arrow_back">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-crisp-frost-ink tracking-tight">Message Filters</h1>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Import filters" class="w-11 h-11 flex items-center justify-center rounded-full text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all duration-200" title="Import filters" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="file_download">file_download</span>
+</button>
+<button aria-label="Export filters" class="w-11 h-11 flex items-center justify-center rounded-full text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all duration-200" title="Export filters" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="file_upload">file_upload</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Scrollable Content -->
+<main class="max-w-2xl mx-auto px-4 pt-24 pb-12 space-y-6">
+<!-- 2. Top Master Toggle Card -->
+<section class="bg-midnight-harbor-surface rounded-DEFAULT card-whisper-border overflow-hidden">
+<!-- Row 1 -->
+<div class="flex items-center justify-between px-4 py-3.5 gap-4">
+<div class="min-w-0">
+<p class="font-body-lg text-body-lg font-medium text-crisp-frost-ink">Enable Message Filters</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Hide matching messages across channels</p>
+</div>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-cobalt-signal-blue transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-toggle="true" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow-sm transition duration-200 translate-x-6"></span>
+</button>
+</div>
+<div class="whisper-hairline ml-4"></div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between px-4 py-3.5 gap-4">
+<div class="min-w-0">
+<p class="font-body-lg text-body-lg font-medium text-crisp-frost-ink">Apply in Direct Messages</p>
+<p class="font-body-sm text-body-sm text-steel-slate-muted mt-0.5">Also filter 1-on-1 private queries</p>
+</div>
+<button aria-checked="false" class="toggle-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-surface-container-high border border-outline-variant/40 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-toggle="false" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-steel-slate-muted shadow-sm transition duration-200 translate-x-1"></span>
+</button>
+</div>
+</section>
+<!-- 3. Section: SHARED REGEX FILTERS -->
+<section class="space-y-2.5">
+<div class="flex items-center justify-between px-1">
+<h2 class="font-label-md text-label-md uppercase tracking-wider text-steel-slate-muted">SHARED REGEX FILTERS</h2>
+<button class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-elevated-slate-glass hover:bg-surface-container-high text-primary font-label-md text-label-md card-whisper-border active:scale-95 transition-all duration-150" id="add-regex-btn" type="button">
+<span>+ Add</span>
+</button>
+</div>
+<div class="bg-midnight-harbor-surface rounded-DEFAULT card-whisper-border overflow-hidden">
+<!-- Row 1 -->
+<div class="flex items-center justify-between px-4 py-3.5 gap-3">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<code class="font-label-lg text-label-lg text-crisp-frost-ink truncate">(?i)airdrop|crypto.*bot</code>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-cobalt-signal-blue/20 text-cobalt-highlight-text border border-cobalt-signal-blue/40 font-label-sm text-label-sm">Aa</span>
+</div>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-cobalt-signal-blue transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-toggle="true" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow-sm transition duration-200 translate-x-6"></span>
+</button>
+</div>
+<div class="whisper-hairline ml-4"></div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between px-4 py-3.5 gap-3">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<code class="font-label-lg text-label-lg text-crisp-frost-ink truncate">^\[GitHub\].*pushed</code>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-cobalt-signal-blue/20 text-cobalt-highlight-text border border-cobalt-signal-blue/40 font-label-sm text-label-sm">Aa</span>
+</div>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-cobalt-signal-blue transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-toggle="true" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-crisp-frost-ink shadow-sm transition duration-200 translate-x-6"></span>
+</button>
+</div>
+<div class="whisper-hairline ml-4"></div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between px-4 py-3.5 gap-3">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<code class="font-label-lg text-label-lg text-steel-slate-muted truncate">spam_promo_\d+</code>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-high text-steel-slate-muted border border-outline-variant/30 font-label-sm text-label-sm">Aa</span>
+</div>
+<button aria-checked="false" class="toggle-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-surface-container-high border border-outline-variant/40 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-toggle="false" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-steel-slate-muted shadow-sm transition duration-200 translate-x-1"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- 4. Section: CHANNEL FILTERS -->
+<section class="space-y-2.5">
+<div class="flex items-center justify-between px-1">
+<h2 class="font-label-md text-label-md uppercase tracking-wider text-steel-slate-muted">CHANNEL FILTERS</h2>
+</div>
+<div class="bg-midnight-harbor-surface rounded-DEFAULT card-whisper-border overflow-hidden">
+<!-- Row 1 -->
+<button class="w-full flex items-center justify-between px-4 py-3.5 gap-4 text-left hover:bg-elevated-slate-glass/50 active:bg-elevated-slate-glass transition-colors duration-150" type="button">
+<div class="min-w-0">
+<p class="font-body-lg text-body-lg font-medium text-crisp-frost-ink">#libera</p>
+<p class="font-label-md text-label-md text-steel-slate-muted mt-0.5">2 rules</p>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted text-[20px]" data-icon="chevron_right">chevron_right</span>
+</button>
+<div class="whisper-hairline ml-4"></div>
+<!-- Row 2 -->
+<button class="w-full flex items-center justify-between px-4 py-3.5 gap-4 text-left hover:bg-elevated-slate-glass/50 active:bg-elevated-slate-glass transition-colors duration-150" type="button">
+<div class="min-w-0">
+<p class="font-body-lg text-body-lg font-medium text-crisp-frost-ink">#rust</p>
+<p class="font-label-md text-label-md text-steel-slate-muted mt-0.5">Shared filters excluded</p>
+</div>
+<span class="material-symbols-outlined text-steel-slate-muted text-[20px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+</section>
+<!-- 5. Section: SHADOWBAN (LOCAL IGNORE) -->
+<section class="space-y-2.5">
+<div class="flex items-center justify-between px-1">
+<h2 class="font-label-md text-label-md uppercase tracking-wider text-steel-slate-muted">SHADOWBAN (LOCAL IGNORE)</h2>
+<button class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-elevated-slate-glass hover:bg-surface-container-high text-primary font-label-md text-label-md card-whisper-border active:scale-95 transition-all duration-150" id="add-nick-btn" type="button">
+<span>+ Add Nick</span>
+</button>
+</div>
+<div class="bg-midnight-harbor-surface rounded-DEFAULT card-whisper-border overflow-hidden" id="shadowban-list">
+<!-- Row 1 -->
+<div class="shadowban-row flex items-center justify-between px-4 py-3 gap-3">
+<code class="font-label-lg text-label-lg text-crisp-frost-ink truncate">spam_bot_42</code>
+<button aria-label="Remove spam_bot_42" class="remove-nick-btn w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-steel-slate-muted hover:text-alert-crimson hover:bg-surface-container-high active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+<div class="whisper-hairline ml-4"></div>
+<!-- Row 2 -->
+<div class="shadowban-row flex items-center justify-between px-4 py-3 gap-3">
+<code class="font-label-lg text-label-lg text-crisp-frost-ink truncate">troll_nick</code>
+<button aria-label="Remove troll_nick" class="remove-nick-btn w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-steel-slate-muted hover:text-alert-crimson hover:bg-surface-container-high active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+</div>
+</section>
+<!-- 6. Bottom Action -->
+<section class="pt-2">
+<button class="w-full min-h-[44px] py-3 px-4 rounded-DEFAULT border border-alert-crimson/40 text-alert-crimson font-body-md text-body-md font-medium hover:bg-alert-crimson/10 active:scale-[0.99] transition-all duration-150" id="clear-all-btn" type="button">
+        Clear All Filters
+      </button>
+</section>
+</main>
+<script>
+    document.querySelectorAll('.toggle-switch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const knob = btn.querySelector('span');
+
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-high', 'border', 'border-outline-variant/40');
+          btn.classList.add('bg-cobalt-signal-blue');
+          knob.classList.remove('translate-x-1', 'bg-steel-slate-muted');
+          knob.classList.add('translate-x-6', 'bg-crisp-frost-ink');
+        } else {
+          btn.classList.remove('bg-cobalt-signal-blue');
+          btn.classList.add('bg-surface-container-high', 'border', 'border-outline-variant/40');
+          knob.classList.remove('translate-x-6', 'bg-crisp-frost-ink');
+          knob.classList.add('translate-x-1', 'bg-steel-slate-muted');
+        }
+      });
+    });
+
+    document.querySelectorAll('.remove-nick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('.shadowban-row');
+        const next = row.nextElementSibling;
+        const prev = row.previousElementSibling;
+        if (next && next.classList.contains('whisper-hairline')) {
+          next.remove();
+        } else if (prev && prev.classList.contains('whisper-hairline')) {
+          prev.remove();
+        }
+        row.remove();
+      });
+    });
+  </script>
+</body></html>

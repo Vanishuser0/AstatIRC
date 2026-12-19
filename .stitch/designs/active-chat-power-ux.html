@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AstatIRC — #ircv3-spec</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary": "#552000",
+            "secondary-fixed-dim": "#bbc7dc",
+            "cobalt-signal-blue": "#2F6FED",
+            "primary-fixed-dim": "#b1c5ff",
+            "secondary-fixed": "#d7e3f9",
+            "signal-emerald": "#22C55E",
+            "obsidian-slate-canvas": "#0B121B",
+            "inverse-surface": "#e1e2ed",
+            "cobalt-highlight-text": "#EBF2FF",
+            "on-primary-fixed-variant": "#0040a0",
+            "inverse-on-surface": "#2e3038",
+            "on-surface-variant": "#c2c6d7",
+            "surface-dim": "#11131b",
+            "error-container": "#93000a",
+            "tertiary": "#ffb691",
+            "surface-tint": "#b1c5ff",
+            "surface": "#11131b",
+            "secondary": "#bbc7dc",
+            "outline": "#8c90a0",
+            "on-surface": "#e1e2ed",
+            "whisper-divider": "#1D2B3B",
+            "on-secondary": "#253142",
+            "tertiary-fixed-dim": "#ffb691",
+            "surface-container": "#1d1f27",
+            "background": "#11131b",
+            "error": "#ffb4ab",
+            "on-primary-fixed": "#001847",
+            "on-error-container": "#ffdad6",
+            "surface-container-low": "#191b23",
+            "on-tertiary-fixed": "#341100",
+            "on-secondary-fixed": "#101c2c",
+            "tertiary-fixed": "#ffdbcb",
+            "incoming-bubble-slate": "#162230",
+            "surface-variant": "#32343d",
+            "elevated-slate-glass": "#182434",
+            "on-background": "#e1e2ed",
+            "outline-variant": "#424654",
+            "steel-slate-muted": "#8BA0B8",
+            "on-primary": "#002c72",
+            "on-secondary-fixed-variant": "#3c4759",
+            "on-primary-container": "#ffffff",
+            "on-tertiary-fixed-variant": "#793100",
+            "tertiary-container": "#c45400",
+            "inverse-primary": "#0056d0",
+            "surface-container-high": "#272a32",
+            "primary-container": "#2f6fed",
+            "surface-container-highest": "#32343d",
+            "alert-crimson": "#EF4444",
+            "surface-container-lowest": "#0c0e15",
+            "on-tertiary-container": "#ffffff",
+            "secondary-container": "#3c4759",
+            "surface-bright": "#373941",
+            "primary-fixed": "#dae2ff",
+            "on-secondary-container": "#aab6cb",
+            "primary": "#b1c5ff",
+            "midnight-harbor-surface": "#131D2A",
+            "crisp-frost-ink": "#F2F6FC",
+            "mention-amber": "#F59E0B",
+            "on-error": "#690005"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "16px",
+            "space-sm": "6px",
+            "space-md": "12px",
+            "space-lg": "16px",
+            "space-xs": "3px",
+            "space-xl": "24px",
+            "gutter": "12px"
+          },
+          "fontFamily": {
+            "headline-sm": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-lg": ["JetBrains Mono"],
+            "headline-md": ["Space Grotesk"],
+            "label-md": ["JetBrains Mono"],
+            "label-sm": ["JetBrains Mono"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-lg": ["Space Grotesk"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "15px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "1.45", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .specular-rim {
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 16px 40px -12px rgba(0, 0, 0, 0.65);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-slate-canvas text-crisp-frost-ink font-body-md text-body-md antialiased selection:bg-cobalt-signal-blue/30 selection:text-cobalt-highlight-text min-h-screen overflow-x-hidden">
+<!-- Ambient subtle spatial depth -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+<div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[640px] h-[320px] rounded-full bg-cobalt-signal-blue/10 blur-3xl"></div>
+<div class="absolute bottom-0 right-0 w-[420px] h-[280px] rounded-full bg-elevated-slate-glass/40 blur-3xl"></div>
+</div>
+<!-- Top Floating Frosted Glass Header Bar -->
+<header class="fixed top-0 left-0 right-0 z-50 px-4 pt-3">
+<div class="max-w-3xl mx-auto relative">
+<div class="bg-elevated-slate-glass/80 backdrop-blur-xl rounded-lg px-3 py-2.5 flex items-center justify-between specular-rim">
+<!-- Left: Back Arrow + Channel Identity -->
+<div class="flex items-center gap-2.5 min-w-0">
+<button aria-label="Back to channels" class="w-10 h-10 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all duration-200 shrink-0" id="backBtn">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<!-- Channel Monogram Badge -->
+<div class="w-9 h-9 rounded-xl bg-cobalt-signal-blue/20 border border-cobalt-signal-blue/40 flex items-center justify-center shrink-0">
+<span class="font-label-md text-label-md text-primary font-semibold">#i</span>
+</div>
+<!-- Title & Subtitle -->
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h1 class="font-headline-sm text-headline-sm text-crisp-frost-ink font-bold tracking-tight truncate">#ircv3-spec</h1>
+<span class="w-2 h-2 rounded-full bg-signal-emerald shrink-0" title="Connected"></span>
+</div>
+<p class="font-label-sm text-label-sm text-steel-slate-muted truncate">Libera.Chat · +nt</p>
+</div>
+</div>
+<!-- Right: Member Count Pill & Overflow Actions -->
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="h-8 px-2.5 rounded-full bg-midnight-harbor-surface/90 border border-whisper-divider flex items-center gap-1.5 text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[15px]">group</span>
+<span class="font-label-sm text-label-sm text-crisp-frost-ink">48</span>
+</button>
+<button aria-label="Search channel" class="w-9 h-9 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[19px]">search</span>
+</button>
+<button aria-label="Channel options" class="w-9 h-9 rounded-full flex items-center justify-center text-steel-slate-muted hover:bg-surface-container-high hover:text-crisp-frost-ink active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[19px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Recent Channels Popover anchored cleanly below the back arrow -->
+<div class="mt-2.5 w-64 bg-elevated-slate-glass/90 backdrop-blur-xl rounded-2xl p-2 specular-rim border border-whisper-divider/80" id="recentPopover">
+<div class="flex items-center justify-between px-2.5 py-1.5 mb-1">
+<span class="font-label-sm text-label-sm text-steel-slate-muted tracking-wide">Recent Channels</span>
+<button class="font-label-sm text-label-sm text-primary hover:text-cobalt-highlight-text px-2 py-0.5 rounded-full hover:bg-surface-container-high transition-colors" id="clearRecentBtn">Clear</button>
+</div>
+<div class="space-y-0.5">
+<!-- Active Channel -->
+<button class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl bg-cobalt-signal-blue/20 border border-cobalt-signal-blue/35 text-left transition-colors">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-7 h-7 rounded-lg bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center font-label-sm text-label-sm font-semibold shrink-0">#i</div>
+<span class="font-body-sm text-body-sm text-crisp-frost-ink font-semibold truncate">#ircv3-spec</span>
+</div>
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald shrink-0"></span>
+</button>
+<!-- #rust-lang -->
+<button class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-surface-container-high/80 text-left transition-colors">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-7 h-7 rounded-lg bg-midnight-harbor-surface border border-whisper-divider text-mention-amber flex items-center justify-center font-label-sm text-label-sm font-semibold shrink-0">#r</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">#rust-lang</span>
+</div>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">12</span>
+</button>
+<!-- #android-dev -->
+<button class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-surface-container-high/80 text-left transition-colors">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-7 h-7 rounded-lg bg-midnight-harbor-surface border border-whisper-divider text-signal-emerald flex items-center justify-center font-label-sm text-label-sm font-semibold shrink-0">#a</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">#android-dev</span>
+</div>
+</button>
+<!-- sora (DM) -->
+<button class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-surface-container-high/80 text-left transition-colors">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-7 h-7 rounded-lg bg-midnight-harbor-surface border border-whisper-divider text-primary flex items-center justify-center font-label-sm text-label-sm font-semibold shrink-0">so</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">sora (DM)</span>
+</div>
+<span class="w-2 h-2 rounded-full bg-cobalt-signal-blue shrink-0"></span>
+</button>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Scrollable Content Canvas -->
+<main class="max-w-3xl mx-auto px-4 pt-[296px] pb-36 relative z-10">
+<!-- 2) Compact Floating Frosted Glass Selection Action Strip (cleanly below header/popover area) -->
+<div class="mb-4 bg-elevated-slate-glass/80 backdrop-blur-xl rounded-full px-3.5 py-2 flex items-center justify-between gap-2 specular-rim border border-cobalt-signal-blue/30" id="selectionStrip">
+<div class="flex items-center gap-2.5 pl-1">
+<span class="w-2 h-2 rounded-full bg-cobalt-signal-blue"></span>
+<span class="font-label-md text-label-md text-crisp-frost-ink font-semibold">3 selected</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-3 rounded-full bg-cobalt-signal-blue/20 border border-cobalt-signal-blue/40 text-cobalt-highlight-text font-label-sm text-label-sm hover:bg-cobalt-signal-blue/30 active:scale-95 transition-all">
+          Select Between
+        </button>
+<button class="h-8 px-3 rounded-full bg-midnight-harbor-surface border border-whisper-divider text-crisp-frost-ink font-label-sm text-label-sm hover:bg-surface-container-high active:scale-95 transition-all flex items-center gap-1.5" id="copySelectedBtn">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+<span>Copy</span>
+</button>
+<button aria-label="Close selection" class="w-8 h-8 rounded-full bg-midnight-harbor-surface/80 border border-whisper-divider text-steel-slate-muted hover:text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all flex items-center justify-center" id="closeSelectionBtn">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Chat Message Stream -->
+<div class="space-y-3">
+<!-- Unselected Message 1 (Teal/Emerald harmonized nickname) -->
+<div class="px-3 py-1.5 rounded-2xl">
+<div class="flex items-baseline gap-2 mb-0.5">
+<span class="font-label-md text-label-md text-signal-emerald font-semibold">kestrel</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:18</span>
+</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+          Has anyone tested the updated <code class="font-label-md text-label-md text-primary bg-midnight-harbor-surface px-1.5 py-0.5 rounded">draft/multiline</code> batching behavior against Ergo 2.14?
+        </p>
+</div>
+<!-- Selected Message 1 (Range Selection Highlight + Cobalt Checkmark Badge + Violet/Primary harmonized nickname) -->
+<div class="flex items-start gap-3 px-3 py-2.5 rounded-2xl bg-cobalt-signal-blue/12 border-[0.5px] border-cobalt-signal-blue/60 transition-all">
+<div class="mt-0.5 w-5 h-5 rounded-full bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[13px] font-bold">check</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center flex-wrap gap-2 mb-0.5">
+<span class="font-label-md text-label-md text-primary font-semibold">sora</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted bg-midnight-harbor-surface/90 border border-whisper-divider px-2 py-0.5 rounded-full">Local alias: Sora Dev</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:19</span>
+</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+            Yes, tested it this morning. Concatenation works cleanly when <code class="font-label-md text-label-md text-primary bg-midnight-harbor-surface px-1.5 py-0.5 rounded">batch</code> tags are preserved across reconnects.
+          </p>
+</div>
+</div>
+<!-- Selected Message 2 (Range Selection Highlight + Cobalt Checkmark Badge + Amber harmonized nickname) -->
+<div class="flex items-start gap-3 px-3 py-2.5 rounded-2xl bg-cobalt-signal-blue/12 border-[0.5px] border-cobalt-signal-blue/60 transition-all">
+<div class="mt-0.5 w-5 h-5 rounded-full bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[13px] font-bold">check</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-baseline gap-2 mb-0.5">
+<span class="font-label-md text-label-md text-mention-amber font-semibold">valen</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:20</span>
+</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+            Make sure the client strips trailing CR/LF inside the fallback <code class="font-label-md text-label-md text-primary bg-midnight-harbor-surface px-1.5 py-0.5 rounded">PRIVMSG</code> lines so older bouncers don't double-space.
+          </p>
+</div>
+</div>
+<!-- Selected Message 3 (Range Selection Highlight + Cobalt Checkmark Badge + Blue harmonized nickname) -->
+<div class="flex items-start gap-3 px-3 py-2.5 rounded-2xl bg-cobalt-signal-blue/12 border-[0.5px] border-cobalt-signal-blue/60 transition-all">
+<div class="mt-0.5 w-5 h-5 rounded-full bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[13px] font-bold">check</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-baseline gap-2 mb-0.5">
+<span class="font-label-md text-label-md text-secondary-fixed font-semibold">mira_irc</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:21</span>
+</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+            Confirmed. We added a unit test for mixed-encoding <code class="font-label-md text-label-md text-primary bg-midnight-harbor-surface px-1.5 py-0.5 rounded">UTF-8</code> + <code class="font-label-md text-label-md text-primary bg-midnight-harbor-surface px-1.5 py-0.5 rounded">draft/reply</code> references in PR #412.
+          </p>
+</div>
+</div>
+<!-- Unselected Message 5 -->
+<div class="px-3 py-1.5 rounded-2xl">
+<div class="flex items-baseline gap-2 mb-0.5">
+<span class="font-label-md text-label-md text-signal-emerald font-semibold">kestrel</span>
+<span class="font-label-sm text-label-sm text-steel-slate-muted">14:22</span>
+</div>
+<p class="font-body-md text-body-md text-crisp-frost-ink">
+          Awesome, I'll review the spec diff and merge the client-side parser updates tonight.
+        </p>
+</div>
+</div>
+</main>
+<!-- Bottom Floating Elements: Jump-back Pill + Composer Bar -->
+<div class="fixed bottom-0 left-0 right-0 z-50 px-4 pb-4 pointer-events-none">
+<div class="max-w-3xl mx-auto flex flex-col gap-2.5">
+<!-- 4) Floating Frosted Glass 'Return to reply · 2' Jump-back Pill anchored bottom-right just above composer -->
+<div class="flex justify-end pointer-events-auto">
+<button class="bg-elevated-slate-glass/85 backdrop-blur-xl rounded-full px-3.5 py-2 flex items-center gap-2 specular-rim border border-whisper-divider text-crisp-frost-ink hover:bg-surface-container-high active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[16px] text-primary">subdirectory_arrow_left</span>
+<span class="font-label-sm text-label-sm font-semibold">Return to reply · 2</span>
+</button>
+</div>
+<!-- 5) Bottom Floating Frosted Glass Composer Bar -->
+<div class="pointer-events-auto bg-elevated-slate-glass/85 backdrop-blur-xl rounded-full p-1.5 flex items-center gap-2 specular-rim">
+<!-- Leading monospace '/' button -->
+<button aria-label="Slash commands" class="w-10 h-10 rounded-full bg-midnight-harbor-surface/90 border border-whisper-divider text-primary font-label-lg text-label-lg font-semibold flex items-center justify-center hover:bg-surface-container-high active:scale-95 transition-all shrink-0">
+          /
+        </button>
+<!-- Channel-aware Input -->
+<input class="flex-1 bg-transparent border-0 focus:ring-0 text-crisp-frost-ink placeholder:text-steel-slate-muted font-body-md text-body-md px-2 py-2 min-w-0" placeholder="Message #ircv3-spec..." type="text"/>
+<!-- Circular Cobalt Send Button -->
+<button aria-label="Send message" class="w-10 h-10 rounded-full bg-cobalt-signal-blue text-on-primary-container flex items-center justify-center hover:bg-primary-container active:scale-95 transition-all shrink-0">
+<span class="material-symbols-outlined text-[19px]">arrow_upward</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+    const clearRecentBtn = document.getElementById('clearRecentBtn');
+    const recentPopover = document.getElementById('recentPopover');
+    const closeSelectionBtn = document.getElementById('closeSelectionBtn');
+    const selectionStrip = document.getElementById('selectionStrip');
+    const copySelectedBtn = document.getElementById('copySelectedBtn');
+
+    if (clearRecentBtn && recentPopover) {
+      clearRecentBtn.addEventListener('click', () => {
+        recentPopover.classList.add('hidden');
+      });
+    }
+
+    if (closeSelectionBtn && selectionStrip) {
+      closeSelectionBtn.addEventListener('click', () => {
+        selectionStrip.classList.add('hidden');
+      });
+    }
+
+    if (copySelectedBtn) {
+      copySelectedBtn.addEventListener('click', () => {
+        const label = copySelectedBtn.querySelector('span:last-child');
+        if (label) {
+          label.textContent = 'Copied';
+          setTimeout(() => {
+            label.textContent = 'Copy';
+          }, 1500);
+        }
+      });
+    }
+  </script>
+</body></html>

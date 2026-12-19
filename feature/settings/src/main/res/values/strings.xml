@@ -127,4 +127,94 @@
     <string name="translator_llm_default_badge">Default</string>
     <string name="translator_llm_free_badge">FREE</string>
     <string name="translator_llm_temp_unsupported">Temperature is automatically managed by this reasoning model</string>
+    <string name="translator_llm_context_auto">Use Context in Auto-Translate</string>
+    <string name="translator_llm_context_auto_desc">Attach nearby channel messages during automatic translation (increases token usage)</string>
+
+    <!-- Settings Search -->
+    <string name="settings_search_hint">Search settings…</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_live_matches">LIVE MATCHES</string>
+    <string name="settings_search_found_count">%1$d found</string>
+    <string name="settings_search_no_results">No matching settings found</string>
+    <string name="settings_breadcrumb_root">Settings</string>
+
+    <!-- Content & Filters -->
+    <string name="settings_section_content_filters">Content &amp; Filters</string>
+    <string name="settings_message_filters_title">Message Filters &amp; ShadowBan</string>
+    <string name="settings_message_filters_subtitle_on">%1$d active rules</string>
+    <string name="settings_message_filters_subtitle_off">Off · %1$d saved</string>
+    <string name="settings_zalgo_filter">Zalgo Filter</string>
+    <string name="settings_zalgo_filter_desc">Strip stacked combining marks from nicknames and messages</string>
+    <string name="settings_pangu_on_send">Pangu Auto-Spacing on Send</string>
+    <string name="settings_pangu_on_send_desc">Insert spacing between CJK and Latin/digit text automatically (skips /commands &amp; code)</string>
+
+    <!-- Chat Interactions -->
+    <string name="settings_section_chat_interactions">Chat Interactions</string>
+    <string name="settings_hide_keyboard_scroll">Hide Keyboard on Scroll</string>
+    <string name="settings_hide_keyboard_scroll_desc">Dismiss the keyboard when scrolling through chat history</string>
+    <string name="settings_confirm_open_link">Confirm External Links</string>
+    <string name="settings_confirm_open_link_desc">Show full URL and host before opening links in chat</string>
+    <string name="settings_confirm_send_command">Confirm Slash Commands</string>
+    <string name="settings_confirm_send_command_desc">Ask before executing IRC slash commands</string>
+    <string name="settings_composer_channel_hint">Channel Name in Input Hint</string>
+    <string name="settings_composer_channel_hint_desc">Display current #channel in composer placeholder to avoid mis-sends</string>
+    <string name="settings_remember_clicked_replies">Remember Clicked Replies</string>
+    <string name="settings_remember_clicked_replies_desc">Keep a return stack when jumping to referenced messages</string>
+    <string name="settings_harmonize_nick_colors">Harmonize Nick Colors</string>
+    <string name="settings_harmonize_nick_colors_desc">Blend sender colors toward your active theme accent and soften in dark mode</string>
+    <string name="settings_local_name_overrides">Local Name Overrides</string>
+    <string name="settings_local_name_overrides_count">%1$d aliases</string>
+    <string name="settings_local_name_overrides_reset">Reset</string>
+    <string name="settings_local_name_overrides_cleared">Local name overrides cleared</string>
+
+    <!-- Network & DNS -->
+    <string name="settings_section_network_dns">Network &amp; DNS</string>
+    <string name="settings_dns_resolver">DNS Resolver</string>
+    <string name="settings_dns_system">System</string>
+    <string name="settings_dns_builtin_doh">Built-in DoH</string>
+    <string name="settings_dns_custom_doh">Custom DoH</string>
+    <string name="settings_dns_custom_doh_label">Custom DoH Endpoints (comma-separated HTTPS)</string>
+    <string name="settings_dns_custom_doh_hint">https://dns.quad9.net/dns-query</string>
+    <string name="settings_dns_prefer_ipv6">Prefer IPv6</string>
+    <string name="settings_dns_prefer_ipv6_desc">Try IPv6 AAAA records first when available on the active network</string>
+
+    <!-- Message Filters Screen -->
+    <string name="filters_title">Message Filters</string>
+    <string name="filters_back">Back</string>
+    <string name="filters_import">Import from clipboard</string>
+    <string name="filters_export">Export to clipboard</string>
+    <string name="filters_exported_toast">Filters copied to clipboard as JSON</string>
+    <string name="filters_imported_toast">Imported %1$d active filter items</string>
+    <string name="filters_import_failed_toast">Clipboard does not contain valid filter JSON</string>
+    <string name="filters_master_enable">Enable Message Filters</string>
+    <string name="filters_master_enable_desc">Hide matching messages across channels</string>
+    <string name="filters_enable_dm">Apply in Direct Messages</string>
+    <string name="filters_enable_dm_desc">Also evaluate shared filters in 1-on-1 private queries</string>
+    <string name="filters_section_shared">Shared Regex Filters</string>
+    <string name="filters_section_channels">Channel Filters</string>
+    <string name="filters_section_shadowban">ShadowBan (Local Ignore)</string>
+    <string name="filters_add_btn">+ Add</string>
+    <string name="filters_add_nick_btn">+ Add Nick</string>
+    <string name="filters_empty_shared">No shared regex filters yet</string>
+    <string name="filters_empty_channels">No channel-specific rules or exclusions</string>
+    <string name="filters_empty_shadowban">No locally ignored nicknames</string>
+    <string name="filters_channel_summary_rules">%1$d rules</string>
+    <string name="filters_channel_summary_excluded">Shared filters excluded</string>
+    <string name="filters_channel_summary_both">%1$d rules · Shared excluded</string>
+    <string name="filters_dialog_add_title">Add Regex Filter</string>
+    <string name="filters_dialog_edit_title">Edit Regex Filter</string>
+    <string name="filters_dialog_pattern_label">Regular Expression</string>
+    <string name="filters_dialog_pattern_hint">e.g. (?i)airdrop|spam_bot</string>
+    <string name="filters_dialog_case_insensitive">Case-insensitive (Aa)</string>
+    <string name="filters_dialog_save">Save</string>
+    <string name="filters_dialog_delete">Delete</string>
+    <string name="filters_dialog_cancel">Cancel</string>
+    <string name="filters_dialog_shadowban_title">ShadowBan Nickname</string>
+    <string name="filters_dialog_shadowban_hint">Enter nickname to hide locally</string>
+    <string name="filters_dialog_channel_title">Channel Filter: %1$s</string>
+    <string name="filters_dialog_exclude_shared">Exclude shared global filters</string>
+    <string name="filters_clear_all">Clear All Filters</string>
+    <string name="filters_clear_all_confirm_title">Clear all filters?</string>
+    <string name="filters_clear_all_confirm_body">This removes all shared rules, channel rules, exclusions, and ShadowBan entries.</string>
+    <string name="filters_clear_all_confirm_btn">Clear</string>
 </resources>

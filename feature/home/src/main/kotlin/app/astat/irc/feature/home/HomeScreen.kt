@@ -102,11 +102,13 @@ import app.astat.irc.core.designsystem.motion.LocalReduceMotion
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
 import app.astat.irc.core.designsystem.theme.LocalAstatWindowMetrics
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.format.ZalgoSanitizer
 import app.astat.irc.core.model.ChannelDirectoryEntry
 import app.astat.irc.core.model.ChannelSummary
 import app.astat.irc.core.model.ChannelType
 import app.astat.irc.core.model.ConnectionState
 import app.astat.irc.core.model.IrcServerConfig
+import app.astat.irc.core.model.LocalNameOverrides
 import app.astat.irc.core.model.MentionItem
 import app.astat.irc.core.model.ServerStateSummary
 import dev.chrisbanes.haze.hazeSource
@@ -222,6 +224,8 @@ fun HomeRoute(
                     0 -> ChatsTabList(
                         channels = uiState.channels,
                         selectedChannelId = selectedChannelId,
+                        localNameOverrides = uiState.localNameOverrides,
+                        zalgoFilterEnabled = uiState.zalgoFilterEnabled,
                         contentPadding = PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
@@ -231,6 +235,8 @@ fun HomeRoute(
                     )
                     1 -> MentionsTabList(
                         mentions = uiState.mentions,
+                        localNameOverrides = uiState.localNameOverrides,
+                        zalgoFilterEnabled = uiState.zalgoFilterEnabled,
                         contentPadding = PaddingValues(
                             top = topContentPadding,
                             bottom = bottomContentPadding,
@@ -758,6 +764,8 @@ private fun ServerPill(
 private fun ChatsTabList(
     channels: List<ChannelSummary>,
     selectedChannelId: String?,
+    localNameOverrides: LocalNameOverrides = LocalNameOverrides(),
+    zalgoFilterEnabled: Boolean = false,
     contentPadding: PaddingValues,
     onOpenChannel: (String) -> Unit,
     onLongClickChannel: (ChannelSummary) -> Unit = {},
@@ -779,6 +787,8 @@ private fun ChatsTabList(
         itemsIndexed(channels, key = { _, ch -> ch.id }) { index, channel ->
             ChannelSummaryRow(
                 channel = channel,
+                localNameOverrides = localNameOverrides,
+                zalgoFilterEnabled = zalgoFilterEnabled,
                 isLast = index == channels.lastIndex,
                 isSelected = selectedChannelId != null && selectedChannelId == channel.id,
                 onClick = { onOpenChannel(channel.id) },
@@ -792,6 +802,8 @@ private fun ChatsTabList(
 @Composable
 private fun ChannelSummaryRow(
     channel: ChannelSummary,
+    localNameOverrides: LocalNameOverrides = LocalNameOverrides(),
+    zalgoFilterEnabled: Boolean = false,
     isLast: Boolean,
     isSelected: Boolean = false,
     onClick: () -> Unit,
@@ -799,6 +811,10 @@ private fun ChannelSummaryRow(
 ) {
     val haptics = LocalHapticFeedback.current
     val seed = remember(channel.id) { IrcTextFormatter.nickColorSeed(channel.target) }
+    val displayTarget = remember(channel.id, channel.target, localNameOverrides, zalgoFilterEnabled) {
+        val raw = localNameOverrides.channelDisplayName(channel.id, channel.target)
+        if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(raw) else raw
+    }
     val astatColors = LocalAstatColors.current
     val windowMetrics = LocalAstatWindowMetrics.current
     val hasAlert = channel.mentionCount > 0 || channel.unreadCount > 0
@@ -832,7 +848,7 @@ private fun ChannelSummaryRow(
             val isZncModule = channel.type == ChannelType.DIRECT_MESSAGE &&
                 channel.target.startsWith("*") && channel.target.length > 1
             AstatAvatarBadge(
-                label = channel.target,
+                label = displayTarget,
                 colorSeed = seed,
                 isChannel = channel.type == ChannelType.CHANNEL,
                 showOnlineDot = channel.type == ChannelType.DIRECT_MESSAGE && !isZncModule,
@@ -853,7 +869,7 @@ private fun ChannelSummaryRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = channel.target,
+                            text = displayTarget,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = if (hasAlert) FontWeight.Bold else FontWeight.SemiBold,
                             ),
@@ -905,19 +921,29 @@ private fun ChannelSummaryRow(
                     val previewAnnotated = remember(
                         channel.lastMessagePreview,
                         channel.lastSenderNick,
+                        channel.serverId,
                         channel.serverName,
+                        localNameOverrides,
+                        zalgoFilterEnabled,
                         onSurface,
                         onSurfaceVariant,
                     ) {
-                        val cleanPreview = IrcTextFormatter.plainPreview(channel.lastMessagePreview)
+                        val rawPreview = IrcTextFormatter.plainPreview(channel.lastMessagePreview)
+                        val cleanPreview = if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(rawPreview) else rawPreview
+                        val resolvedSender = if (channel.lastSenderNick.isNotBlank()) {
+                            val aliased = localNameOverrides.nickDisplayName(channel.serverId, channel.lastSenderNick)
+                            if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(aliased) else aliased
+                        } else {
+                            ""
+                        }
                         buildAnnotatedString {
                             when {
                                 cleanPreview.isBlank() -> withStyle(SpanStyle(color = onSurfaceVariant)) {
                                     append(channel.serverName)
                                 }
-                                channel.lastSenderNick.isNotBlank() -> {
+                                resolvedSender.isNotBlank() -> {
                                     withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) {
-                                        append(channel.lastSenderNick)
+                                        append(resolvedSender)
                                         append(": ")
                                     }
                                     withStyle(SpanStyle(color = onSurfaceVariant)) {
@@ -996,6 +1022,8 @@ private fun ChannelSummaryRow(
 @Composable
 private fun MentionsTabList(
     mentions: List<MentionItem>,
+    localNameOverrides: LocalNameOverrides = LocalNameOverrides(),
+    zalgoFilterEnabled: Boolean = false,
     contentPadding: PaddingValues,
     onOpenMention: (MentionItem) -> Unit,
 ) {
@@ -1016,6 +1044,15 @@ private fun MentionsTabList(
     ) {
         itemsIndexed(mentions, key = { _, item -> item.messageId }) { index, item ->
             val senderSeed = remember(item.senderNick) { IrcTextFormatter.nickColorSeed(item.senderNick) }
+            val displaySender = remember(item.serverId, item.senderNick, localNameOverrides, zalgoFilterEnabled) {
+                val raw = localNameOverrides.nickDisplayName(item.serverId, item.senderNick)
+                if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(raw) else raw
+            }
+            val displayTarget = remember(item.serverId, item.target, localNameOverrides, zalgoFilterEnabled) {
+                val chId = ChannelSummary.channelId(item.serverId, item.target)
+                val raw = localNameOverrides.channelDisplayName(chId, item.target)
+                if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(raw) else raw
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1037,7 +1074,7 @@ private fun MentionsTabList(
                             .background(astatColors.mentionAccent),
                     )
                     AstatAvatarBadge(
-                        label = item.senderNick,
+                        label = displaySender,
                         colorSeed = senderSeed,
                         isChannel = false,
                         size = 44.dp,
@@ -1049,13 +1086,13 @@ private fun MentionsTabList(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = item.senderNick,
+                                text = displaySender,
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "· ${item.target}",
+                                text = "· $displayTarget",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,

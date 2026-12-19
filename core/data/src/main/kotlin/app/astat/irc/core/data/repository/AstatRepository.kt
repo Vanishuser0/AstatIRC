@@ -74,4 +74,6 @@ interface AstatRepository {
 
     suspend fun deleteMessageTranslation(messageId: String, targetLang: String)
     suspend fun clearAllMessageTranslations()
+    suspend fun recordRecentChannel(channelId: String)
+    suspend fun clearRecentChannels()
 }

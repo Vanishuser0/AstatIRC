@@ -92,6 +92,7 @@ data class TranslationPreferences(
     val llmUserPrompt: String = "",
     val llmTemperature: Float = 0.3f,
     val llmUseContext: Boolean = true,
+    val llmUseContextInAutoTranslate: Boolean = false,
     val llmContextSize: Int = 5,
     val llmFallbackToGoogle: Boolean = true,
 ) {

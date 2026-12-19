@@ -138,6 +138,38 @@
       "deviceType": "MOBILE",
       "width": 780,
       "height": 1768
+    },
+    {
+      "slug": "settings-filters",
+      "screenId": "4ee522b1bd7b404398a73beb8f32aeee",
+      "title": "AstatIRC Message Filters & ShadowBan",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1968
+    },
+    {
+      "slug": "active-chat-details-sheet",
+      "screenId": "b1d50bff81284e969ddb45b2cf68f1ab",
+      "title": "AstatIRC Message & IRCv3 Details Modal",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768
+    },
+    {
+      "slug": "active-chat-power-ux",
+      "screenId": "163591751da74e2b927ef9abc6364476",
+      "title": "AstatIRC #ircv3-spec Power-User Interactions",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1996
+    },
+    {
+      "slug": "settings-console-search",
+      "screenId": "f3814b31d7c4435b9e383db2241fead1",
+      "title": "AstatIRC Settings Console",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2472
     }
   ]
 }

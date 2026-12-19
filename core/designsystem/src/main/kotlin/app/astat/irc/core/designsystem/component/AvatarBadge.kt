@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
-import app.astat.irc.core.designsystem.theme.nickAccentColor
+import app.astat.irc.core.designsystem.theme.themedNickAccentColor
 import java.util.Locale
 
 /**
@@ -76,7 +76,7 @@ fun AstatAvatarBadge(
     isSystemModule: Boolean = !isChannel && label.startsWith("*") && label.length > 1,
 ) {
     val relayColors = LocalAstatColors.current
-    val baseColor = nickAccentColor(colorSeed, relayColors.isDark)
+    val baseColor = themedNickAccentColor(colorSeed)
     val glyph = remember(label, isChannel) {
         if (isChannel) {
             deriveChannelMonogram(label)

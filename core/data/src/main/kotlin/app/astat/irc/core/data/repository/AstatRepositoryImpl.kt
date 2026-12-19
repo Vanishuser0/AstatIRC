@@ -18,6 +18,7 @@ import app.astat.irc.core.database.prefs.PreferencesStorage
 import app.astat.irc.core.irc.command.ParsedSlashCommand
 import app.astat.irc.core.irc.command.SlashCommandParser
 import app.astat.irc.core.irc.format.IrcTextFormatter
+import app.astat.irc.core.irc.net.HostAddressResolver
 import app.astat.irc.core.irc.protocol.IrcModeParser
 import app.astat.irc.core.irc.sandbox.DemoSandboxIrcSession
 import app.astat.irc.core.irc.session.ClientCertificateProvider
@@ -74,6 +75,7 @@ class AstatRepositoryImpl @Inject constructor(
     private val dao: AstatDao,
     private val preferencesStorage: PreferencesStorage,
     private val clientCertificateProvider: ClientCertificateProvider,
+    private val hostAddressResolver: HostAddressResolver,
     private val notificationHelper: ChatNotificationHelper,
 ) : AstatRepository {
 
@@ -687,6 +689,7 @@ class AstatRepositoryImpl @Inject constructor(
                 config = config,
                 parentScope = repoScope,
                 clientCertificateProvider = clientCertificateProvider,
+                hostAddressResolver = hostAddressResolver,
                 latestMessageTimestampProvider = { dao.getLatestServerMessageTimestamp(config.id) },
             )
         }
@@ -1135,6 +1138,28 @@ class AstatRepositoryImpl @Inject constructor(
         dao.clearAllMessageTranslations()
     }
 
+    override suspend fun recordRecentChannel(channelId: String) {
+        val clean = channelId.trim()
+        if (clean.isEmpty()) return
+        preferencesStorage.update { prefs ->
+            val updated = buildList {
+                add(clean)
+                prefs.recentChannelIds.forEach { existing ->
+                    if (existing != clean && size < MAX_RECENT_CHANNELS) {
+                        add(existing)
+                    }
+                }
+            }
+            if (updated == prefs.recentChannelIds) prefs else prefs.copy(recentChannelIds = updated)
+        }
+    }
+
+    override suspend fun clearRecentChannels() {
+        preferencesStorage.update { prefs ->
+            if (prefs.recentChannelIds.isEmpty()) prefs else prefs.copy(recentChannelIds = emptyList())
+        }
+    }
+
     private fun splitChannelId(channelId: String): Pair<String, String>? {
         val idx = channelId.indexOf("::")
         if (idx <= 0 || idx >= channelId.length - 2) return null
@@ -1143,5 +1168,6 @@ class AstatRepositoryImpl @Inject constructor(
 
     companion object {
         const val DEMO_SERVER_ID = "astat-demo-sandbox"
+        private const val MAX_RECENT_CHANNELS = 25
     }
 }

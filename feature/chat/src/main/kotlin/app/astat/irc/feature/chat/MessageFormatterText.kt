@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.astat.irc.core.designsystem.theme.LocalAstatColors
+import app.astat.irc.core.irc.format.ZalgoSanitizer
 import app.astat.irc.core.model.FormattedSpan
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.ceil
@@ -143,11 +144,14 @@ fun MessageFormattedContent(
     isOutgoingBubble: Boolean,
     modifier: Modifier = Modifier,
     onChannelClick: (String) -> Unit = {},
+    onOpenUrl: ((String) -> Unit)? = null,
+    zalgoFilterEnabled: Boolean = false,
     inlineTrailingTimestamp: (@Composable () -> Unit)? = null,
 ) {
     val relayColors = LocalAstatColors.current
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
+    val effectiveOpenUrl: (String) -> Unit = onOpenUrl ?: { url -> runCatching { uriHandler.openUri(url) } }
 
     val segments = remember(spans) { groupInlineAndBlockSpans(spans) }
 
@@ -166,14 +170,15 @@ fun MessageFormattedContent(
         } else {
             relayColors.codeBackground
         }
-        val annotated = remember(singleInlineRun.items, textColor, linkColor, inlineCodeBg, onChannelClick) {
+        val annotated = remember(singleInlineRun.items, textColor, linkColor, inlineCodeBg, onChannelClick, effectiveOpenUrl, zalgoFilterEnabled) {
             buildFormattedAnnotatedString(
                 items = singleInlineRun.items,
                 textColor = textColor,
                 linkColor = linkColor,
                 inlineCodeBg = inlineCodeBg,
-                onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                onOpenUrl = effectiveOpenUrl,
                 onChannelClick = onChannelClick,
+                zalgoFilterEnabled = zalgoFilterEnabled,
             )
         }
         if (annotated.isNotEmpty()) {
@@ -206,14 +211,15 @@ fun MessageFormattedContent(
                         relayColors.codeBackground
                     }
 
-                    val annotated = remember(segment.items, textColor, linkColor, inlineCodeBg, onChannelClick) {
+                    val annotated = remember(segment.items, textColor, linkColor, inlineCodeBg, onChannelClick, effectiveOpenUrl, zalgoFilterEnabled) {
                         buildFormattedAnnotatedString(
                             items = segment.items,
                             textColor = textColor,
                             linkColor = linkColor,
                             inlineCodeBg = inlineCodeBg,
-                            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                            onOpenUrl = effectiveOpenUrl,
                             onChannelClick = onChannelClick,
+                            zalgoFilterEnabled = zalgoFilterEnabled,
                         )
                     }
 
@@ -300,10 +306,12 @@ private fun buildFormattedAnnotatedString(
     inlineCodeBg: Color,
     onOpenUrl: (String) -> Unit,
     onChannelClick: (String) -> Unit,
+    zalgoFilterEnabled: Boolean,
 ): AnnotatedString = buildAnnotatedString {
     for (item in items) {
         when (item) {
             is FormattedSpan.StyledText -> {
+                val displayText = if (zalgoFilterEnabled) ZalgoSanitizer.sanitize(item.text) else item.text
                 val decor = when {
                     item.underline && item.strikethrough ->
                         TextDecoration.combine(
@@ -325,7 +333,7 @@ private fun buildFormattedAnnotatedString(
                         textDecoration = decor,
                     ),
                 )
-                append(item.text)
+                append(displayText)
                 pop()
             }
             is FormattedSpan.InlineCode -> {
