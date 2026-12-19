@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -78,6 +79,7 @@ fun MessageDetailsSheet(
     val windowMetrics = LocalAstatWindowMetrics.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     val parsedFrame = remember(message.rawIrcLine) {
         message.rawIrcLine?.takeIf { it.isNotBlank() }?.let { IrcMessageParser.parse(it) }
@@ -116,7 +118,7 @@ fun MessageDetailsSheet(
         clipboard.setText(AnnotatedString(value))
         Toast.makeText(
             context,
-            context.getString(R.string.details_copied_value, label),
+            resources.getString(R.string.details_copied_value, label),
             Toast.LENGTH_SHORT,
         ).show()
     }
@@ -153,7 +155,7 @@ fun MessageDetailsSheet(
                         clipboard.setText(AnnotatedString(jsonExport))
                         Toast.makeText(
                             context,
-                            context.getString(R.string.details_json_exported),
+                            resources.getString(R.string.details_json_exported),
                             Toast.LENGTH_SHORT,
                         ).show()
                     },
@@ -175,7 +177,7 @@ fun MessageDetailsSheet(
                 FilledTonalIconButton(
                     onClick = {
                         copyValue(
-                            context.getString(R.string.details_section_raw),
+                            resources.getString(R.string.details_section_raw),
                             message.rawIrcLine ?: message.rawContent,
                         )
                     },
@@ -351,7 +353,7 @@ fun MessageDetailsSheet(
                     FilledTonalIconButton(
                         onClick = {
                             copyValue(
-                                context.getString(R.string.details_section_raw),
+                                resources.getString(R.string.details_section_raw),
                                 message.rawIrcLine ?: message.rawContent,
                             )
                         },

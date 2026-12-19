@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -82,6 +83,7 @@ fun MessageFiltersRoute(
     val windowMetrics = LocalAstatWindowMetrics.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val listState = rememberLazyListState()
 
     var editingSharedRule by remember { mutableStateOf<RegexFilterRule?>(null) }
@@ -130,14 +132,14 @@ fun MessageFiltersRoute(
                                 .onSuccess { count ->
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.filters_imported_toast, count),
+                                        resources.getString(R.string.filters_imported_toast, count),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }
                                 .onFailure {
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.filters_import_failed_toast),
+                                        resources.getString(R.string.filters_import_failed_toast),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }
@@ -153,7 +155,7 @@ fun MessageFiltersRoute(
                             clipboard.setText(AnnotatedString(filters.exportJson()))
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.filters_exported_toast),
+                                resources.getString(R.string.filters_exported_toast),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         },

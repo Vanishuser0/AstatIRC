@@ -155,6 +155,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
@@ -275,6 +276,7 @@ fun ChatRoute(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clipboard = LocalClipboardManager.current
     val haptics = LocalHapticFeedback.current
     val uriHandler = LocalUriHandler.current
@@ -596,7 +598,7 @@ fun ChatRoute(
             clipboard.setText(AnnotatedString(formatted))
             Toast.makeText(
                 context,
-                context.getString(R.string.chat_selection_copied, chosen.size),
+                resources.getString(R.string.chat_selection_copied, chosen.size),
                 Toast.LENGTH_SHORT,
             ).show()
             selectedMessageIds = emptySet()
@@ -1571,7 +1573,7 @@ fun ChatRoute(
                             viewModel.addSharedRegexFilter(Regex.escape(plain.take(80)))
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.chat_filter_added),
+                                resources.getString(R.string.chat_filter_added),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -1582,7 +1584,7 @@ fun ChatRoute(
                         viewModel.toggleShadowBanNick(targetMsg.senderNick)
                         Toast.makeText(
                             context,
-                            context.getString(
+                            resources.getString(
                                 if (wasBanned) R.string.chat_shadowban_removed else R.string.chat_shadowban_added,
                                 targetMsg.senderNick,
                             ),
@@ -1657,7 +1659,7 @@ fun ChatRoute(
                     viewModel.addSharedRegexFilter(Regex.escape(plain.take(80)))
                     Toast.makeText(
                         context,
-                        context.getString(R.string.chat_filter_added),
+                        resources.getString(R.string.chat_filter_added),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -1667,7 +1669,7 @@ fun ChatRoute(
                 viewModel.toggleShadowBanNick(nick)
                 Toast.makeText(
                     context,
-                    context.getString(
+                    resources.getString(
                         if (wasBanned) R.string.chat_shadowban_removed else R.string.chat_shadowban_added,
                         nick,
                     ),
@@ -1703,7 +1705,7 @@ fun ChatRoute(
                         } else {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.chat_jump_date_not_found),
+                                resources.getString(R.string.chat_jump_date_not_found),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }

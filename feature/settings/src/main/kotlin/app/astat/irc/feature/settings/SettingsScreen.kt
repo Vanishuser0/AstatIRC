@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -121,6 +122,7 @@ fun SettingsContent(
     val astatColors = LocalAstatColors.current
     val windowMetrics = LocalAstatWindowMetrics.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -699,7 +701,7 @@ fun SettingsContent(
                             viewModel.clearAllLocalNameOverrides()
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.settings_local_name_overrides_cleared),
+                                resources.getString(R.string.settings_local_name_overrides_cleared),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         },
